@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 – 2026-12-06
+
+- Pinned staples are generic (`name:…`) with an optional preferred product: offers on similar products count too, like for staples from the purchase history.
+
 ## 0.1.1 – 2026-12-05
 
 - Pantry: swipe right = one less, swipe left = empty and into the cart (both with undo).

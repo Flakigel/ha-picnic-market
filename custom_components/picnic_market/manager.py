@@ -314,15 +314,21 @@ class PicnicMarket:
         return {"deliveries": read, "count": len(self.data["staples"]), "staples": self.data["staples"]}
 
     def pin_staple(self, product_id: str | None, name: str, image: str | None = None, pinned: bool = True) -> None:
-        """Mark something as a staple even without purchase history (``name:`` ids allowed)."""
-        key = product_id or f"name:{name}"
-        self.data["pinned"] = [p for p in self.data["pinned"] if p["id"] != key]
-        self.data["staples"] = [s for s in self.data["staples"] if not (s["id"] == key and not pinned)]
+        """Mark something as a staple even without purchase history.
+
+        Pinned staples are generic ("name:Milch"): offers on similar products count too,
+        the optional product id is the preferred product for reordering.
+        """
+        key = f"name:{name}"
+        drop = {key, product_id}
+        self.data["pinned"] = [p for p in self.data["pinned"] if p["id"] not in drop]
+        self.data["staples"] = [s for s in self.data["staples"] if s["id"] not in drop]
         if pinned:
             item = {"id": key, "name": name, "image": image, "pinned": True, "source": "pinned", "count": 0}
+            if product_id:
+                item["product_id"] = product_id
             self.data["pinned"].append(item)
-            if not any(s["id"] == key for s in self.data["staples"]):
-                self.data["staples"].insert(0, item)
+            self.data["staples"].insert(0, dict(item))
         self.async_changed()
 
     def set_excluded(self, product_id: str, excluded: bool = True) -> list[str]:

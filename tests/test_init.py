@@ -62,16 +62,26 @@ async def test_staples_and_offers(hass: HomeAssistant, market_entry: MockConfigE
     await hass.services.async_call(DOMAIN, "pin_staple", {"name": "Bananen"}, blocking=True)
 
     picnic_client.search.return_value = search_page(
-        tile("s100001", "Gut&Günstig Milch 3,5%", 99, promo="-10%"), tile("s300", "Bananen", 199)
+        tile("s100001", "Gut&Günstig Milch 3,5%", 99, promo="-10%"), tile("s3000", "Bananen", 199)
     )
     result = await hass.services.async_call(DOMAIN, "check_offers", {}, blocking=True, return_response=True)
     assert [o["id"] for o in result["offers"]] == ["s100001"]
     await hass.async_block_till_done()
     assert hass.states.get("sensor.picnic_market_matching_offers").state == "1"
 
+    # A pinned staple with a preferred product also finds offers on similar products.
+    await hass.services.async_call(DOMAIN, "pin_staple", {"name": "Bananen", "product_id": "s3000"}, blocking=True)
+    staple = next(s for s in market_entry.runtime_data.data["staples"] if s["name"] == "Bananen")
+    assert (staple["id"], staple["product_id"]) == ("name:Bananen", "s3000")
+    picnic_client.search.return_value = search_page(
+        tile("s3000", "Bananen", 199), tile("s3001", "Bio Bananen", 249, promo="-30%")
+    )
+    result = await hass.services.async_call(DOMAIN, "check_offers", {}, blocking=True, return_response=True)
+    assert "s3001" in [o["id"] for o in result["offers"]]
+
     await hass.services.async_call(DOMAIN, "exclude", {"product_id": "s100001"}, blocking=True)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.picnic_market_matching_offers").state == "0"
+    assert "s100001" not in [o["id"] for o in market_entry.runtime_data.data["offers"]]
 
 
 async def test_pantry_flow(hass: HomeAssistant, market_entry: MockConfigEntry, picnic_client: MagicMock) -> None:
