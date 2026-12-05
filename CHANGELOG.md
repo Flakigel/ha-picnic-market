@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 – 2026-12-06
+
+Faster and lighter on mobile data:
+
+- Cards remember the last state in the browser and show it at once, also on a slow connection; the integration then sends only the parts that changed since (`delta` subscription, older cards still get full snapshots).
+- Pantry changes are sent item by item instead of the whole list; nothing is sent when nothing changed.
+- Unchanged lists keep their identity in the cards, so the market does not rebuild its shelves on every cart update.
+- Own photos in the pantry keep the same signed address for several days and are shared by all cards, so they come from the browser cache; a new photo has a new file name and loads fresh.
+- Scan photos are shrunk to 1600 px before the upload (a few hundred KB instead of several MB).
+
 ## 0.1.2 – 2026-12-06
 
 - Pinned staples are generic (`name:…`) with an optional preferred product: offers on similar products count too, like for staples from the purchase history.

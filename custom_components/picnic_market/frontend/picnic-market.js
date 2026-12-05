@@ -455,9 +455,51 @@
       navigator.vibrate && navigator.vibrate(pattern);
     } catch {
     }
+  }, readJSON = (key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  }, writeJSON = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+    }
+  }, applyPatch = (items, patch) => {
+    let byUid = new Map(items.map((i) => [i.uid, i]));
+    (patch.remove || []).forEach((uid) => byUid.delete(uid));
+    let added = [];
+    return (patch.upsert || []).forEach((i) => {
+      byUid.has(i.uid) || added.push(i.uid), byUid.set(i.uid, i);
+    }), (patch.order || [...items.map((i) => i.uid).filter((uid) => byUid.has(uid)), ...added]).map((uid) => byUid.get(uid)).filter(Boolean);
+  }, SIGN_SECONDS = 7 * 86400, SIGN_REUSE_MS = 5 * 864e5, SIGNED_KEY = "picnic-market:signed", signed = null, signing = /* @__PURE__ */ new Map(), signedPath = (hass, path, onReady) => {
+    if (!signed) {
+      signed = readJSON(SIGNED_KEY) || {};
+      let now = Date.now();
+      Object.keys(signed).forEach((p) => {
+        now - signed[p].t < SIGN_REUSE_MS || delete signed[p];
+      });
+    }
+    let hit = signed[path];
+    return hit ? hit.url : (signing.has(path) || signing.set(path, hass.callWS({ type: "auth/sign_path", path, expires: SIGN_SECONDS }).then((r) => (signed[path] = { url: r.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r.path)).finally(() => signing.delete(path))), signing.get(path).then(() => onReady && onReady(), () => {
+    }), "");
+  }, shrinkPhoto = async (file, max = 1600) => {
+    try {
+      let bmp = await createImageBitmap(file), scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size < 15e5) return file;
+      let canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * scale), canvas.height = Math.round(bmp.height * scale), canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      let blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      return blob && blob.size < file.size ? blob : file;
+    } catch {
+      return file;
+    }
   }, hubs = /* @__PURE__ */ new Map(), Hub = class {
     constructor(entryId) {
-      this.entryId = entryId, this.state = null, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._connecting = null;
+      this.entryId = entryId, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._connecting = null, this._delta = !0, this._storeKey = `picnic-market:state:${entryId || ""}`;
+      let saved = readJSON(this._storeKey);
+      this.state = saved && saved.state && saved.hashes ? saved.state : null, this._hashes = this.state ? saved.hashes : null;
     }
     attach(card, hass) {
       this.hass = hass, this.cards.add(card), this.state && card.picnicState(this.state), this._connect();
@@ -474,11 +516,29 @@
     _connect() {
       if (this._unsub || !this.hass?.connection) return;
       let msg = { type: `${DOMAIN}/subscribe` };
-      this.entryId && (msg.entry_id = this.entryId), this._unsub = this.hass.connection.subscribeMessage((state) => {
-        this.state = state, this.cards.forEach((c) => c.picnicState(state));
-      }, msg), this._unsub.catch((err) => {
-        this._unsub = null, this.cards.forEach((c) => c.picnicError && c.picnicError(err));
+      this.entryId && (msg.entry_id = this.entryId), this._delta && (msg.delta = !0, this._hashes && (msg.known = this._hashes));
+      let unsub = this.hass.connection.subscribeMessage((update) => this._receive(update), msg);
+      this._unsub = unsub, unsub.catch((err) => {
+        if (this._unsub === unsub && (this._unsub = null), this._delta && /invalid_format|extra keys/i.test(`${err?.code} ${err?.message}`)) {
+          this._delta = !1, this._connect();
+          return;
+        }
+        this.cards.forEach((c) => c.picnicError && c.picnicError(err));
       });
+    }
+    /** Full snapshot (older integration) or an update with only the changed parts. */
+    _receive(update) {
+      let state;
+      if (!update.hashes)
+        state = update;
+      else {
+        let { hashes, pantry_patch: patch, ...parts } = update;
+        state = { ...this.state || {}, ...parts }, patch && (state.pantry = applyPatch(this.state?.pantry || [], patch)), this._hashes = hashes;
+      }
+      this.state = state, this.cards.forEach((c) => c.picnicState(state)), update.hashes && this._save();
+    }
+    _save() {
+      clearTimeout(this._saveTimer), this._saveTimer = setTimeout(() => writeJSON(this._storeKey, { state: this.state, hashes: this._hashes }), 1e3);
     }
     call(type, data = {}) {
       let msg = { type: `${DOMAIN}/${type}`, ...data };
@@ -1335,12 +1395,7 @@
       <div class="pic">${pic}</div>${(i.qty ?? 1) !== 1 ? `<span class="qty">${esc(i.qty)}</span>` : ""}<div class="nm">${esc(i.name)}</div></div>`;
     }
     _img(src) {
-      if (!src.startsWith("media:")) return src;
-      let path = src.slice(6);
-      return this._signed = this._signed || {}, this._signed[path] ? this._signed[path] : (this._hass.callWS({ type: "auth/sign_path", path, expires: 86400 }).then((r) => {
-        this._signed[path] = r.path, this._draw();
-      }).catch(() => {
-      }), "");
+      return src.startsWith("media:") ? signedPath(this._hass, src.slice(6), () => this._draw()) : src;
     }
     // ------------------------------------------------------------------ actions
     async _drop(item, el, target) {
@@ -1459,7 +1514,7 @@
           let where = place(), replace = root.querySelector("#s-replace").checked;
           this.closeSheet(), this.toast(this.t("scanning"));
           try {
-            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body: file });
+            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body: await shrinkPhoto(file) });
             if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
             let photo = await resp.json(), result = await this._hass.callWS({
               type: "call_service",

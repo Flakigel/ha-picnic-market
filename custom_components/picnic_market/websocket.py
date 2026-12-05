@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from functools import wraps
+import hashlib
+import json
 from typing import Any
 
 from homeassistant.components import websocket_api
@@ -74,19 +76,41 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, command)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe", **_ENTRY})
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/subscribe",
+        **_ENTRY,
+        # Cards that understand updates with only the changed parts ask for them with ``delta``.
+        vol.Optional("delta", default=False): bool,
+        # Hashes of the parts the card still has from its last visit (kept in the browser).
+        vol.Optional("known"): {str: str},
+    }
+)
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send the full state now and after every change."""
+    """Send the state now and after every change.
+
+    Without ``delta`` every message is the full snapshot (older cards). With ``delta`` the
+    messages carry ``hashes`` (all parts) plus only the parts that changed; the pantry is sent
+    item by item (``pantry_patch``) once the card has it. Nothing is sent when nothing changed.
+    """
     try:
         market = get_market(hass, msg.get("entry_id"))
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "not_loaded", str(err))
         return
 
+    tracker = DeltaTracker(msg.get("known") or {}) if msg["delta"] else None
+
     @callback
     def send() -> None:
-        connection.send_message(websocket_api.event_message(msg["id"], market.snapshot()))
+        snapshot = market.snapshot()
+        if tracker is None:
+            connection.send_message(websocket_api.event_message(msg["id"], snapshot))
+            return
+        update = tracker.update(snapshot)
+        if update is not None:
+            connection.send_message(websocket_api.event_message(msg["id"], update))
 
     unsubscribers = [market.async_add_listener(send)]
     picnic = market.picnic_entry
@@ -102,6 +126,61 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
     send()
+
+
+def _hash(value: Any) -> str:
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.blake2b(raw.encode(), digest_size=8).hexdigest()
+
+
+class DeltaTracker:
+    """Remembers what one card connection already has and builds the next small update."""
+
+    def __init__(self, known: dict[str, str]) -> None:
+        self._hashes: dict[str, str] = dict(known)
+        # Pantry items the card has, uid -> hash, and their order (only after we sent them).
+        self._items: dict[str, str] | None = None
+        self._order: list[str] = []
+
+    def update(self, snapshot: dict[str, Any]) -> dict[str, Any] | None:
+        hashes = {key: _hash(value) for key, value in snapshot.items()}
+        changed = {key: value for key, value in snapshot.items() if self._hashes.get(key) != hashes[key]}
+        if not changed:
+            return None
+        out: dict[str, Any] = {"hashes": hashes}
+        pantry = changed.pop("pantry", None)
+        if pantry is not None:
+            patch = self._pantry_patch(pantry)
+            if patch is None:
+                out["pantry"] = pantry
+            else:
+                out["pantry_patch"] = patch
+        elif self._items is None:
+            # The card already had this pantry from its last visit: remember it for item patches.
+            self._remember(snapshot.get("pantry") or [])
+        out.update(changed)
+        self._hashes = hashes
+        return out
+
+    def _remember(self, pantry: list[dict[str, Any]]) -> None:
+        self._items = {item["uid"]: _hash(item) for item in pantry}
+        self._order = [item["uid"] for item in pantry]
+
+    def _pantry_patch(self, pantry: list[dict[str, Any]]) -> dict[str, Any] | None:
+        previous, previous_order = self._items, self._order
+        self._remember(pantry)
+        if previous is None:
+            return None
+        upsert = [item for item in pantry if previous.get(item["uid"]) != self._items[item["uid"]]]
+        remove = [uid for uid in previous if uid not in self._items]
+        patch: dict[str, Any] = {"upsert": upsert, "remove": remove}
+        # The card keeps its order, drops removed items and appends new ones; send the order only
+        # when the result would differ.
+        new_uids = [item["uid"] for item in upsert if item["uid"] not in previous]
+        expected = [uid for uid in previous_order if uid in self._items] + new_uids
+        if expected != self._order:
+            patch["order"] = self._order
+        return patch
 
 
 @_command(

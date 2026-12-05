@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant
@@ -55,3 +57,79 @@ async def test_errors_are_reported(
     msg = await client.receive_json()
     assert not msg["success"]
     assert msg["error"]["code"] == "picnic_market_error"
+
+
+async def _next_event(client: Any) -> dict[str, Any]:
+    while (msg := await client.receive_json())["type"] != "event":
+        pass
+    return msg["event"]
+
+
+async def _until_result(client: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    events = []
+    while (msg := await client.receive_json())["type"] != "result":
+        events.append(msg["event"])
+    return msg, events
+
+
+async def test_delta_sends_only_changes(
+    hass: HomeAssistant, market_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "picnic_market/subscribe", "delta": True})
+    assert (await client.receive_json())["success"]
+    first = await _next_event(client)
+    assert set(first["hashes"]) >= {"cart", "pantry", "locations"}
+    assert first["country"] == "de" and "pantry" in first
+
+    # A new pantry item: only the pantry part, item by item.
+    await client.send_json_auto_id({"type": "picnic_market/pantry/add", "name": "Joghurt"})
+    msg, events = await _until_result(client)
+    uid = msg["result"]["item"]["uid"]
+    update = events[-1]
+    assert "pantry" not in update and "locations" not in update and "cart" not in update
+    assert [i["uid"] for i in update["pantry_patch"]["upsert"]] == [uid]
+    assert update["pantry_patch"]["remove"] == []
+    assert "order" not in update["pantry_patch"]
+
+    await client.send_json_auto_id({"type": "picnic_market/pantry/update", "uid": uid, "qty": 3})
+    msg, events = await _until_result(client)
+    assert events[-1]["pantry_patch"]["upsert"][0]["qty"] == 3
+
+    await client.send_json_auto_id({"type": "picnic_market/pantry/remove", "uid": uid})
+    msg, events = await _until_result(client)
+    assert events[-1]["pantry_patch"] == {"upsert": [], "remove": [uid]}
+
+    # The same state again: nothing is sent.
+    market_entry.runtime_data.async_changed(save=False)
+    await client.send_json_auto_id({"type": "ping"})
+    assert (await client.receive_json())["type"] == "pong"
+
+
+async def test_delta_skips_known_parts(
+    hass: HomeAssistant, market_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "picnic_market/subscribe", "delta": True})
+    await client.receive_json()
+    hashes = (await _next_event(client))["hashes"]
+
+    # Next visit: the browser still has everything but the cart.
+    known = {k: v for k, v in hashes.items() if k != "cart"}
+    client2 = await hass_ws_client(hass)
+    await client2.send_json_auto_id({"type": "picnic_market/subscribe", "delta": True, "known": known})
+    await client2.receive_json()
+    update = await _next_event(client2)
+    assert set(update) == {"hashes", "cart"}
+
+    # A pantry change afterwards is already sent item by item.
+    await client2.send_json_auto_id({"type": "picnic_market/pantry/add", "name": "Butter"})
+    _, events = await _until_result(client2)
+    assert "pantry_patch" in events[-1]
+
+    # Nothing changed at all: no message, the card keeps its stored state.
+    client3 = await hass_ws_client(hass)
+    await client3.send_json_auto_id({"type": "picnic_market/subscribe", "delta": True, "known": events[-1]["hashes"]})
+    await client3.receive_json()
+    await client3.send_json_auto_id({"type": "ping"})
+    assert (await client3.receive_json())["type"] == "pong"
