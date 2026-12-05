@@ -38,7 +38,7 @@ Ideas, issues and pull requests are very welcome.
 |---|---|
 | 🏪 **Market card** | The store from above, laid out like a typical supermarket. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
-| 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. Low and empty items are highlighted. |
+| 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. **Swipe → one less, swipe ← empty and into the cart.** Low and empty items are highlighted. |
 | 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
 | ★ **Staples** | Worked out from your past deliveries and what you add – or pinned by hand. |
 | % **Matching offers** | Checks your staples against Picnic's current promotions, e.g. every Saturday morning by automation. |
@@ -110,7 +110,7 @@ tabs: [search, offers, staples]    # optional
 
 ```yaml
 type: custom:picnic-pantry-card
-location: Fridge                   # optional: show only this place
+locations: [Fridge, Freezer]       # optional: show only these places
 ```
 
 All options can also be set in the visual card editor. Shelves can be customised in YAML:

@@ -8,11 +8,13 @@ const TAP_MS = 600;
 const SLOP_TOUCH = 10;
 const SLOP_MOUSE = 6;
 const MARGIN = 28;
+const SWIPE_MIN = 70;
 
 export class DragController {
   /**
    * @param {HTMLElement} root   positioned container (ghost lives here)
-   * @param {object} opts        { items, item(el), visual(item), targets(), onTap(item, el), onDrop(item, el, target), onStart(item) }
+   * @param {object} opts        { items, item(el), visual(item), targets(), onTap(item, el), onDrop(item, el, target),
+   *                               onStart(item), onSwipe(item, el, 'left'|'right') – touch only }
    */
   constructor(root, opts) {
     this.root = root;
@@ -23,7 +25,7 @@ export class DragController {
     root.addEventListener('pointermove', (e) => this._move(e));
     root.addEventListener('pointerup', (e) => this._up(e));
     root.addEventListener('pointercancel', () => this.cancel());
-    root.addEventListener('touchmove', (e) => { if (this.drag) e.preventDefault(); }, { passive: false });
+    root.addEventListener('touchmove', (e) => { if (this.drag || this.swipe) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', (e) => { if (e.target.closest(this.o.items)) e.preventDefault(); });
   }
 
@@ -42,15 +44,43 @@ export class DragController {
   _move(e) {
     const d = this.down;
     if (!d || e.pointerId !== d.id) return;
+    if (this.swipe) { this._swipeMove(e.clientX - d.x); return; }
     if (!this.drag) {
-      const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+      const dist = Math.hypot(dx, dy);
       if (d.mouse && dist > SLOP_MOUSE) this._pick();
-      else if (!d.mouse && dist > SLOP_TOUCH) { this.cancel(); return; } // it was a scroll
+      else if (!d.mouse && this.o.onSwipe && Math.abs(dx) > SLOP_TOUCH && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        // Sideways before the hold time is over: a swipe, not a drag.
+        clearTimeout(d.timer);
+        this.swipe = { dx: 0 };
+        d.el.classList.add('swiping');
+        this._swipeMove(dx);
+        return;
+      } else if (!d.mouse && dist > SLOP_TOUCH) { this.cancel(); return; } // it was a scroll
       else return;
       if (!this.drag) return;
     }
     this._place(e.clientX, e.clientY);
     this._hover(this._targetAt(e.clientX, e.clientY));
+  }
+
+  _swipeMove(dx) {
+    const el = this.down.el;
+    this.swipe.dx = dx;
+    el.style.transform = `translateX(${Math.max(-140, Math.min(140, dx))}px)`;
+    el.classList.toggle('to-right', dx > 0);
+    el.classList.toggle('to-left', dx < 0);
+    el.classList.toggle('sw-right', dx > SWIPE_MIN);
+    el.classList.toggle('sw-left', dx < -SWIPE_MIN);
+  }
+
+  _endSwipe() {
+    const el = this.down.el;
+    el.classList.remove('swiping', 'to-left', 'to-right', 'sw-left', 'sw-right', 'pressed');
+    el.style.transform = '';
+    const dx = this.swipe.dx;
+    this.swipe = null;
+    return dx;
   }
 
   _pick() {
@@ -105,6 +135,15 @@ export class DragController {
     if (!d || e.pointerId !== d.id) return;
     clearTimeout(d.timer);
     d.el.classList.remove('pressed');
+    if (this.swipe) {
+      const dx = this._endSwipe();
+      this.down = null;
+      if (Math.abs(dx) > SWIPE_MIN) {
+        const item = this.o.item(d.el);
+        if (item) this.o.onSwipe(item, d.el, dx > 0 ? 'right' : 'left');
+      }
+      return;
+    }
     if (this.drag) {
       const { item, el } = this.drag;
       const target = this._targetAt(e.clientX, e.clientY);
@@ -146,6 +185,7 @@ export class DragController {
     if (!d) return;
     clearTimeout(d.timer);
     d.el.classList.remove('pressed');
+    if (this.swipe) this._endSwipe();
     if (this.drag) this._finish(null);
     this.down = null;
   }

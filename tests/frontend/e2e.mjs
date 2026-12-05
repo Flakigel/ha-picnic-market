@@ -85,6 +85,11 @@ const mouseDrag = async (page, from, to) => {
   const page = await open('?cards=pantry&ph=900px');
   const card = page.locator('#pantry');
   ok(await card.locator('.cab').count() === 3, 'pantry: three places');
+  await page.evaluate(() => { const c = document.getElementById('pantry'); c.setConfig({ height: '900px', locations: ['Kühlschrank', 'Vorratsschrank'] }); c.hass = window.__hass; });
+  await page.waitForTimeout(150);
+  ok(await card.locator('.cab').count() === 2, 'pantry: locations option limits the places');
+  await page.evaluate(() => { const c = document.getElementById('pantry'); c.setConfig({ height: '900px' }); c.hass = window.__hass; });
+  await page.waitForTimeout(150);
   ok(await card.locator('.doorcol .comp').count() === 2, 'pantry: door compartments in their own column');
   ok(await card.locator('.it.st-low').count() === 2 && await card.locator('.it.st-empty').count() === 1, 'pantry: low and empty marked');
   if (shots) await card.screenshot({ path: `${root}/docs/images/pantry.png` });
@@ -143,7 +148,24 @@ const mouseDrag = async (page, from, to) => {
   for (let i = 1; i <= 6; i++) await touch('touchMove', { x: c.x, y: c.y - i * 20 });
   await touch('touchEnd', { x: c.x, y: c.y - 120 });
   await page.waitForTimeout(250);
-  ok((await calls(page, 'picnic_market/pantry/update')).length === 0, 'phone: a quick swipe does not move anything');
+  ok((await calls(page, 'picnic_market/pantry/update')).length === 0, 'phone: scrolling over an item does not change it');
+  const swipe = async (title, dx) => {
+    const p = await center(card.locator(`.it[title="${title}"]`));
+    await touch('touchStart', p);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', { x: p.x + (dx * i) / 8, y: p.y + 2 });
+    await touch('touchEnd', { x: p.x + dx, y: p.y });
+    await page.waitForTimeout(350);
+  };
+  await swipe('Joghurt', 110);
+  let upd = await calls(page, 'picnic_market/pantry/update');
+  ok(upd.length === 1 && upd[0].qty === 3, 'phone: swipe right takes one away');
+  ok(await card.locator('.toast button').count() === 1, 'phone: swipe can be undone');
+  await swipe('Gouda', -110);
+  upd = await calls(page, 'picnic_market/pantry/update');
+  ok(upd.length === 2 && upd[1].status === 'empty' && (await calls(page, 'picnic_market/pantry/reorder')).length === 1,
+    'phone: swipe left marks empty and reorders');
+  await swipe('Gurke', 30);
+  ok((await calls(page, 'picnic_market/pantry/update')).length === 2, 'phone: a short swipe does nothing');
   await page.close();
 }
 

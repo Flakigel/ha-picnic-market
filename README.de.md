@@ -32,7 +32,7 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
 - 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
-  auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. Knappes und Leeres ist markiert.
+  auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. **Wischen → eins weniger, wischen ← leer und ab in den Wagen.** Knappes und Leeres ist markiert.
 - 📷 **Foto-Inventur** – Fach fotografieren, eine beliebige KI in Home Assistant gleicht den Vorrat ab. Vorbereitet für eine Kühlschrank-Kamera.
 - ★ **Stammartikel** aus euren Lieferungen und Käufen – oder von Hand angeheftet.
 - % **Passende Angebote** – z. B. jeden Samstagmorgen per Automation prüfen und aufs Handy schicken.

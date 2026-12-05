@@ -4,7 +4,7 @@ import { PicnicMarketCard } from './market-card.js';
 import { PicnicPantryCard } from './pantry-card.js';
 import { PicnicSearchCard } from './search-card.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 const CARDS = [
   ['picnic-market-card', PicnicMarketCard, 'Picnic Market', 'The supermarket seen from above – tap a department, drag products into the cart.'],

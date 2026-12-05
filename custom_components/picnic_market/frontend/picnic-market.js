@@ -343,8 +343,11 @@
       scan_replace: "Mark items that are not on the photo as empty",
       scanning: "Looking at the photo \u2026",
       scan_done: "{n} products recognised",
-      drag_hint: "Hold an item to move it, sort it out or reorder it.",
+      drag_hint: "Hold to move, sort out or reorder \xB7 swipe \u2192 one less \xB7 swipe \u2190 into the cart",
       pantry_empty: "Empty \u2013 add something with + or a photo.",
+      one_less: "{name}: {n} left",
+      used_up: "{name} is used up",
+      ed_locations: "Places (empty = all)",
       // editor
       ed_title: "Title",
       ed_height: "Height (CSS, e.g. 80vh)",
@@ -421,8 +424,11 @@
       scan_replace: "Was nicht auf dem Foto ist, als leer markieren",
       scanning: "Sehe mir das Foto an \u2026",
       scan_done: "{n} Produkte erkannt",
-      drag_hint: "Artikel festhalten zum Umr\xE4umen, Aussortieren oder Nachbestellen.",
+      drag_hint: "Festhalten: umr\xE4umen, aussortieren, nachbestellen \xB7 wischen \u2192 eins weniger \xB7 wischen \u2190 in den Wagen",
       pantry_empty: "Leer \u2013 mit + oder per Foto etwas eintragen.",
+      one_less: "{name}: noch {n}",
+      used_up: "{name} ist aufgebraucht",
+      ed_locations: "Orte (leer = alle)",
       ed_title: "Titel",
       ed_height: "H\xF6he (CSS, z. B. 80vh)",
       ed_hidden: "Ausgeblendete Abteilungen",
@@ -662,7 +668,7 @@
       let locations = (hub(this._config?.entry_id).state?.locations || []).map((l) => l.name);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
-        { name: "location", label_key: "ed_location", selector: locations.length ? { select: { options: locations, custom_value: !0, mode: "dropdown" } } : { text: {} } },
+        { name: "locations", label_key: "ed_locations", selector: locations.length ? { select: { options: locations, multiple: !0, custom_value: !0, mode: "list" } } : { text: { multiple: !0 } } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
         ENTRY
       ];
@@ -674,14 +680,15 @@
   };
 
   // frontend/src/drag.js
-  var HOLD_MS = 280, TAP_MS = 600, SLOP_TOUCH = 10, SLOP_MOUSE = 6, MARGIN = 28, DragController = class {
+  var HOLD_MS = 280, TAP_MS = 600, SLOP_TOUCH = 10, SLOP_MOUSE = 6, MARGIN = 28, SWIPE_MIN = 70, DragController = class {
     /**
      * @param {HTMLElement} root   positioned container (ghost lives here)
-     * @param {object} opts        { items, item(el), visual(item), targets(), onTap(item, el), onDrop(item, el, target), onStart(item) }
+     * @param {object} opts        { items, item(el), visual(item), targets(), onTap(item, el), onDrop(item, el, target),
+     *                               onStart(item), onSwipe(item, el, 'left'|'right') – touch only }
      */
     constructor(root, opts) {
       this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e) => this._down(e)), root.addEventListener("pointermove", (e) => this._move(e)), root.addEventListener("pointerup", (e) => this._up(e)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e) => {
-        this.drag && e.preventDefault();
+        (this.drag || this.swipe) && e.preventDefault();
       }, { passive: !1 }), root.addEventListener("contextmenu", (e) => {
         e.target.closest(this.o.items) && e.preventDefault();
       });
@@ -699,10 +706,17 @@
     _move(e) {
       let d = this.down;
       if (!(!d || e.pointerId !== d.id)) {
+        if (this.swipe) {
+          this._swipeMove(e.clientX - d.x);
+          return;
+        }
         if (!this.drag) {
-          let dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+          let dx = e.clientX - d.x, dy = e.clientY - d.y, dist = Math.hypot(dx, dy);
           if (d.mouse && dist > SLOP_MOUSE) this._pick();
-          else if (!d.mouse && dist > SLOP_TOUCH) {
+          else if (!d.mouse && this.o.onSwipe && Math.abs(dx) > SLOP_TOUCH && Math.abs(dx) > Math.abs(dy) * 1.5) {
+            clearTimeout(d.timer), this.swipe = { dx: 0 }, d.el.classList.add("swiping"), this._swipeMove(dx);
+            return;
+          } else if (!d.mouse && dist > SLOP_TOUCH) {
             this.cancel();
             return;
           } else return;
@@ -710,6 +724,16 @@
         }
         this._place(e.clientX, e.clientY), this._hover(this._targetAt(e.clientX, e.clientY));
       }
+    }
+    _swipeMove(dx) {
+      let el = this.down.el;
+      this.swipe.dx = dx, el.style.transform = `translateX(${Math.max(-140, Math.min(140, dx))}px)`, el.classList.toggle("to-right", dx > 0), el.classList.toggle("to-left", dx < 0), el.classList.toggle("sw-right", dx > SWIPE_MIN), el.classList.toggle("sw-left", dx < -SWIPE_MIN);
+    }
+    _endSwipe() {
+      let el = this.down.el;
+      el.classList.remove("swiping", "to-left", "to-right", "sw-left", "sw-right", "pressed"), el.style.transform = "";
+      let dx = this.swipe.dx;
+      return this.swipe = null, dx;
     }
     _pick() {
       let d = this.down;
@@ -748,7 +772,15 @@
     _up(e) {
       let d = this.down;
       if (!d || e.pointerId !== d.id) return;
-      if (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.drag) {
+      if (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.swipe) {
+        let dx = this._endSwipe();
+        if (this.down = null, Math.abs(dx) > SWIPE_MIN) {
+          let item = this.o.item(d.el);
+          item && this.o.onSwipe(item, d.el, dx > 0 ? "right" : "left");
+        }
+        return;
+      }
+      if (this.drag) {
         let { item, el } = this.drag, target = this._targetAt(e.clientX, e.clientY);
         this._finish(target), target && this.o.onDrop(item, el, target);
         return;
@@ -771,7 +803,7 @@
     }
     cancel() {
       let d = this.down;
-      d && (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.drag && this._finish(null), this.down = null);
+      d && (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.swipe && this._endSwipe(), this.drag && this._finish(null), this.down = null);
     }
   }, flyTo = (root, fromEl, toEl, image, emoji = "\u{1F6CD}\uFE0F") => {
     if (!toEl || toEl.offsetParent === null) return;
@@ -1160,6 +1192,13 @@
   .it.st-empty .pic { box-shadow:0 0 0 3px #e53935; opacity:.55; filter:grayscale(.6); }
   .it.st-ordered .pic::after { content:'\u{1F6D2}'; position:absolute; bottom:2px; left:2px; font-size:16px; }
   .it.pressed { transform:translateY(-3px) scale(1.05); }
+  .it.swiping { transition:none; z-index:3; }
+  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.35; }
+  .it.swiping.sw-right::before, .it.swiping.sw-left::before { opacity:1; }
+  .it.swiping.to-right::before { content:'\u22121'; background:#1e88e5; left:-34px; }
+  .it.swiping.to-left::before { content:'\u{1F6D2}'; background:#2e7d32; right:-36px; }
+  .it.swiping.sw-right .pic { box-shadow:0 0 0 3px #1e88e5; }
+  .it.swiping.sw-left .pic { box-shadow:0 0 0 3px #2e7d32; }
   .it.lifted { opacity:.25; }
   .it.ok .pic { box-shadow:0 0 0 3px #2e9d5b; }
   .it.busy { opacity:.5; }
@@ -1190,7 +1229,7 @@
   .check { display:flex; gap:8px; align-items:center; margin:12px 0; font-size:14px; }
 `, PicnicPantryCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", location: "", height: "" };
+      return { title: "", location: "", locations: [], height: "" };
     }
     static getConfigElement() {
       return document.createElement("picnic-pantry-card-editor");
@@ -1233,7 +1272,8 @@
           ...[...this.shadowRoot.querySelectorAll(".comp")].map((el) => ({ el, id: "comp", loc: el.dataset.loc, comp: el.dataset.comp, margin: 0 }))
         ],
         onTap: (it) => this._detail(it.uid),
-        onDrop: (it, el, target) => this._drop(it, el, target)
+        onDrop: (it, el, target) => this._drop(it, el, target),
+        onSwipe: (it, el, dir) => this._swipe(it, el, dir)
       });
     }
     _render() {
@@ -1259,8 +1299,8 @@
       (st.pantry || []).forEach((it) => {
         it.location && !known.some((l) => l.name === it.location) && known.push({ name: it.location, compartments: [] });
       }), known.length || known.push({ name: "", compartments: [] });
-      let fixed = this._config.location;
-      return fixed ? known.filter((l) => l.name === fixed) : known;
+      let wanted = [...this._config.locations || [], ...this._config.location ? [this._config.location] : []];
+      return wanted.length ? known.filter((l) => wanted.includes(l.name)) : known;
     }
     _kind(loc) {
       return RE_FREEZER.test(loc.name) ? "freezer" : RE_FRIDGE.test(loc.name) || loc.compartments.some((c) => RE_DOOR.test(c) || RE_FRIDGE_PART.test(c)) ? "fridge" : "shelf";
@@ -1271,13 +1311,15 @@
       this._redrawAfterDrag = !1;
       let $ = (id) => this.shadowRoot.getElementById(id), st = this._state;
       $("scan").hidden = !st.can_scan;
-      let locations = this._locations(), items = st.pantry || [], lowCount = items.filter((i) => LOW.has(i.status)).length, rooms = !this._config.location && locations.length > 1 ? [
+      let locations = this._locations(), items = st.pantry || [], shownNames = new Set(locations.map((l) => l.name)), lowCount = items.filter((i) => LOW.has(i.status) && shownNames.has(i.location || (st.locations || [])[0]?.name)).length;
+      this._room && !locations.some((l) => l.name === this._room) && (this._room = null);
+      let rooms = locations.length > 1 ? [
         `<button class="chip${this._room ? "" : " on"}" data-room="">${esc(this.t("all"))}</button>`,
         ...locations.map((l) => `<button class="chip${this._room === l.name ? " on" : ""}" data-room="${esc(l.name)}">${esc(l.name)}</button>`)
       ] : [];
       lowCount && rooms.push(`<button class="chip alert${this._lowOnly ? " on" : ""}" data-low="1">\u26A0 ${esc(this.t("low_n", { n: lowCount }))}</button>`), $("filters").innerHTML = rooms.join("");
       let shown = locations.filter((l) => !this._room || l.name === this._room), visible = (it) => !this._lowOnly || LOW.has(it.status), html = shown.map((loc) => {
-        let here = items.filter((i) => (i.location || "") === loc.name || !i.location && loc === locations[0]), known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
+        let here = items.filter((i) => (i.location || "") === loc.name || !i.location && loc.name === (st.locations || [])[0]?.name), known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
           let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name).filter(visible);
           return unsorted && !list.length ? "" : `<div class="comp${unsorted ? " unsorted" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(unsorted ? "" : name)}">
           <span class="label">${esc(unsorted ? this.t("unsorted") : name)}</span><div class="items">${list.map((i) => this._itemHtml(i)).join("")}</div></div>`;
@@ -1314,6 +1356,23 @@
       ).catch(() => {
       }));
       this._redrawAfterDrag && this._draw();
+    }
+    /** Swipe right = one less (0 → empty), swipe left = empty and into the cart. Both can be undone. */
+    async _swipe(item, el, dir) {
+      let before = { uid: item.uid, qty: item.qty ?? 1, status: item.status || "ok" }, undo = () => this._hub.call("pantry/update", before);
+      el.classList.add("busy");
+      try {
+        if (dir === "right") {
+          let qty = Math.max(0, before.qty - 1);
+          await this.run(this._hub.call("pantry/update", { uid: item.uid, qty, ...qty === 0 ? { status: "empty" } : {} })), this.toast(
+            qty ? this.t("one_less", { name: item.name, n: qty }) : this.t("used_up", { name: item.name }),
+            { action: undo, actionLabel: this.t("undo") }
+          );
+        } else
+          await this.run(this._hub.call("pantry/update", { uid: item.uid, qty: 0, status: "empty" })), await this.run(this._hub.call("pantry/reorder", { uid: item.uid })), this.toast(this.t("added", { name: item.name }), { action: undo, actionLabel: this.t("undo") });
+      } catch {
+      }
+      el.classList.remove("busy");
     }
     _placeFields(selLoc, selComp) {
       let locations = this._state?.locations || [], comps = (locations.find((l) => l.name === selLoc) || { compartments: [] }).compartments;
@@ -1352,7 +1411,7 @@
       });
     }
     _addSheet() {
-      let locations = this._state?.locations || [], loc = this._room || this._config.location || locations[0]?.name || "";
+      let locations = this._state?.locations || [], loc = this._room || this._locations()[0]?.name || locations[0]?.name || "";
       this.sheet(`<h3>${esc(this.t("add_title"))}</h3>
       <label class="field">${esc(this.t("name"))}<input id="a-name" autocomplete="off" enterkeyhint="search"></label>
       <div class="sugg" id="a-sugg"></div>
@@ -1388,7 +1447,7 @@
       });
     }
     _scanSheet() {
-      let loc = this._room || this._config.location || this._state?.locations?.[0]?.name || "";
+      let loc = this._room || this._locations()[0]?.name || "";
       this.sheet(`<h3>\u{1F4F7} ${esc(this.t("scan_title"))}</h3><p class="muted">${esc(this.t("scan_hint"))}</p>
       ${this._placeFields(loc, "")}
       <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t("scan_replace"))}</label>
@@ -1551,7 +1610,7 @@
   };
 
   // frontend/src/index.js
-  var VERSION = "0.1.0", CARDS = [
+  var VERSION = "0.1.1", CARDS = [
     ["picnic-market-card", PicnicMarketCard, "Picnic Market", "The supermarket seen from above \u2013 tap a department, drag products into the cart."],
     ["picnic-search-card", PicnicSearchCard, "Picnic Search", "Search, matching offers and staples in one card."],
     ["picnic-pantry-card", PicnicPantryCard, "Picnic Pantry", "Fridge, freezer and cupboard with compartments \u2013 drag to move, sort out or reorder."]

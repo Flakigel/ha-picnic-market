@@ -39,11 +39,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def _async_register_frontend(hass: HomeAssistant) -> None:
-    """Serve the cards and load them on every dashboard – no manual resource needed."""
+    """Serve the cards and load them on every dashboard – no manual resource needed.
+
+    Served without long-term cache headers: browsers revalidate the file, so a card update
+    arrives with the next page load instead of waiting for a restart or a cache clear.
+    """
     folder = Path(__file__).parent / "frontend"
     script = folder / FRONTEND_SCRIPT
     version = await hass.async_add_executor_job(lambda: int(script.stat().st_mtime))
-    await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL_BASE, str(folder), cache_headers=True)])
+    await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL_BASE, str(folder), cache_headers=False)])
     if "frontend" in hass.config.components:
         add_extra_js_url(hass, f"{FRONTEND_URL_BASE}/{FRONTEND_SCRIPT}?v={version}")
 

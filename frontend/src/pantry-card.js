@@ -50,6 +50,13 @@ const CSS = `
   .it.st-empty .pic { box-shadow:0 0 0 3px #e53935; opacity:.55; filter:grayscale(.6); }
   .it.st-ordered .pic::after { content:'🛒'; position:absolute; bottom:2px; left:2px; font-size:16px; }
   .it.pressed { transform:translateY(-3px) scale(1.05); }
+  .it.swiping { transition:none; z-index:3; }
+  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.35; }
+  .it.swiping.sw-right::before, .it.swiping.sw-left::before { opacity:1; }
+  .it.swiping.to-right::before { content:'−1'; background:#1e88e5; left:-34px; }
+  .it.swiping.to-left::before { content:'🛒'; background:#2e7d32; right:-36px; }
+  .it.swiping.sw-right .pic { box-shadow:0 0 0 3px #1e88e5; }
+  .it.swiping.sw-left .pic { box-shadow:0 0 0 3px #2e7d32; }
   .it.lifted { opacity:.25; }
   .it.ok .pic { box-shadow:0 0 0 3px #2e9d5b; }
   .it.busy { opacity:.5; }
@@ -81,7 +88,7 @@ const CSS = `
 `;
 
 export class PicnicPantryCard extends PicnicBaseCard {
-  static defaults() { return { title: '', location: '', height: '' }; }
+  static defaults() { return { title: '', location: '', locations: [], height: '' }; }
   static getConfigElement() { return document.createElement('picnic-pantry-card-editor'); }
   static getStubConfig() { return {}; }
   getCardSize() { return 10; }
@@ -125,6 +132,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
       ],
       onTap: (it) => this._detail(it.uid),
       onDrop: (it, el, target) => this._drop(it, el, target),
+      onSwipe: (it, el, dir) => this._swipe(it, el, dir),
     });
   }
 
@@ -158,8 +166,8 @@ export class PicnicPantryCard extends PicnicBaseCard {
       if (it.location && !known.some((l) => l.name === it.location)) known.push({ name: it.location, compartments: [] });
     });
     if (!known.length) known.push({ name: '', compartments: [] });
-    const fixed = this._config.location;
-    return fixed ? known.filter((l) => l.name === fixed) : known;
+    const wanted = [...(this._config.locations || []), ...(this._config.location ? [this._config.location] : [])];
+    return wanted.length ? known.filter((l) => wanted.includes(l.name)) : known;
   }
 
   _kind(loc) {
@@ -178,8 +186,10 @@ export class PicnicPantryCard extends PicnicBaseCard {
     $('scan').hidden = !st.can_scan;
     const locations = this._locations();
     const items = st.pantry || [];
-    const lowCount = items.filter((i) => LOW.has(i.status)).length;
-    const rooms = !this._config.location && locations.length > 1
+    const shownNames = new Set(locations.map((l) => l.name));
+    const lowCount = items.filter((i) => LOW.has(i.status) && shownNames.has(i.location || (st.locations || [])[0]?.name)).length;
+    if (this._room && !locations.some((l) => l.name === this._room)) this._room = null;
+    const rooms = locations.length > 1
       ? [`<button class="chip${!this._room ? ' on' : ''}" data-room="">${esc(this.t('all'))}</button>`,
         ...locations.map((l) => `<button class="chip${this._room === l.name ? ' on' : ''}" data-room="${esc(l.name)}">${esc(l.name)}</button>`)]
       : [];
@@ -188,7 +198,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
     const shown = locations.filter((l) => !this._room || l.name === this._room);
     const visible = (it) => !this._lowOnly || LOW.has(it.status);
     const html = shown.map((loc) => {
-      const here = items.filter((i) => (i.location || '') === loc.name || (!i.location && loc === locations[0]));
+      const here = items.filter((i) => (i.location || '') === loc.name || (!i.location && loc.name === (st.locations || [])[0]?.name));
       const known = new Set(loc.compartments);
       const comp = (name, unsorted = false) => {
         const list = here.filter((i) => (unsorted ? !known.has(i.compartment || '') : i.compartment === name)).filter(visible);
@@ -241,6 +251,26 @@ export class PicnicPantryCard extends PicnicBaseCard {
         this.t('moved', { name: item.name, place: [target.loc, target.comp].filter(Boolean).join(' · ') || this.t('unsorted') })).catch(() => {});
     }
     if (this._redrawAfterDrag) this._draw();
+  }
+
+  /** Swipe right = one less (0 → empty), swipe left = empty and into the cart. Both can be undone. */
+  async _swipe(item, el, dir) {
+    const before = { uid: item.uid, qty: item.qty ?? 1, status: item.status || 'ok' };
+    const undo = () => this._hub.call('pantry/update', before);
+    el.classList.add('busy');
+    try {
+      if (dir === 'right') {
+        const qty = Math.max(0, before.qty - 1);
+        await this.run(this._hub.call('pantry/update', { uid: item.uid, qty, ...(qty === 0 ? { status: 'empty' } : {}) }));
+        this.toast(qty ? this.t('one_less', { name: item.name, n: qty }) : this.t('used_up', { name: item.name }),
+          { action: undo, actionLabel: this.t('undo') });
+      } else {
+        await this.run(this._hub.call('pantry/update', { uid: item.uid, qty: 0, status: 'empty' }));
+        await this.run(this._hub.call('pantry/reorder', { uid: item.uid }));
+        this.toast(this.t('added', { name: item.name }), { action: undo, actionLabel: this.t('undo') });
+      }
+    } catch (e) { /* toast already shown */ }
+    el.classList.remove('busy');
   }
 
   _placeFields(selLoc, selComp) {
@@ -296,7 +326,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
 
   _addSheet() {
     const locations = this._state?.locations || [];
-    const loc = this._room || this._config.location || locations[0]?.name || '';
+    const loc = this._room || this._locations()[0]?.name || locations[0]?.name || '';
     this.sheet(`<h3>${esc(this.t('add_title'))}</h3>
       <label class="field">${esc(this.t('name'))}<input id="a-name" autocomplete="off" enterkeyhint="search"></label>
       <div class="sugg" id="a-sugg"></div>
@@ -335,7 +365,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
   }
 
   _scanSheet() {
-    const loc = this._room || this._config.location || this._state?.locations?.[0]?.name || '';
+    const loc = this._room || this._locations()[0]?.name || '';
     this.sheet(`<h3>📷 ${esc(this.t('scan_title'))}</h3><p class="muted">${esc(this.t('scan_hint'))}</p>
       ${this._placeFields(loc, '')}
       <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t('scan_replace'))}</label>

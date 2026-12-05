@@ -60,8 +60,8 @@ class PantryEditor extends BaseEditor {
     const locations = (hub(this._config?.entry_id).state?.locations || []).map((l) => l.name);
     return [
       { name: 'title', label_key: 'ed_title', selector: { text: {} } },
-      { name: 'location', label_key: 'ed_location', selector: locations.length
-        ? { select: { options: locations, custom_value: true, mode: 'dropdown' } } : { text: {} } },
+      { name: 'locations', label_key: 'ed_locations', selector: locations.length
+        ? { select: { options: locations, multiple: true, custom_value: true, mode: 'list' } } : { text: { multiple: true } } },
       { name: 'height', label_key: 'ed_height', selector: { text: {} } },
       ENTRY,
     ];
