@@ -1,0 +1,645 @@
+"""Core logic of Picnic Market: search, cart, staples, offers and the pantry."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import json
+import logging
+import re
+from typing import Any
+import uuid
+
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_AI_TASK_ENTITY,
+    CONF_DELIVERIES,
+    CONF_LOCATIONS,
+    CONF_MIN_PURCHASES,
+    CONF_PICNIC_ENTRY,
+    DEFAULT_DELIVERIES,
+    DEFAULT_LOCATIONS,
+    DEFAULT_MIN_PURCHASES,
+    DOMAIN,
+    MAX_STAPLES,
+    PANTRY_STATUS_EMPTY,
+    PANTRY_STATUS_OK,
+    PANTRY_STATUS_ORDERED,
+    PANTRY_STATUSES,
+    PICNIC_DOMAIN,
+    SIGNAL_UPDATED,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
+from .parsing import cart_summary, is_medicine, parse_products, short_name
+
+_LOGGER = logging.getLogger(__name__)
+
+CART_DATA = "cart_data"  # key used by the official Picnic coordinator
+PANTRY_FIELDS = ("name", "product_id", "image", "qty", "location", "compartment", "status", "category", "note")
+
+
+def parse_locations(text: str | None) -> list[dict[str, Any]]:
+    """Parse ``"Fridge: Top, Door"`` lines into ``[{name, compartments}]``."""
+    locations: list[dict[str, Any]] = []
+    for line in (text or DEFAULT_LOCATIONS).splitlines():
+        if not line.strip():
+            continue
+        name, _, rest = line.partition(":")
+        compartments = [c.strip() for c in rest.split(",") if c.strip()]
+        locations.append({"name": name.strip(), "compartments": compartments})
+    return locations
+
+
+class PicnicMarket:
+    """Everything the integration knows and does, for one Picnic account."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry.entry_id}")
+        self.data: dict[str, Any] = {}
+        self._lock = asyncio.Lock()
+        self._listeners: set[Callable[[], None]] = set()
+
+    # ------------------------------------------------------------------ setup
+    async def async_load(self) -> None:
+        stored = await self._store.async_load() or {}
+        self.data = {
+            "staples": stored.get("staples", []),
+            "staples_updated": stored.get("staples_updated"),
+            "offers": stored.get("offers", []),
+            "offers_updated": stored.get("offers_updated"),
+            "excluded": stored.get("excluded", []),
+            "pinned": stored.get("pinned", []),
+            "purchases": stored.get("purchases", {}),
+            "pantry": stored.get("pantry", []),
+        }
+
+    @property
+    def options(self) -> dict[str, Any]:
+        return {**self.entry.data, **self.entry.options}
+
+    @property
+    def locations(self) -> list[dict[str, Any]]:
+        return parse_locations(self.options.get(CONF_LOCATIONS))
+
+    @property
+    def picnic_entry(self) -> ConfigEntry | None:
+        entry_id = self.options.get(CONF_PICNIC_ENTRY)
+        entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
+        if entry is None:
+            entries = self.hass.config_entries.async_entries(PICNIC_DOMAIN)
+            entry = entries[0] if entries else None
+        return entry
+
+    @property
+    def country(self) -> str:
+        entry = self.picnic_entry
+        return str((entry.data.get("country_code") if entry else None) or "DE").lower()
+
+    def _coordinator(self) -> Any:
+        entry = self.picnic_entry
+        if entry is None or entry.state is not ConfigEntryState.LOADED:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="picnic_not_ready")
+        return entry.runtime_data
+
+    def _client(self) -> Any:
+        return self._coordinator().picnic_api_client
+
+    # --------------------------------------------------------------- updates
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.add(listener)
+        return lambda: self._listeners.discard(listener)
+
+    @callback
+    def async_changed(self, save: bool = True) -> None:
+        """Persist (debounced) and tell entities and open cards."""
+        if save:
+            self._store.async_delay_save(lambda: self.data, 2)
+        async_dispatcher_send(self.hass, f"{SIGNAL_UPDATED}_{self.entry.entry_id}")
+        for listener in list(self._listeners):
+            listener()
+
+    async def async_flush(self) -> None:
+        await self._store.async_save(self.data)
+
+    async def _run(self, func: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return await self.hass.async_add_executor_job(func, *args)
+        except HomeAssistantError:
+            raise
+        except Exception as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="picnic_request_failed",
+                translation_placeholders={"error": str(err) or type(err).__name__},
+            ) from err
+
+    # ---------------------------------------------------------------- search
+    async def async_search(self, term: str, limit: int = 12) -> list[dict[str, Any]]:
+        term = term.strip()
+        if not term:
+            return []
+        raw = await self._run(self._client().search, term)
+        products = parse_products(raw, self.country)[:limit]
+        excluded = set(self.data["excluded"])
+        staple_ids = {s.get("product_id") or s["id"] for s in self.data["staples"]}
+        for product in products:
+            product["excluded"] = product["id"] in excluded
+            product["staple"] = product["id"] in staple_ids
+        return products
+
+    # ------------------------------------------------------------------ cart
+    def cart(self) -> dict[str, Any]:
+        """Cart as cached by the official integration (refreshed after every change)."""
+        try:
+            coordinator = self._coordinator()
+        except HomeAssistantError:
+            return {"count": None, "total": None, "lines": [], "available": False}
+        cart = (coordinator.data or {}).get(CART_DATA)
+        summary = cart_summary(cart, self.country) if cart is not None else {"count": None, "total": None, "lines": []}
+        summary["available"] = True
+        return summary
+
+    async def _after_cart_change(self, new_cart: Any) -> None:
+        coordinator = self._coordinator()
+        if new_cart is not None and isinstance(coordinator.data, dict):
+            # Show the new cart immediately, then let the official integration refresh.
+            coordinator.async_set_updated_data({**coordinator.data, CART_DATA: new_cart})
+        await coordinator.async_request_refresh()
+        self.async_changed(save=False)
+
+    async def async_resolve(
+        self, product_id: str | None = None, name: str | None = None, gtin: str | None = None
+    ) -> dict[str, Any]:
+        """Find the product to order from an id, a barcode or a name."""
+        if product_id:
+            return {"id": product_id, "name": name}
+        client = self._client()
+        if gtin:
+            digits = re.sub(r"\D", "", gtin)
+            article = await self._run(client.get_article_by_gtin, digits)
+            if article is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="gtin_not_found",
+                    translation_placeholders={"gtin": digits},
+                )
+            return {
+                "id": getattr(article, "id", None) or article.get("id"),
+                "name": getattr(article, "name", None) or name,
+            }
+        if name:
+            hits = await self.async_search(name, limit=1)
+            if not hits:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="product_not_found",
+                    translation_placeholders={"name": name},
+                )
+            return hits[0]
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="product_missing")
+
+    async def async_add_to_cart(
+        self,
+        product_id: str | None = None,
+        name: str | None = None,
+        gtin: str | None = None,
+        count: int = 1,
+        remember_as: str | None = None,
+        image: str | None = None,
+    ) -> dict[str, Any]:
+        """Put a product into the Picnic cart and remember the purchase."""
+        product = await self.async_resolve(product_id, name, gtin)
+        new_cart = await self._run(self._client().add_product, product["id"], count)
+        # Remember what the household buys; this feeds the staples.
+        purchase = self.data["purchases"].setdefault(product["id"], {"count": 0})
+        purchase["count"] += count
+        purchase["last"] = dt_util.now().isoformat()
+        purchase["name"] = remember_as or product.get("name") or purchase.get("name") or product["id"]
+        if image or product.get("image"):
+            purchase["image"] = image or product.get("image")
+        # Pantry items for this product are now on their way.
+        for item in self.data["pantry"]:
+            if item.get("product_id") == product["id"] and item.get("status") in ("low", PANTRY_STATUS_EMPTY):
+                item["status"] = PANTRY_STATUS_ORDERED
+        self.async_changed()
+        await self._after_cart_change(new_cart)
+        cart = self.cart()
+        line = next((x for x in cart["lines"] if x["id"] == product["id"]), None)
+        return {"product_id": product["id"], "name": (line or {}).get("name") or purchase["name"], "cart": cart}
+
+    async def async_remove_from_cart(self, product_id: str, count: int = 1) -> dict[str, Any]:
+        new_cart = await self._run(self._client().remove_product, product_id, count)
+        await self._after_cart_change(new_cart)
+        return {"cart": self.cart()}
+
+    # ---------------------------------------------------------------- staples
+    async def async_refresh_staples(
+        self, deliveries: int | None = None, min_purchases: int | None = None
+    ) -> dict[str, Any]:
+        """Work out what the household buys regularly."""
+        deliveries = deliveries or self.options.get(CONF_DELIVERIES, DEFAULT_DELIVERIES)
+        min_purchases = min_purchases or self.options.get(CONF_MIN_PURCHASES, DEFAULT_MIN_PURCHASES)
+        client = self._client()
+        async with self._lock:
+            counts: dict[str, dict[str, Any]] = {}
+            read = 0
+            try:
+                summaries = await self._run(client.get_deliveries)
+                ids = [
+                    getattr(d, "delivery_id", None) or (d.get("delivery_id") if isinstance(d, dict) else None)
+                    for d in summaries or []
+                    if str(getattr(d, "status", None) or (d.get("status") if isinstance(d, dict) else "") or "").upper()
+                    in ("COMPLETED", "DELIVERED")
+                ]
+                for delivery_id in [i for i in ids if i][:deliveries]:
+                    detail = await self._run(client.get_delivery, delivery_id)
+                    read += 1
+                    for product in parse_products(detail, self.country):
+                        entry = counts.setdefault(
+                            product["id"],
+                            {
+                                **{k: product.get(k) for k in ("name", "image", "unit", "price")},
+                                "id": product["id"],
+                                "count": 0,
+                                "source": "delivery",
+                            },
+                        )
+                        entry["count"] += 1
+                    await asyncio.sleep(0.3)
+            except HomeAssistantError as err:
+                _LOGGER.warning("Picnic delivery history not readable: %s", err)
+
+            for pid, purchase in self.data["purchases"].items():
+                entry = counts.setdefault(
+                    pid,
+                    {
+                        "id": pid,
+                        "name": purchase.get("name"),
+                        "image": purchase.get("image"),
+                        "count": 0,
+                        "source": "cart",
+                    },
+                )
+                entry["count"] = max(entry["count"], purchase.get("count", 0))
+            for pinned in self.data["pinned"]:
+                entry = counts.setdefault(pinned["id"], {**pinned, "count": 0})
+                entry["pinned"] = True
+                entry["source"] = "pinned"
+
+            previous = {s["id"]: s for s in self.data["staples"]}
+            staples = []
+            for entry in counts.values():
+                if not entry.get("name") or is_medicine(entry["name"]):
+                    continue
+                if entry["count"] < min_purchases and not entry.get("pinned"):
+                    continue
+                for key in ("product_id", "image", "unit", "price"):
+                    if not entry.get(key) and previous.get(entry["id"], {}).get(key):
+                        entry[key] = previous[entry["id"]][key]
+                staples.append(entry)
+            staples.sort(key=lambda s: (not s.get("pinned"), -s["count"], s["name"].lower()))
+            self.data["staples"] = staples[:MAX_STAPLES]
+            self.data["staples_updated"] = dt_util.now().isoformat()
+            self.async_changed()
+        return {"deliveries": read, "count": len(self.data["staples"]), "staples": self.data["staples"]}
+
+    def pin_staple(self, product_id: str | None, name: str, image: str | None = None, pinned: bool = True) -> None:
+        """Mark something as a staple even without purchase history (``name:`` ids allowed)."""
+        key = product_id or f"name:{name}"
+        self.data["pinned"] = [p for p in self.data["pinned"] if p["id"] != key]
+        self.data["staples"] = [s for s in self.data["staples"] if not (s["id"] == key and not pinned)]
+        if pinned:
+            item = {"id": key, "name": name, "image": image, "pinned": True, "source": "pinned", "count": 0}
+            self.data["pinned"].append(item)
+            if not any(s["id"] == key for s in self.data["staples"]):
+                self.data["staples"].insert(0, item)
+        self.async_changed()
+
+    def set_excluded(self, product_id: str, excluded: bool = True) -> list[str]:
+        excluded_ids = [x for x in self.data["excluded"] if x != product_id]
+        if excluded:
+            excluded_ids.append(product_id)
+        self.data["excluded"] = excluded_ids
+        blocked = set(excluded_ids)
+        self.data["offers"] = [
+            o for o in self.data["offers"] if o["id"] not in blocked and f"name:{o.get('matches')}" not in blocked
+        ]
+        self.async_changed()
+        return excluded_ids
+
+    # ----------------------------------------------------------------- offers
+    async def async_check_offers(self, maximum: int = 60) -> dict[str, Any]:
+        """Look up every staple and keep the ones Picnic currently promotes."""
+        client = self._client()
+        async with self._lock:
+            excluded = set(self.data["excluded"])
+            found: list[dict[str, Any]] = []
+            checked = 0
+            for staple in [s for s in self.data["staples"] if s["id"] not in excluded][:maximum]:
+                try:
+                    raw = await self._run(client.search, short_name(staple["name"]))
+                except HomeAssistantError as err:
+                    _LOGGER.debug("Search for %s failed: %s", staple["name"], err)
+                    continue
+                checked += 1
+                products = [p for p in parse_products(raw, self.country) if not is_medicine(p["name"])]
+                if staple["id"].startswith("name:"):
+                    # Generic staple ("Bananas"): take the best hit as product, offers among the top 6 count.
+                    if products:
+                        best = next((p for p in products if p["id"] == staple.get("product_id")), products[0])
+                        staple.setdefault("product_id", best["id"])
+                        for key in ("image", "unit", "price"):
+                            if not staple.get(key) and best.get(key):
+                                staple[key] = best[key]
+                    candidates = [p for p in products[:6] if p.get("promo") and p["id"] not in excluded]
+                else:
+                    hit = next((p for p in products if p["id"] == staple["id"]), None)
+                    if hit:
+                        for key in ("image", "unit", "price"):
+                            if not staple.get(key) and hit.get(key):
+                                staple[key] = hit[key]
+                    candidates = [hit] if hit and hit.get("promo") else []
+                for product in candidates[:2]:
+                    if any(f["id"] == product["id"] for f in found):
+                        continue
+                    offer = {
+                        k: product.get(k)
+                        for k in ("id", "name", "image", "unit", "price", "promo_label", "promo_price", "regular_price")
+                    }
+                    offer["matches"] = staple["name"]
+                    offer["bought"] = staple.get("count", 0)
+                    offer["exact"] = product["id"] in (staple["id"], staple.get("product_id"))
+                    if offer.get("regular_price") and offer.get("promo_price"):
+                        offer["saving"] = round(offer["regular_price"] - offer["promo_price"], 2)
+                    found.append(offer)
+                await asyncio.sleep(0.5)
+            found.sort(key=lambda o: (not o["exact"], -(o.get("saving") or 0), -o["bought"]))
+            self.data["offers"] = found
+            self.data["offers_updated"] = dt_util.now().isoformat()
+            self.async_changed()
+        return {"checked": checked, "count": len(found), "offers": found}
+
+    # ----------------------------------------------------------------- pantry
+    def _pantry_item(self, uid: str) -> dict[str, Any]:
+        item = next((i for i in self.data["pantry"] if i["uid"] == uid), None)
+        if item is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_item_not_found")
+        return item
+
+    def _clean_pantry_values(self, values: dict[str, Any]) -> dict[str, Any]:
+        clean = {k: v for k, v in values.items() if k in PANTRY_FIELDS and v is not None}
+        if "qty" in clean:
+            clean["qty"] = max(0, int(clean["qty"]))
+        if "status" in clean and clean["status"] not in PANTRY_STATUSES:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_status")
+        if "name" in clean:
+            clean["name"] = str(clean["name"]).strip()
+        return clean
+
+    def pantry_add(self, values: dict[str, Any]) -> dict[str, Any]:
+        clean = self._clean_pantry_values(values)
+        if not clean.get("name"):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="name_missing")
+        if not clean.get("location") and self.locations:
+            clean["location"] = self.locations[0]["name"]
+        # Same product in the same place: just count up.
+        for item in self.data["pantry"]:
+            same = (clean.get("product_id") and item.get("product_id") == clean.get("product_id")) or (
+                item["name"].lower() == clean["name"].lower()
+            )
+            if (
+                same
+                and item.get("location") == clean.get("location")
+                and item.get("compartment") == clean.get("compartment")
+            ):
+                item["qty"] = item.get("qty", 1) + clean.get("qty", 1)
+                item["status"] = PANTRY_STATUS_OK
+                item["updated"] = dt_util.now().isoformat()
+                self.async_changed()
+                return item
+        now = dt_util.now().isoformat()
+        item = {
+            "uid": uuid.uuid4().hex[:12],
+            "qty": 1,
+            "status": PANTRY_STATUS_OK,
+            **clean,
+            "added": now,
+            "updated": now,
+        }
+        self.data["pantry"].append(item)
+        self.async_changed()
+        return item
+
+    def pantry_update(self, uid: str, values: dict[str, Any]) -> dict[str, Any]:
+        item = self._pantry_item(uid)
+        item.update(self._clean_pantry_values(values))
+        if item.get("qty") == 0 and "status" not in values:
+            item["status"] = PANTRY_STATUS_EMPTY
+        item["updated"] = dt_util.now().isoformat()
+        self.async_changed()
+        return item
+
+    def pantry_remove(self, uid: str) -> dict[str, Any]:
+        item = self._pantry_item(uid)
+        self.data["pantry"] = [i for i in self.data["pantry"] if i["uid"] != uid]
+        self.async_changed()
+        return item
+
+    def pantry_restore(self, item: dict[str, Any]) -> dict[str, Any]:
+        """Undo for the bin: put a removed item back exactly as it was."""
+        if not item.get("uid") or not item.get("name"):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="name_missing")
+        restored = {k: v for k, v in item.items() if k in (*PANTRY_FIELDS, "uid", "added", "updated")}
+        self.data["pantry"] = [i for i in self.data["pantry"] if i["uid"] != restored["uid"]] + [restored]
+        self.async_changed()
+        return restored
+
+    async def async_pantry_reorder(self, uid: str, count: int = 1) -> dict[str, Any]:
+        """Order a pantry item again (by its product id, else by its name)."""
+        item = self._pantry_item(uid)
+        result = await self.async_add_to_cart(
+            product_id=item.get("product_id"),
+            name=None if item.get("product_id") else item["name"],
+            count=count,
+            remember_as=item["name"],
+            image=item.get("image"),
+        )
+        item["product_id"] = item.get("product_id") or result["product_id"]
+        item["status"] = PANTRY_STATUS_ORDERED
+        self.async_changed()
+        return result
+
+    async def async_import_todo(self, entity_id: str, location: str | None = None) -> int:
+        """Import a todo list into the pantry.
+
+        Understands the compact description format ``2× · Fridge · Shelf 1 · Cheese · low · img:/local/x.jpg``
+        (all parts optional) so existing lists can be moved over.
+        """
+        response = await self.hass.services.async_call(
+            "todo", "get_items", {"entity_id": entity_id}, blocking=True, return_response=True
+        )
+        items = (response or {}).get(entity_id, {}).get("items", [])
+        location_names = {loc["name"].lower(): loc for loc in self.locations}
+        imported = 0
+        for todo in items:
+            name = (todo.get("summary") or "").strip()
+            if not name or todo.get("status") == "completed":
+                continue
+            values: dict[str, Any] = {"name": name, "location": location}
+            for part in [p.strip() for p in (todo.get("description") or "").split("·")]:
+                if not part:
+                    continue
+                if match := re.fullmatch(r"(\d+)\s*[×x]", part):
+                    values["qty"] = int(match.group(1))
+                elif part.startswith("img:"):
+                    values["image"] = part[4:]
+                elif part.startswith("picnic:"):
+                    values["product_id"] = part[7:]
+                elif part.lower() in ("knapp", "low", "bijna op"):
+                    values["status"] = "low"
+                elif part.lower() in ("leer", "empty", "op"):
+                    values["status"] = PANTRY_STATUS_EMPTY
+                elif "bestellt" in part.lower() or "ordered" in part.lower():
+                    values["status"] = PANTRY_STATUS_ORDERED
+                elif part.lower() in location_names and not location:
+                    values["location"] = location_names[part.lower()]["name"]
+                elif values.get("location") and any(
+                    part.lower() == c.lower()
+                    for loc in self.locations
+                    if loc["name"] == values["location"]
+                    for c in loc["compartments"]
+                ):
+                    values["compartment"] = part
+                elif not values.get("category"):
+                    values["category"] = part
+            self.pantry_add(values)
+            imported += 1
+        return imported
+
+    async def async_scan_photo(
+        self,
+        media_content_id: str,
+        location: str | None = None,
+        compartment: str | None = None,
+        replace: bool = False,
+        media_content_type: str = "image/jpeg",
+    ) -> dict[str, Any]:
+        """Let an AI task look at a photo and update the pantry for that place."""
+        ai_entity = self.options.get(CONF_AI_TASK_ENTITY)
+        if not ai_entity:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="ai_task_missing")
+        place = " / ".join(x for x in (location, compartment) if x) or "the fridge"
+        known = [
+            i["name"]
+            for i in self.data["pantry"]
+            if i.get("location") == location and (not compartment or i.get("compartment") == compartment)
+        ]
+        instructions = (
+            f"Photo of {place}. List every food or household product you can identify. "
+            "Use the shortest common product name in the language of the user (e.g. 'Milch', 'Gouda', 'Butter'), "
+            "count identical packs, and estimate if a pack is nearly empty. "
+            f"Products we already know at this place: {', '.join(known) or 'none'} – reuse these names when they match. "
+            'Answer only with JSON: {"items": [{"name": str, "qty": int, "low": bool}]}'
+        )
+        response = await self.hass.services.async_call(
+            "ai_task",
+            "generate_data",
+            {
+                "task_name": "picnic_market_pantry_scan",
+                "entity_id": ai_entity,
+                "instructions": instructions,
+                "attachments": [{"media_content_id": media_content_id, "media_content_type": media_content_type}],
+            },
+            blocking=True,
+            return_response=True,
+        )
+        found = _items_from_ai(response)
+        seen_uids = set()
+        for entry in found:
+            match = next(
+                (
+                    i
+                    for i in self.data["pantry"]
+                    if i["name"].lower() == entry["name"].lower()
+                    and i.get("location") == location
+                    and (not compartment or i.get("compartment") == compartment)
+                ),
+                None,
+            )
+            if match:
+                match["qty"] = entry["qty"]
+                match["status"] = "low" if entry["low"] else PANTRY_STATUS_OK
+                match["updated"] = dt_util.now().isoformat()
+                seen_uids.add(match["uid"])
+            else:
+                item = self.pantry_add(
+                    {
+                        "name": entry["name"],
+                        "qty": entry["qty"],
+                        "location": location,
+                        "compartment": compartment,
+                        "status": "low" if entry["low"] else PANTRY_STATUS_OK,
+                    }
+                )
+                seen_uids.add(item["uid"])
+        gone = []
+        if replace:
+            for item in self.data["pantry"]:
+                if (
+                    item.get("location") == location
+                    and (not compartment or item.get("compartment") == compartment)
+                    and item["uid"] not in seen_uids
+                ):
+                    item["status"] = PANTRY_STATUS_EMPTY
+                    item["qty"] = 0
+                    gone.append(item["name"])
+        self.async_changed()
+        return {"found": found, "marked_empty": gone}
+
+    # ---------------------------------------------------------------- snapshot
+    def snapshot(self) -> dict[str, Any]:
+        """Everything a card needs, in one message."""
+        return {
+            "country": self.country,
+            "cart": self.cart(),
+            "staples": [s for s in self.data["staples"] if s["id"] not in set(self.data["excluded"])],
+            "offers": self.data["offers"],
+            "excluded": self.data["excluded"],
+            "pantry": self.data["pantry"],
+            "locations": self.locations,
+            "staples_updated": self.data["staples_updated"],
+            "offers_updated": self.data["offers_updated"],
+            "can_scan": bool(self.options.get(CONF_AI_TASK_ENTITY)),
+        }
+
+
+def _items_from_ai(response: Any) -> list[dict[str, Any]]:
+    """Read ``{"items": [...]}`` from an AI task answer (structured or plain text)."""
+    data = (response or {}).get("data") if isinstance(response, dict) else None
+    if isinstance(data, str):
+        match = re.search(r"\{.*\}", data, re.DOTALL)
+        try:
+            data = json.loads(match.group(0)) if match else {}
+        except ValueError:
+            data = {}
+    items = data.get("items", []) if isinstance(data, dict) else []
+    result = []
+    for entry in items if isinstance(items, list) else []:
+        if not isinstance(entry, dict) or not str(entry.get("name", "")).strip():
+            continue
+        try:
+            qty = max(1, int(entry.get("qty") or 1))
+        except (TypeError, ValueError):
+            qty = 1
+        result.append({"name": str(entry["name"]).strip()[:60], "qty": qty, "low": bool(entry.get("low"))})
+    return result

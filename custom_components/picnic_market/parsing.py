@@ -1,0 +1,276 @@
+"""Turn Picnic API responses into plain product dictionaries.
+
+Picnic's storefront responses are deeply nested UI trees ("PML pages") whose shape
+differs per country and A/B test. Instead of relying on one exact layout, this module
+walks the whole tree and collects every node that carries a Picnic product id
+(``s1234567``). Everything here is pure Python without Home Assistant imports so it can
+be unit-tested in isolation.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+import enum
+import re
+from typing import Any
+
+from .const import IMAGE_URL
+
+RE_PRODUCT_ID = re.compile(r"^s\d{4,}$")
+RE_IMAGE_ID = re.compile(r"^[0-9a-f]{64}$")
+RE_IMAGE_IN_URL = re.compile(r"/static/images/([0-9a-f]{64})")
+RE_ID_IN_TEXT = re.compile(r"s\d{5,}")
+# Labels that mark a promotion on a tile, in the languages Picnic operates in.
+RE_PROMO = re.compile(
+    r"(\d+\s*\+\s*\d+(?:\s*(?:gratis|free|offert))?"
+    r"|\d+\s*(?:für|voor|pour|for)\s*\d+[.,]?\d*\s*€?"
+    r"|[-–]\s?\d{1,2}\s?%"
+    r"|\d{1,2}\s?%\s*(?:rabatt|günstiger|sparen|reduziert|korting|off|de réduction|remise)"
+    r"|gratis|angebot|aktion|aanbieding|actie|promo|statt\s*\d|sparpreis|reduziert|deal|bonus)",
+    re.IGNORECASE,
+)
+# Picnic marks promoted products in the search facets, e.g. ``promotion.promoted: [s1, s2]``.
+RE_PROMO_FACET = re.compile(
+    r"""['"]?(angebote|promotions?(?:\.\w+)?|deals?|aktionen|aanbiedingen)['"]?\s*:\s*\[([^\]]*)\]""",
+    re.IGNORECASE,
+)
+# Never keep medicines in staples or offers (pharmacy products in DE).
+RE_MEDICINE = re.compile(
+    r"(tablette|ibuprofen|paracetamol|aspirin|medikament|arznei|schmerzmittel|nasenspray|hustensaft"
+    r"|lutschtablette|apotheke|geneesmiddel|médicament)",
+    re.IGNORECASE,
+)
+RE_QUANTITY = re.compile(r"\b\d+[.,]?\d*\s*(g|kg|ml|l|cl|stück|st|stuks|pcs|x)\b", re.IGNORECASE)
+
+MAX_DEPTH = 16
+
+
+def to_plain(obj: Any, depth: int = 0) -> Any:
+    """Convert library objects (pydantic models with ``.raw``) into dicts and lists."""
+    if depth > MAX_DEPTH:
+        return None
+    if obj is None or isinstance(obj, (str, int, float, bool)):
+        return obj
+    if isinstance(obj, dict):
+        return {str(k): to_plain(v, depth + 1) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set)):
+        return [to_plain(v, depth + 1) for v in obj]
+    if isinstance(obj, enum.Enum):
+        return to_plain(obj.value, depth + 1)
+    if hasattr(obj, "isoformat"):
+        return obj.isoformat()
+    result: dict[str, Any] = {}
+    raw = getattr(obj, "raw", None)
+    if isinstance(raw, dict):
+        result.update(to_plain(raw, depth + 1))
+    dump = getattr(obj, "model_dump", None)
+    if callable(dump):
+        try:
+            for key, value in dump().items():
+                result.setdefault(key, to_plain(value, depth + 1))
+        except Exception:
+            pass
+    elif hasattr(obj, "__dict__"):
+        for key, value in vars(obj).items():
+            if not key.startswith("_") and not callable(value):
+                result.setdefault(key, to_plain(value, depth + 1))
+    return result
+
+
+def image_url(image_id: str | None, country: str = "de", size: str = "medium") -> str | None:
+    """Public CDN url for a Picnic image id."""
+    if not image_id:
+        return None
+    return IMAGE_URL.format(country=country.lower(), image_id=image_id, size=size)
+
+
+def _walk(node: Any, depth: int = 0) -> Iterable[Any]:
+    if depth > MAX_DEPTH:
+        return
+    yield node
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from _walk(value, depth + 1)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _walk(value, depth + 1)
+
+
+def _strings(node: Any, keys: tuple[str, ...] | None = None, limit: int = 40) -> list[str]:
+    """Short strings below a node, optionally only from the given keys."""
+    out: list[str] = []
+    for sub in _walk(node):
+        if len(out) >= limit:
+            break
+        if not isinstance(sub, dict):
+            continue
+        for key, value in sub.items():
+            if not isinstance(value, str) or not 0 < len(value) < 120:
+                continue
+            if keys is not None and key not in keys:
+                continue
+            if value.startswith("http") or RE_IMAGE_ID.match(value):
+                continue
+            out.append(value)
+    return out
+
+
+def _prices(node: Any) -> set[int]:
+    """All cent amounts found in keys that mention ``price``."""
+    found: set[int] = set()
+    for sub in _walk(node):
+        if isinstance(sub, dict):
+            for key, value in sub.items():
+                if "price" in key.lower() and isinstance(value, (int, float)) and not isinstance(value, bool):
+                    cents = int(value)
+                    if 0 < cents < 100_000:
+                        found.add(cents)
+    return found
+
+
+def _image_ids(node: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    if isinstance(node.get("image_id"), str) and RE_IMAGE_ID.match(node["image_id"]):
+        ids.append(node["image_id"])
+    if isinstance(node.get("image_ids"), list):
+        ids.extend(x for x in node["image_ids"] if isinstance(x, str) and RE_IMAGE_ID.match(x))
+    if ids:
+        return ids
+    for sub in _walk(node):
+        if not isinstance(sub, dict):
+            continue
+        for key, value in sub.items():
+            if isinstance(value, str):
+                if "image" in key.lower() and RE_IMAGE_ID.match(value):
+                    ids.append(value)
+                elif match := RE_IMAGE_IN_URL.search(value):
+                    ids.append(match.group(1))
+        if ids:
+            break
+    return ids
+
+
+def promoted_ids(data: Any) -> set[str]:
+    """Product ids Picnic lists in its promotion search facet."""
+    ids: set[str] = set()
+    for match in RE_PROMO_FACET.finditer(str(data)):
+        ids.update(RE_ID_IN_TEXT.findall(match.group(2)))
+    return ids
+
+
+def promotion_from_tile(tile: dict[str, Any]) -> dict[str, Any]:
+    """Promotion hints of one product tile: label, offer price and regular price."""
+    label = next((t.strip() for t in _strings(tile) if RE_PROMO.search(t)), None)
+    prices = _prices(tile)
+    info: dict[str, Any] = {"promo": bool(label) or len(prices) > 1, "promo_label": label}
+    if tile.get("price_ranges"):
+        info["promo"] = True
+    if len(prices) > 1:
+        info["promo_price"] = round(min(prices) / 100, 2)
+        info["regular_price"] = round(max(prices) / 100, 2)
+    return info
+
+
+def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
+    """Collect all product tiles of a search, delivery or cart response, in order."""
+    plain = to_plain(data)
+    found: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    # Promotion labels usually sit next to the product data in the surrounding tile.
+    tile_promos: dict[str, dict[str, Any]] = {}
+
+    for node in _walk(plain):
+        if not isinstance(node, dict):
+            continue
+        unit = node.get("sellingUnit")
+        if isinstance(unit, dict) and isinstance(unit.get("id"), str) and RE_PRODUCT_ID.match(unit["id"]):
+            info = promotion_from_tile(node)
+            if info["promo"]:
+                tile_promos[unit["id"]] = info
+        pid = node.get("id") or node.get("selling_unit_id") or node.get("sellingUnitId") or node.get("product_id")
+        if not isinstance(pid, str) or not RE_PRODUCT_ID.match(pid):
+            continue
+        name = node.get("name") if isinstance(node.get("name"), str) else None
+        real_name = bool(name)
+        if not name:
+            texts = _strings(node, ("text", "markdown", "title", "name"), limit=3)
+            name = texts[0] if texts else None
+        if not name:
+            continue
+        price = node.get("display_price", node.get("price"))
+        images = _image_ids(node)
+        product = {
+            "id": pid,
+            "name": str(name).strip(),
+            "price": round(price / 100, 2) if isinstance(price, (int, float)) and price > 0 else None,
+            "unit": node.get("unit_quantity") if isinstance(node.get("unit_quantity"), str) else None,
+            "image": image_url(images[0], country) if images else None,
+            "image_large": image_url(images[0], country, "large") if images else None,
+            **promotion_from_tile(node),
+        }
+        existing = found.get(pid)
+        if existing is None:
+            product["_real_name"] = real_name
+            found[pid] = product
+            order.append(pid)
+            continue
+        # Complete an earlier hit; a real "name" field beats guessed text.
+        if real_name and not existing["_real_name"]:
+            existing["name"], existing["_real_name"] = product["name"], True
+        for key in ("price", "unit", "image", "image_large", "promo_label", "promo_price", "regular_price"):
+            if existing.get(key) is None and product.get(key) is not None:
+                existing[key] = product[key]
+        existing["promo"] = bool(existing.get("promo") or product.get("promo"))
+
+    facet = promoted_ids(plain)
+    result = []
+    for pid in order:
+        product = dict(found[pid])
+        product.pop("_real_name", None)
+        if pid in tile_promos and not product.get("promo"):
+            product.update(tile_promos[pid])
+        if pid in facet:
+            product["promo"] = True
+        result.append(product)
+    return result
+
+
+def cart_summary(cart: Any, country: str = "de") -> dict[str, Any]:
+    """Compact view of a Picnic cart (``Cart`` model or raw dict)."""
+    plain = to_plain(cart) or {}
+    lines = []
+    for line in plain.get("items", []) or []:
+        for article in line.get("items", []) or []:
+            count = 1
+            for deco in article.get("decorators", []) or []:
+                if isinstance(deco, dict) and deco.get("type") == "QUANTITY" and deco.get("quantity"):
+                    count = int(deco["quantity"])
+            images = [i for i in article.get("image_ids", []) or [] if isinstance(i, str)]
+            lines.append(
+                {
+                    "id": article.get("id"),
+                    "name": article.get("name"),
+                    "unit": article.get("unit_quantity"),
+                    "count": count,
+                    "price": round((line.get("display_price") or line.get("price") or 0) / 100, 2),
+                    "image": image_url(images[0], country) if images else None,
+                }
+            )
+    total = plain.get("total_price")
+    return {
+        "count": plain.get("total_count") if plain.get("total_count") is not None else sum(x["count"] for x in lines),
+        "total": round(total / 100, 2) if isinstance(total, (int, float)) else None,
+        "lines": lines,
+    }
+
+
+def short_name(name: str) -> str:
+    """Search term from a product name: no brackets or amounts, at most six words."""
+    cleaned = re.sub(r"\(.*?\)", " ", name)
+    cleaned = RE_QUANTITY.sub(" ", cleaned)
+    return " ".join(cleaned.split()[:6]) or name
+
+
+def is_medicine(name: str | None) -> bool:
+    """True for pharmacy products that never belong in staples or offers."""
+    return bool(name) and bool(RE_MEDICINE.search(name or ""))

@@ -1,0 +1,1572 @@
+(() => {
+  // frontend/src/departments.js
+  var S = (en, de, terms) => ({ label: { en, de }, terms }), DEPARTMENTS = {
+    fruit: {
+      label: { en: "Fruit", de: "Obst" },
+      emoji: "\u{1F34E}",
+      kind: "fresh",
+      re: /(apfel|äpfel|appel|pomme|apple|banane|banaan|banana|birne|peer|poire|orange|sinaasappel|mandarine|clementine|zitrone|citroen|citron|lemon|limette|kiwi|traube|druif|raisin|grape|beere|bes|baie|berr|mango|ananas|melone|meloen|pfirsich|perzik|pêche|nektarine|pflaume|pruim|granatapfel|obst|fruit)/i,
+      shelves: [
+        S("Apples & pears", "\xC4pfel & Birnen", { de: ["\xC4pfel", "Birnen"], nl: ["Appels", "Peren"], fr: ["Pommes", "Poires"] }),
+        S("Bananas & exotics", "Bananen & Exoten", { de: ["Bananen", "Mango", "Ananas", "Kiwi"], nl: ["Bananen", "Mango", "Ananas", "Kiwi"], fr: ["Bananes", "Mangue", "Ananas", "Kiwi"] }),
+        S("Berries & grapes", "Beeren & Trauben", { de: ["Weintrauben", "Heidelbeeren", "Himbeeren"], nl: ["Druiven", "Blauwe bessen", "Frambozen"], fr: ["Raisin", "Myrtilles", "Framboises"] }),
+        S("Citrus fruit", "Zitrusfr\xFCchte", { de: ["Orangen", "Mandarinen", "Zitronen"], nl: ["Sinaasappels", "Mandarijnen", "Citroenen"], fr: ["Oranges", "Cl\xE9mentines", "Citrons"] })
+      ]
+    },
+    veg: {
+      label: { en: "Vegetables & salad", de: "Gem\xFCse & Salat" },
+      emoji: "\u{1F966}",
+      kind: "fresh",
+      re: /(tomate|tomaat|tomato|gurke|komkommer|concombre|cucumber|paprika|poivron|pepper|salat|sla|salade|zwiebel|ui\b|oignon|onion|kartoffel|aardappel|pomme de terre|potato|karotte|möhre|wortel|carotte|carrot|knoblauch|knoflook|ail\b|garlic|brokkoli|broccoli|brocoli|blumenkohl|bloemkool|chou|zucchini|courgette|aubergine|champignon|pilz|mushroom|lauch|prei|poireau|kohl|kool|spinat|spinazie|épinard|avocado|avocat|ingwer|gember|gingembre|petersilie|basilikum|schnittlauch|kräuter|kruiden|herbes|radieschen|sellerie|kürbis|pompoen|potiron|rucola|gemüse|groente|légume|vegetable)/i,
+      shelves: [
+        S("Salad, cucumbers & tomatoes", "Salat, Gurken & Tomaten", { de: ["Salat", "Gurke", "Tomaten"], nl: ["Sla", "Komkommer", "Tomaten"], fr: ["Salade", "Concombre", "Tomates"] }),
+        S("Peppers & more", "Paprika & Co.", { de: ["Paprika", "Zucchini", "Avocado"], nl: ["Paprika", "Courgette", "Avocado"], fr: ["Poivron", "Courgette", "Avocat"] }),
+        S("Potatoes, onions & carrots", "Kartoffeln, Zwiebeln & M\xF6hren", { de: ["Kartoffeln", "Zwiebeln", "Karotten", "Knoblauch"], nl: ["Aardappelen", "Uien", "Wortels", "Knoflook"], fr: ["Pommes de terre", "Oignons", "Carottes", "Ail"] }),
+        S("Cabbage, broccoli & mushrooms", "Kohl, Brokkoli & Pilze", { de: ["Brokkoli", "Blumenkohl", "Champignons"], nl: ["Broccoli", "Bloemkool", "Champignons"], fr: ["Brocoli", "Chou-fleur", "Champignons"] }),
+        S("Fresh herbs", "Frische Kr\xE4uter", { de: ["Petersilie", "Basilikum", "Schnittlauch"], nl: ["Peterselie", "Basilicum", "Bieslook"], fr: ["Persil", "Basilic", "Ciboulette"] })
+      ]
+    },
+    bread: {
+      label: { en: "Bread & bakery", de: "Brot & Backwaren" },
+      emoji: "\u{1F956}",
+      kind: "bakery",
+      re: /(brot|brood|pain\b|bread|brötchen|broodje|toast|croissant|baguette|kuchen|cake|gâteau|wrap|tortilla|zwieback|beschuit|knäcke|cracker|laugen|bagel|muffin)/i,
+      shelves: [
+        S("Bread", "Brot", { de: ["Brot", "Vollkornbrot"], nl: ["Brood", "Volkorenbrood"], fr: ["Pain", "Pain complet"] }),
+        S("Rolls & croissants", "Br\xF6tchen & Croissants", { de: ["Br\xF6tchen", "Croissant", "Laugenbrezel"], nl: ["Broodjes", "Croissant", "Pistolets"], fr: ["Petits pains", "Croissant", "Baguette"] }),
+        S("Toast, wraps & crispbread", "Toast, Wraps & Kn\xE4cke", { de: ["Toast", "Wraps", "Kn\xE4ckebrot"], nl: ["Tosti brood", "Wraps", "Crackers"], fr: ["Pain de mie", "Wraps", "Biscottes"] }),
+        S("Cake & pastries", "Kuchen & Geb\xE4ck", { de: ["Kuchen", "Muffins"], nl: ["Cake", "Muffins"], fr: ["G\xE2teau", "Muffins"] })
+      ]
+    },
+    dairy: {
+      label: { en: "Milk, yoghurt & eggs", de: "Milch, Joghurt & Eier" },
+      emoji: "\u{1F95B}",
+      kind: "cool",
+      re: /(milch|melk|lait|milk|joghurt|yoghurt|yaourt|yogurt|quark|kwark|butter|boter|beurre|sahne|room|crème|cream|eier|eieren|oeufs|eggs|skyr|kefir|pudding|vla|schmand|margarine|haferdrink|haverdrank)/i,
+      shelves: [
+        S("Milk & drinks", "Milch & Drinks", { de: ["Milch", "Hafermilch"], nl: ["Melk", "Havermelk"], fr: ["Lait", "Boisson \xE0 l'avoine"] }),
+        S("Yoghurt & quark", "Joghurt & Quark", { de: ["Joghurt", "Quark", "Skyr"], nl: ["Yoghurt", "Kwark", "Skyr"], fr: ["Yaourt", "Fromage blanc", "Skyr"] }),
+        S("Butter, cream & eggs", "Butter, Sahne & Eier", { de: ["Butter", "Sahne", "Eier"], nl: ["Boter", "Slagroom", "Eieren"], fr: ["Beurre", "Cr\xE8me", "Oeufs"] }),
+        S("Desserts", "Pudding & Desserts", { de: ["Pudding", "Milchreis"], nl: ["Vla", "Pudding"], fr: ["Cr\xE8me dessert", "Riz au lait"] })
+      ]
+    },
+    cheese: {
+      label: { en: "Cheese", de: "K\xE4se" },
+      emoji: "\u{1F9C0}",
+      kind: "cool",
+      re: /(käse|kaas|fromage|cheese|gouda|mozzarella|feta|parmesan|parmezaan|emmentaler|camembert|brie|cheddar|halloumi|grana padano|ricotta|mascarpone)/i,
+      shelves: [
+        S("Slices & blocks", "Scheiben & St\xFCcke", { de: ["Gouda", "K\xE4se Scheiben", "Emmentaler"], nl: ["Goudse kaas", "Plakken kaas", "Jong belegen"], fr: ["Emmental", "Fromage en tranches", "Comt\xE9"] }),
+        S("Cream cheese & mozzarella", "Frischk\xE4se & Mozzarella", { de: ["Frischk\xE4se", "Mozzarella", "Feta"], nl: ["Roomkaas", "Mozzarella", "Feta"], fr: ["Fromage frais", "Mozzarella", "Feta"] }),
+        S("Grated & parmesan", "Reibek\xE4se & Parmesan", { de: ["Reibek\xE4se", "Parmesan"], nl: ["Geraspte kaas", "Parmezaan"], fr: ["Fromage r\xE2p\xE9", "Parmesan"] })
+      ]
+    },
+    meat: {
+      label: { en: "Meat & cold cuts", de: "Fleisch & Wurst" },
+      emoji: "\u{1F969}",
+      kind: "cool",
+      re: /(wurst|worst|saucisse|sausage|salami|schinken|ham\b|jambon|hack|gehakt|haché|mince|hähnchen|kip\b|poulet|chicken|huhn|pute|kalkoen|dinde|turkey|rind|rund|boeuf|beef|schwein|varken|porc|pork|fleisch|vlees|viande|meat|steak|schnitzel|würstchen|bacon|speck|spek|lardons|mett|frikadelle|aufschnitt|beleg)/i,
+      shelves: [
+        S("Cold cuts", "Aufschnitt", { de: ["Salami", "Schinken", "Aufschnitt"], nl: ["Salami", "Ham", "Vleeswaren"], fr: ["Salami", "Jambon", "Charcuterie"] }),
+        S("Sausages", "W\xFCrstchen", { de: ["Wiener W\xFCrstchen", "Bratwurst"], nl: ["Knakworst", "Braadworst"], fr: ["Saucisses", "Merguez"] }),
+        S("Fresh meat", "Frisches Fleisch", { de: ["Hackfleisch", "H\xE4hnchenbrust", "Schnitzel"], nl: ["Gehakt", "Kipfilet", "Schnitzel"], fr: ["Viande hach\xE9e", "Blanc de poulet", "Escalope"] })
+      ]
+    },
+    fish: {
+      label: { en: "Fish & deli", de: "Fisch & Feinkost" },
+      emoji: "\u{1F41F}",
+      kind: "cool",
+      re: /(lachs|zalm|saumon|salmon|fisch|vis\b|poisson|fish|hering|haring|garnele|garnalen|crevette|shrimp|hummus|houmous|antipasti|oliven|olijven|olives|feinkost|surimi)/i,
+      shelves: [
+        S("Fish", "Fisch", { de: ["Lachs", "R\xE4ucherlachs", "Hering"], nl: ["Zalm", "Gerookte zalm", "Haring"], fr: ["Saumon", "Saumon fum\xE9", "Hareng"] }),
+        S("Deli & spreads", "Feinkost & Aufstriche", { de: ["Hummus", "Oliven", "Antipasti"], nl: ["Hummus", "Olijven", "Tapas"], fr: ["Houmous", "Olives", "Tapenade"] })
+      ]
+    },
+    frozen: {
+      label: { en: "Frozen", de: "Tiefk\xFChl" },
+      emoji: "\u{1F9CA}",
+      kind: "frozen",
+      re: /(tiefkühl|diepvries|surgelé|frozen|\btk\b|pizza|pommes frites|patat|frites|\beis\b|ijs\b|glace|ice cream|eiscreme|fischstäbchen|vissticks|kroketten|rahmspinat)/i,
+      shelves: [
+        S("Pizza & snacks", "Pizza & Snacks", { de: ["Tiefk\xFChlpizza", "Pizza"], nl: ["Diepvriespizza", "Pizza"], fr: ["Pizza surgel\xE9e", "Pizza"] }),
+        S("Fries & sides", "Pommes & Beilagen", { de: ["Pommes", "Kroketten"], nl: ["Friet", "Kroketten"], fr: ["Frites surgel\xE9es", "Croquettes"] }),
+        S("Vegetables & fish", "Gem\xFCse & Fisch", { de: ["Tiefk\xFChlgem\xFCse", "Fischst\xE4bchen", "Rahmspinat"], nl: ["Diepvriesgroente", "Vissticks", "Spinazie diepvries"], fr: ["L\xE9gumes surgel\xE9s", "Poisson pan\xE9", "\xC9pinards surgel\xE9s"] }),
+        S("Ice cream", "Eis", { de: ["Eiscreme", "Eis am Stiel"], nl: ["Roomijs", "IJsjes"], fr: ["Glace", "B\xE2tonnets glac\xE9s"] })
+      ]
+    },
+    pasta: {
+      label: { en: "Pasta, rice & sauces", de: "Nudeln, Reis & So\xDFen" },
+      emoji: "\u{1F35D}",
+      kind: "shelf",
+      re: /(nudel|spaghetti|penne|fusilli|farfalle|tortellini|lasagne|pasta|pâtes|reis|rijst|riz|rice|couscous|bulgur|quinoa|soße|saus|sauce|pesto)/i,
+      shelves: [
+        S("Pasta", "Nudeln", { de: ["Spaghetti", "Penne", "Fusilli"], nl: ["Spaghetti", "Penne", "Fusilli"], fr: ["Spaghetti", "Penne", "Fusilli"] }),
+        S("Rice & grains", "Reis & Getreide", { de: ["Reis", "Basmati Reis", "Couscous"], nl: ["Rijst", "Basmati rijst", "Couscous"], fr: ["Riz", "Riz basmati", "Couscous"] }),
+        S("Sauces & pesto", "So\xDFen & Pesto", { de: ["Tomatenso\xDFe", "Pesto", "Bolognese Sauce"], nl: ["Pastasaus", "Pesto", "Bolognesesaus"], fr: ["Sauce tomate", "Pesto", "Sauce bolognaise"] })
+      ]
+    },
+    cans: {
+      label: { en: "Tins & soups", de: "Konserven & Suppen" },
+      emoji: "\u{1F96B}",
+      kind: "shelf",
+      re: /(suppe|soep|soupe|soup|eintopf|konserve|blik|conserve|\bdose\b|\bmais\b|bohnen|bonen|haricot|beans|linsen|linzen|lentilles|kichererbsen|kikkererwten|pois chiches|thunfisch|tonijn|thon|tuna|ravioli|brühe|bouillon|passierte|passata|tomatenmark|tomatenpuree|sauerkraut|gewürzgurken|augurken)/i,
+      shelves: [
+        S("Soups & stews", "Suppen & Eint\xF6pfe", { de: ["Suppe", "Eintopf", "Gem\xFCsebr\xFChe"], nl: ["Soep", "Stoofpot", "Bouillon"], fr: ["Soupe", "Plat cuisin\xE9", "Bouillon"] }),
+        S("Vegetables & pulses", "Gem\xFCse & H\xFClsenfr\xFCchte", { de: ["Mais Dose", "Kidneybohnen", "Kichererbsen"], nl: ["Mais blik", "Kidneybonen", "Kikkererwten"], fr: ["Ma\xEFs", "Haricots rouges", "Pois chiches"] }),
+        S("Tinned tomatoes", "Tomaten aus der Dose", { de: ["Passierte Tomaten", "Gehackte Tomaten", "Tomatenmark"], nl: ["Passata", "Tomatenblokjes", "Tomatenpuree"], fr: ["Coulis de tomates", "Tomates concass\xE9es", "Concentr\xE9 de tomates"] }),
+        S("Fish & ready meals", "Fisch & Fertiges", { de: ["Thunfisch", "Ravioli"], nl: ["Tonijn", "Ravioli"], fr: ["Thon", "Raviolis"] })
+      ]
+    },
+    breakfast: {
+      label: { en: "Breakfast & coffee", de: "Fr\xFChst\xFCck & Kaffee" },
+      emoji: "\u{1F963}",
+      kind: "shelf",
+      re: /(müsli|muesli|cornflakes|haferflocken|havermout|flocons d'avoine|nutella|marmelade|konfitüre|jam\b|confiture|honig|honing|miel|honey|kaffee|koffie|café|coffee|espresso|\btee\b|thee|thé|tea\b|kakao|cacao|aufstrich|erdnussbutter|pindakaas|granola|cerealien|hagelslag)/i,
+      shelves: [
+        S("Cereals & oats", "M\xFCsli & Flocken", { de: ["M\xFCsli", "Cornflakes", "Haferflocken"], nl: ["Muesli", "Cornflakes", "Havermout"], fr: ["Muesli", "Corn flakes", "Flocons d'avoine"] }),
+        S("Sweet spreads", "S\xFC\xDFe Aufstriche", { de: ["Nutella", "Marmelade", "Honig"], nl: ["Hagelslag", "Jam", "Pindakaas"], fr: ["P\xE2te \xE0 tartiner", "Confiture", "Miel"] }),
+        S("Coffee & tea", "Kaffee & Tee", { de: ["Kaffee", "Kaffeebohnen", "Tee"], nl: ["Koffie", "Koffiebonen", "Thee"], fr: ["Caf\xE9", "Caf\xE9 en grains", "Th\xE9"] })
+      ]
+    },
+    baking: {
+      label: { en: "Baking, oil & spices", de: "Backen, \xD6l & W\xFCrzen" },
+      emoji: "\u{1F9C2}",
+      kind: "shelf",
+      re: /(mehl|meel|farine|flour|zucker|suiker|sucre|sugar|\böl\b|olie|huile|oil\b|essig|azijn|vinaigre|vinegar|salz|zout|\bsel\b|salt\b|pfeffer|peper|poivre|gewürz|kruiden|épice|paprikapulver|hefe|gist|levure|backpulver|bakpoeder|vanille|senf|mosterd|moutarde|mustard|ketchup|mayo)/i,
+      shelves: [
+        S("Baking", "Backzutaten", { de: ["Mehl", "Zucker", "Backpulver"], nl: ["Bloem", "Suiker", "Bakpoeder"], fr: ["Farine", "Sucre", "Levure chimique"] }),
+        S("Oil & vinegar", "\xD6l & Essig", { de: ["Oliven\xF6l", "Sonnenblumen\xF6l", "Essig"], nl: ["Olijfolie", "Zonnebloemolie", "Azijn"], fr: ["Huile d'olive", "Huile de tournesol", "Vinaigre"] }),
+        S("Spices", "Gew\xFCrze", { de: ["Salz", "Pfeffer", "Paprikapulver"], nl: ["Zout", "Peper", "Paprikapoeder"], fr: ["Sel", "Poivre", "Paprika"] }),
+        S("Ketchup, mustard & mayo", "Ketchup, Senf & Mayo", { de: ["Ketchup", "Senf", "Mayonnaise"], nl: ["Ketchup", "Mosterd", "Mayonaise"], fr: ["Ketchup", "Moutarde", "Mayonnaise"] })
+      ]
+    },
+    sweets: {
+      label: { en: "Sweets & snacks", de: "S\xFC\xDFes & Salziges" },
+      emoji: "\u{1F36B}",
+      kind: "shelf",
+      re: /(schoko|chocola|chocolat|keks|koek|biscuit|cookie|gummi|snoep|bonbon|chips|nüsse|noten|noix|nuts|nuss|riegel|reep|haribo|snack|popcorn|salzstangen|praline|lakritz|drop\b|waffel|wafel|gaufre|kaugummi)/i,
+      shelves: [
+        S("Chocolate", "Schokolade", { de: ["Schokolade", "Schokoriegel"], nl: ["Chocolade", "Chocoladerepen"], fr: ["Chocolat", "Barres chocolat\xE9es"] }),
+        S("Biscuits", "Kekse & Geb\xE4ck", { de: ["Kekse", "Butterkekse"], nl: ["Koekjes", "Stroopwafels"], fr: ["Biscuits", "Petit beurre"] }),
+        S("Gummies & sweets", "Fruchtgummi & Bonbons", { de: ["Gummib\xE4rchen", "Bonbons"], nl: ["Snoep", "Drop"], fr: ["Bonbons", "Oursons"] }),
+        S("Crisps & nuts", "Chips & N\xFCsse", { de: ["Chips", "Erdn\xFCsse", "Salzstangen"], nl: ["Chips", "Pinda's", "Zoutjes"], fr: ["Chips", "Cacahu\xE8tes", "Bretzels"] })
+      ]
+    },
+    drinks: {
+      label: { en: "Drinks", de: "Getr\xE4nke" },
+      emoji: "\u{1F964}",
+      kind: "drinks",
+      re: /(wasser|water|eau\b|saft|sap\b|jus\b|juice|cola|limo|limonade|bier|bière|beer|wein|wijn|vin\b|wine|sprudel|spa\b|schorle|eistee|ice tea|smoothie|sekt|energy|spezi|mineral)/i,
+      shelves: [
+        S("Water", "Wasser", { de: ["Mineralwasser", "Wasser still"], nl: ["Mineraalwater", "Spa blauw"], fr: ["Eau min\xE9rale", "Eau gazeuse"] }),
+        S("Juice", "Saft & Schorle", { de: ["Apfelsaft", "Orangensaft", "Apfelschorle"], nl: ["Appelsap", "Sinaasappelsap", "Smoothie"], fr: ["Jus de pomme", "Jus d'orange", "Smoothie"] }),
+        S("Soft drinks", "Softdrinks", { de: ["Cola", "Limonade", "Eistee"], nl: ["Cola", "Frisdrank", "Ice tea"], fr: ["Cola", "Limonade", "Th\xE9 glac\xE9"] }),
+        S("Beer & wine", "Bier & Wein", { de: ["Bier", "Wei\xDFwein", "Rotwein"], nl: ["Bier", "Witte wijn", "Rode wijn"], fr: ["Bi\xE8re", "Vin blanc", "Vin rouge"] })
+      ]
+    },
+    household: {
+      label: { en: "Household & care", de: "Drogerie & Haushalt" },
+      emoji: "\u{1F9F4}",
+      kind: "shelf",
+      re: /(toilettenpapier|toiletpapier|papier toilette|klopapier|küchenrolle|keukenrol|essuie-tout|spülmittel|afwasmiddel|liquide vaisselle|spülmaschine|vaatwas|lave-vaisselle|waschmittel|wasmiddel|lessive|weichspüler|wasverzachter|duschgel|douchegel|gel douche|shampoo|shampooing|zahnpasta|tandpasta|dentifrice|zahnbürste|seife|zeep|savon|\bdeo|taschentücher|zakdoek|mouchoir|müllbeutel|vuilniszak|sac poubelle|reiniger|schoonmaak|nettoyant|schwamm|spons|éponge|alufolie|aluminiumfolie|backpapier|bakpapier|windel|luier|couche|feuchttücher|billendoek)/i,
+      shelves: [
+        S("Paper", "Papier", { de: ["Toilettenpapier", "K\xFCchenrolle", "Taschent\xFCcher"], nl: ["Toiletpapier", "Keukenrol", "Zakdoekjes"], fr: ["Papier toilette", "Essuie-tout", "Mouchoirs"] }),
+        S("Dishes & laundry", "Sp\xFClen & Waschen", { de: ["Sp\xFClmittel", "Sp\xFClmaschinentabs", "Waschmittel"], nl: ["Afwasmiddel", "Vaatwastabletten", "Wasmiddel"], fr: ["Liquide vaisselle", "Tablettes lave-vaisselle", "Lessive"] }),
+        S("Personal care", "K\xF6rperpflege", { de: ["Duschgel", "Shampoo", "Zahnpasta"], nl: ["Douchegel", "Shampoo", "Tandpasta"], fr: ["Gel douche", "Shampooing", "Dentifrice"] }),
+        S("Household", "Haushalt", { de: ["M\xFCllbeutel", "Backpapier", "Alufolie"], nl: ["Vuilniszakken", "Bakpapier", "Aluminiumfolie"], fr: ["Sacs poubelle", "Papier cuisson", "Papier aluminium"] })
+      ]
+    },
+    pets: {
+      label: { en: "Pets", de: "Tierbedarf" },
+      emoji: "\u{1F43E}",
+      kind: "shelf",
+      re: /(katze|kat\b|chat\b|cat\b|hund|hond|chien|dog\b|tierfutter|dierenvoer|streu|kattenbak|litière|whiskas|felix|sheba|leckerli|snoepjes)/i,
+      shelves: [
+        S("Cat food", "Katzenfutter", { de: ["Katzenfutter nass", "Katzenfutter trocken"], nl: ["Kattenvoer nat", "Kattenbrokken"], fr: ["P\xE2t\xE9e chat", "Croquettes chat"] }),
+        S("Cat litter & treats", "Katzenstreu & Snacks", { de: ["Katzenstreu", "Katzensnacks"], nl: ["Kattenbakvulling", "Kattensnoepjes"], fr: ["Liti\xE8re", "Friandises chat"] }),
+        S("Dog", "Hund", { de: ["Hundefutter", "Hundesnacks"], nl: ["Hondenvoer", "Hondensnacks"], fr: ["Croquettes chien", "Friandises chien"] })
+      ]
+    }
+  }, MATCH_ORDER = [
+    "household",
+    "pets",
+    "drinks",
+    "breakfast",
+    "sweets",
+    "cans",
+    "pasta",
+    "baking",
+    "frozen",
+    "cheese",
+    "meat",
+    "fish",
+    "dairy",
+    "bread",
+    "veg",
+    "fruit"
+  ], departmentOf = (name, hidden = []) => MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ""))) || null, FLOOR = {
+    wide: { cols: 6, rows: 5, areas: [
+      "drinks drinks frozen frozen meat fish",
+      "bread pasta breakfast sweets household dairy",
+      "bread cans baking sweets pets cheese",
+      "fruit fruit veg veg veg cheese",
+      "promo promo checkout checkout checkout checkout"
+    ] },
+    narrow: { cols: 3, rows: 8, areas: [
+      "drinks frozen frozen",
+      "meat fish dairy",
+      "pasta breakfast cheese",
+      "cans baking cheese",
+      "sweets household pets",
+      "bread veg veg",
+      "bread fruit fruit",
+      "promo promo checkout"
+    ] }
+  }, floorPlan = (narrow, hidden = []) => {
+    let plan = narrow ? FLOOR.narrow : FLOOR.wide;
+    return hidden.length ? { ...plan, areas: plan.areas.map((row) => row.split(" ").map((id) => hidden.includes(id) ? "." : id).join(" ")) } : plan;
+  }, EMOJI = [
+    [/milch|melk|lait|milk/i, "\u{1F95B}"],
+    [/joghurt|yoghurt|yaourt|quark|skyr|pudding|vla/i, "\u{1F963}"],
+    [/butter|boter|beurre/i, "\u{1F9C8}"],
+    [/käse|kaas|fromage|cheese|gouda|mozzarella|feta/i, "\u{1F9C0}"],
+    [/\beier?\b|eggs|oeufs/i, "\u{1F95A}"],
+    [/brot|brood|pain|bread|toast/i, "\u{1F35E}"],
+    [/banane|banaan|banana/i, "\u{1F34C}"],
+    [/apfel|äpfel|appel|pomme|apple/i, "\u{1F34E}"],
+    [/birne|peer|poire|pear/i, "\u{1F350}"],
+    [/traube|druif|raisin|grape/i, "\u{1F347}"],
+    [/erdbeer|aardbei|fraise|strawberr/i, "\u{1F353}"],
+    [/orange|mandarin|clementine/i, "\u{1F34A}"],
+    [/zitrone|citroen|citron|lemon|limette/i, "\u{1F34B}"],
+    [/tomate|tomaat|tomato/i, "\u{1F345}"],
+    [/gurke|komkommer|concombre|cucumber/i, "\u{1F952}"],
+    [/paprika|poivron|pepper/i, "\u{1FAD1}"],
+    [/karotte|möhre|wortel|carotte|carrot/i, "\u{1F955}"],
+    [/kartoffel|aardappel|potato/i, "\u{1F954}"],
+    [/zwiebel|\bui\b|oignon|onion/i, "\u{1F9C5}"],
+    [/knoblauch|knoflook|garlic|\bail\b/i, "\u{1F9C4}"],
+    [/salat|sla\b|salade|lettuce/i, "\u{1F96C}"],
+    [/brokkoli|broccoli|brocoli/i, "\u{1F966}"],
+    [/pilz|champignon|mushroom/i, "\u{1F344}"],
+    [/avocado|avocat/i, "\u{1F951}"],
+    [/wurst|worst|salami|saucisse|sausage/i, "\u{1F32D}"],
+    [/schinken|ham\b|jambon|bacon|speck/i, "\u{1F953}"],
+    [/hähnchen|kip\b|poulet|chicken/i, "\u{1F357}"],
+    [/fleisch|vlees|viande|meat|hack|steak|schnitzel/i, "\u{1F969}"],
+    [/fisch|vis\b|poisson|fish|lachs|zalm|saumon|thunfisch|tonijn|thon/i, "\u{1F41F}"],
+    [/pizza/i, "\u{1F355}"],
+    [/nudel|pasta|spaghetti|penne/i, "\u{1F35D}"],
+    [/reis|rijst|\briz\b|rice/i, "\u{1F35A}"],
+    [/suppe|soep|soupe|soup/i, "\u{1F963}"],
+    [/saft|sap\b|jus\b|juice|smoothie/i, "\u{1F9C3}"],
+    [/wasser|water|\beau\b/i, "\u{1F4A7}"],
+    [/bier|bière|beer/i, "\u{1F37A}"],
+    [/wein|wijn|\bvin\b|wine/i, "\u{1F377}"],
+    [/cola|limo|soda/i, "\u{1F964}"],
+    [/kaffee|koffie|café|coffee/i, "\u2615"],
+    [/\btee\b|thee|thé|\btea\b/i, "\u{1F375}"],
+    [/schoko|chocola|chocolat/i, "\u{1F36B}"],
+    [/keks|koek|biscuit|cookie/i, "\u{1F36A}"],
+    [/eis\b|ijs\b|glace|ice cream/i, "\u{1F368}"],
+    [/honig|honing|miel|honey/i, "\u{1F36F}"],
+    [/ketchup|senf|mayo|sauce|soße|saus/i, "\u{1FAD9}"],
+    [/marmelade|jam\b|confiture|nutella/i, "\u{1FAD9}"]
+  ], emojiFor = (name) => (EMOJI.find(([re]) => re.test(String(name || ""))) || [null, "\u{1F6CD}\uFE0F"])[1];
+
+  // frontend/src/i18n.js
+  var STRINGS = {
+    en: {
+      market: "Our market",
+      search_placeholder: "What are you looking for?",
+      back: "Market",
+      close: "Close",
+      entrance: "Entrance",
+      for_you: "For you",
+      offers_n: "{n} offers",
+      checkout: "Checkout \xB7 tap to see the cart",
+      market_hint: "Tap a department \u2013 then tap a product or hold and drag it into the cart.",
+      shelf_hint: "Tap = into the cart \xB7 or hold and drag it into the cart",
+      always_here: "\u2605 You always buy here",
+      offers_for_you: "% Offers that match you",
+      your_staples: "\u2605 Your staples",
+      nothing_yet: "Nothing here yet",
+      results_for: "Results for \u201C{q}\u201D",
+      lies_in: "In the market at {dept} \u203A",
+      shelf_empty: "Nothing on this shelf right now.",
+      picnic_silent: "Picnic is not answering \u2013 try again later.",
+      cart: "In the cart",
+      cart_empty: "The cart is empty.",
+      checkout_hint: "Choose a delivery slot and order in the Picnic app.",
+      added: "\u{1F6D2} {name} is in the cart",
+      failed: "Did not work: {error}",
+      less: "One less",
+      more: "One more",
+      setup_missing: "Picnic Market is not set up yet: Settings \u2192 Devices & services \u2192 Add integration \u2192 Picnic Market.",
+      loading: "Loading \u2026",
+      tab_search: "Search",
+      tab_offers: "Offers",
+      tab_staples: "Staples",
+      hide: "Hide",
+      pin: "Pin as staple",
+      hidden: "{name} hidden",
+      pinned: "{name} is a staple now",
+      undo: "Undo",
+      no_offers: "No matching offers right now.",
+      no_staples: "No staples yet \u2013 they appear after your first deliveries.",
+      type_to_search: "Type a product and press enter.",
+      pantry: "Pantry",
+      bin: "Sort out",
+      reorder: "Reorder",
+      add_item: "Add",
+      unsorted: "No compartment",
+      moved: "{name} \u2192 {place}",
+      removed: "{name} sorted out",
+      low_n: "{n} running low",
+      all: "All",
+      status_ok: "There",
+      status_low: "Low",
+      status_empty: "Empty",
+      status_ordered: "Ordered",
+      qty: "Amount",
+      place: "Place",
+      compartment: "Compartment",
+      remove: "Sort out",
+      save: "Save",
+      name: "Name",
+      add_title: "Add to the pantry",
+      from_picnic: "From Picnic",
+      just_name: "Just the name",
+      photo: "Photo",
+      scan_title: "Photo inventory",
+      scan_hint: "Take a photo of the shelf \u2013 the AI updates this place.",
+      scan_replace: "Mark items that are not on the photo as empty",
+      scanning: "Looking at the photo \u2026",
+      scan_done: "{n} products recognised",
+      drag_hint: "Hold an item to move it, sort it out or reorder it.",
+      pantry_empty: "Empty \u2013 add something with + or a photo.",
+      // editor
+      ed_title: "Title",
+      ed_height: "Height (CSS, e.g. 80vh)",
+      ed_hidden: "Hidden departments",
+      ed_per_shelf: "Products per shelf",
+      ed_location: "Place (empty = all)",
+      ed_tabs: "Show tabs",
+      ed_entry: "Picnic Market entry (only with several accounts)"
+    },
+    de: {
+      market: "Unser Markt",
+      search_placeholder: "Was suchst du?",
+      back: "Markt",
+      close: "Schlie\xDFen",
+      entrance: "Eingang",
+      for_you: "F\xFCr euch",
+      offers_n: "{n} Angebote",
+      checkout: "Kasse \xB7 antippen zeigt den Wagen",
+      market_hint: "Abteilung antippen \u2013 dann Produkte antippen oder festhalten und in den Wagen ziehen.",
+      shelf_hint: "Antippen = in den Wagen \xB7 oder festhalten und in den Wagen ziehen",
+      always_here: "\u2605 Das kauft ihr hier immer",
+      offers_for_you: "% Angebote passend zu euch",
+      your_staples: "\u2605 Eure Stammartikel",
+      nothing_yet: "Noch nichts da",
+      results_for: "Treffer f\xFCr \u201E{q}\u201C",
+      lies_in: "Liegt im Markt bei {dept} \u203A",
+      shelf_empty: "Hier ist gerade nichts im Regal.",
+      picnic_silent: "Picnic antwortet gerade nicht \u2013 sp\xE4ter nochmal versuchen.",
+      cart: "Im Wagen",
+      cart_empty: "Der Wagen ist leer.",
+      checkout_hint: "Liefertermin w\xE4hlen und bestellen in der Picnic-App.",
+      added: "\u{1F6D2} {name} ist im Wagen",
+      failed: "Ging nicht: {error}",
+      less: "Eins weniger",
+      more: "Eins mehr",
+      setup_missing: "Picnic Markt ist noch nicht eingerichtet: Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Integration hinzuf\xFCgen \u2192 Picnic Market.",
+      loading: "Lade \u2026",
+      tab_search: "Suche",
+      tab_offers: "Angebote",
+      tab_staples: "Stammartikel",
+      hide: "Ausblenden",
+      pin: "Als Stammartikel merken",
+      hidden: "{name} ausgeblendet",
+      pinned: "{name} ist jetzt Stammartikel",
+      undo: "R\xFCckg\xE4ngig",
+      no_offers: "Gerade keine passenden Angebote.",
+      no_staples: "Noch keine Stammartikel \u2013 sie erscheinen nach den ersten Lieferungen.",
+      type_to_search: "Produkt eintippen und Enter dr\xFCcken.",
+      pantry: "Vorrat",
+      bin: "Aussortieren",
+      reorder: "Nachbestellen",
+      add_item: "Dazu",
+      unsorted: "Ohne Fach",
+      moved: "{name} \u2192 {place}",
+      removed: "{name} aussortiert",
+      low_n: "{n} gehen zur Neige",
+      all: "Alle",
+      status_ok: "Da",
+      status_low: "Knapp",
+      status_empty: "Leer",
+      status_ordered: "Bestellt",
+      qty: "Anzahl",
+      place: "Ort",
+      compartment: "Fach",
+      remove: "Aussortieren",
+      save: "Speichern",
+      name: "Name",
+      add_title: "In den Vorrat",
+      from_picnic: "Von Picnic",
+      just_name: "Nur den Namen",
+      photo: "Foto",
+      scan_title: "Foto-Inventur",
+      scan_hint: "Fach fotografieren \u2013 die KI gleicht diesen Platz ab.",
+      scan_replace: "Was nicht auf dem Foto ist, als leer markieren",
+      scanning: "Sehe mir das Foto an \u2026",
+      scan_done: "{n} Produkte erkannt",
+      drag_hint: "Artikel festhalten zum Umr\xE4umen, Aussortieren oder Nachbestellen.",
+      pantry_empty: "Leer \u2013 mit + oder per Foto etwas eintragen.",
+      ed_title: "Titel",
+      ed_height: "H\xF6he (CSS, z. B. 80vh)",
+      ed_hidden: "Ausgeblendete Abteilungen",
+      ed_per_shelf: "Produkte pro Regalboden",
+      ed_location: "Ort (leer = alle)",
+      ed_tabs: "Reiter zeigen",
+      ed_entry: "Picnic-Markt-Eintrag (nur bei mehreren Konten)"
+    }
+  };
+
+  // frontend/src/shared.js
+  var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
+    let l = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
+    return STRINGS[l] ? l : "en";
+  }, t = (hass, key, vars = {}) => ((STRINGS[lang(hass)] || STRINGS.en)[key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""), money = (hass, value) => {
+    if (value == null || value === "" || isNaN(value)) return "";
+    try {
+      return new Intl.NumberFormat(hass?.locale?.language || "de", { style: "currency", currency: "EUR" }).format(Number(value));
+    } catch {
+      return Number(value).toFixed(2).replace(".", ",") + " \u20AC";
+    }
+  }, vibrate = (pattern) => {
+    try {
+      navigator.vibrate && navigator.vibrate(pattern);
+    } catch {
+    }
+  }, hubs = /* @__PURE__ */ new Map(), Hub = class {
+    constructor(entryId) {
+      this.entryId = entryId, this.state = null, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._connecting = null;
+    }
+    attach(card, hass) {
+      this.hass = hass, this.cards.add(card), this.state && card.picnicState(this.state), this._connect();
+    }
+    detach(card) {
+      if (this.cards.delete(card), !this.cards.size && this._unsub) {
+        let unsub = this._unsub;
+        this._unsub = null, setTimeout(() => {
+          this.cards.size ? this._unsub = unsub : unsub.then((u) => u()).catch(() => {
+          });
+        }, 5e3);
+      }
+    }
+    _connect() {
+      if (this._unsub || !this.hass?.connection) return;
+      let msg = { type: `${DOMAIN}/subscribe` };
+      this.entryId && (msg.entry_id = this.entryId), this._unsub = this.hass.connection.subscribeMessage((state) => {
+        this.state = state, this.cards.forEach((c) => c.picnicState(state));
+      }, msg), this._unsub.catch((err) => {
+        this._unsub = null, this.cards.forEach((c) => c.picnicError && c.picnicError(err));
+      });
+    }
+    call(type, data = {}) {
+      let msg = { type: `${DOMAIN}/${type}`, ...data };
+      return this.entryId && (msg.entry_id = this.entryId), this.hass.callWS(msg);
+    }
+    /** Search with a short-lived cache (memory + localStorage, 6 h) so shelves fill instantly. */
+    async search(term, limit = 12) {
+      let key = `${term.toLowerCase()}|${limit}`, mem = this.searchCache.get(key);
+      if (mem && Date.now() - mem.t < 6 * 36e5) return mem.p;
+      try {
+        let stored = JSON.parse(localStorage.getItem(`picnic-market:${key}`) || "null");
+        if (stored && Date.now() - stored.t < 6 * 36e5)
+          return this.searchCache.set(key, stored), stored.p;
+      } catch {
+      }
+      let result = await queue(() => this.call("search", { term, limit })), entry = { t: Date.now(), p: result.products || [] };
+      this.searchCache.set(key, entry);
+      try {
+        localStorage.setItem(`picnic-market:${key}`, JSON.stringify(entry));
+      } catch {
+      }
+      return entry.p;
+    }
+  }, hub = (entryId) => {
+    let key = entryId || "";
+    return hubs.has(key) || hubs.set(key, new Hub(entryId)), hubs.get(key);
+  }, waiting = [], running = 0, queue = (fn) => new Promise((resolve, reject) => {
+    waiting.push({ fn, resolve, reject }), pump();
+  }), pump = () => {
+    for (; running < 2 && waiting.length; ) {
+      let job = waiting.shift();
+      running++, Promise.resolve().then(job.fn).then(job.resolve, job.reject).finally(() => {
+        running--, pump();
+      });
+    }
+  }, PicnicBaseCard = class extends HTMLElement {
+    setConfig(config) {
+      this._config = { ...this.constructor.defaults(), ...config || {} }, this.shadowRoot && this._render();
+    }
+    set hass(hass) {
+      let first = !this._hass;
+      this._hass = hass, this.shadowRoot || (this.attachShadow({ mode: "open" }), this._build()), this._box.classList.toggle("dark", !!hass.themes?.darkMode), first || !this._hub ? (this._hub = hub(this._config.entry_id), this.isConnected && this._hub.attach(this, hass)) : this._hub.hass = hass, first && this._render();
+    }
+    get hass() {
+      return this._hass;
+    }
+    connectedCallback() {
+      this._hub && this._hass && this._hub.attach(this, this._hass);
+    }
+    disconnectedCallback() {
+      this._hub && this._hub.detach(this);
+    }
+    picnicState(state) {
+      let previous = this._state;
+      this._state = state, this._stateChanged(previous, state);
+    }
+    picnicError(err) {
+      /unknown command|not_loaded/i.test(err?.code || err?.message || "") && (this._missing = !0), this._render();
+    }
+    t(key, vars) {
+      return t(this._hass, key, vars);
+    }
+    money(v) {
+      return money(this._hass, v);
+    }
+    toast(text, { error = !1, action = null, actionLabel = "" } = {}) {
+      let el = this.shadowRoot.getElementById("toast");
+      el.innerHTML = `<span>${esc(text)}</span>${action ? `<button>${esc(actionLabel)}</button>` : ""}`, el.classList.toggle("error", error), el.hidden = !1, el.classList.remove("in"), el.offsetWidth, el.classList.add("in"), action && (el.querySelector("button").onclick = () => {
+        el.hidden = !0, action();
+      }), clearTimeout(this._toastTimer), this._toastTimer = setTimeout(() => {
+        el.hidden = !0;
+      }, action ? 6e3 : 2600);
+    }
+    sheet(html, onReady) {
+      let el = this.shadowRoot.getElementById("sheet");
+      el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${html}</div>`, el.hidden = !1, el.onclick = (e) => {
+        (e.target === el || e.target.closest(".sheet-x")) && this.closeSheet();
+      }, onReady && onReady(el.querySelector(".sheet-in"));
+    }
+    closeSheet() {
+      let el = this.shadowRoot.getElementById("sheet");
+      el.hidden = !0, el.innerHTML = "";
+    }
+    async run(promise, okText) {
+      try {
+        let result = await promise;
+        return okText && this.toast(okText), vibrate([10, 40, 10]), result;
+      } catch (err) {
+        throw this.toast(this.t("failed", { error: err?.message || err }), { error: !0 }), err;
+      }
+    }
+    /** Cart sheet with −/+ per line. */
+    showCart() {
+      let draw = () => {
+        let cart = this._state?.cart || { lines: [] }, rows = (cart.lines || []).map((l) => `
+        <div class="cart-row">
+          ${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
+          <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || "")}</small></div>
+          <div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${l.count}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t("more"))}">+</button></div>
+          <span class="cart-price">${this.money(l.price)}</span>
+        </div>`).join("");
+        return `<h3>${esc(this.t("cart"))} <span class="muted">${cart.count ?? "\u2013"} \xB7 ${this.money(cart.total)}</span></h3>
+        <div class="cart-list">${rows || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
+        <p class="muted small">${esc(this.t("checkout_hint"))}</p>`;
+      };
+      this.sheet(draw(), (root) => {
+        root.addEventListener("click", async (e) => {
+          let minus = e.target.closest("[data-minus]"), plus = e.target.closest("[data-plus]");
+          if (!minus && !plus) return;
+          e.stopPropagation();
+          let id = (minus || plus).dataset.minus || (minus || plus).dataset.plus;
+          await this.run(minus ? this._hub.call("cart/remove", { product_id: id }) : this._hub.call("cart/add", { product_id: id })).catch(() => {
+          }), root.innerHTML = `<button class="sheet-x">\u2715</button>${draw()}`;
+        });
+      });
+    }
+    addToCart(product, el) {
+      return el && el.classList.add("busy"), this.run(
+        this._hub.call("cart/add", {
+          ...product.product_id || product.id && !String(product.id).startsWith("name:") ? { product_id: product.product_id || product.id } : { name: product.name },
+          image: product.image || null,
+          remember_as: product.remember_as || void 0
+        }),
+        this.t("added", { name: product.name })
+      ).finally(() => {
+        el && (el.classList.remove("busy"), el.classList.remove("ok"), el.offsetWidth, el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
+      });
+    }
+    // Hooks for subclasses
+    static defaults() {
+      return {};
+    }
+    _build() {
+    }
+    _render() {
+    }
+    _stateChanged() {
+      this._render();
+    }
+  };
+
+  // frontend/src/editors.js
+  var BaseEditor = class extends HTMLElement {
+    setConfig(config) {
+      this._config = { ...config }, this._draw();
+    }
+    set hass(hass) {
+      this._hass = hass, this._draw();
+    }
+    _schema() {
+      return [];
+    }
+    _draw() {
+      !this._hass || !this._config || (this._form || (this._form = document.createElement("ha-form"), this._form.computeLabel = (s) => t(this._hass, s.label_key || s.name), this._form.addEventListener("value-changed", (e) => {
+        let config = { ...e.detail.value };
+        Object.keys(config).forEach((k) => {
+          (config[k] === "" || Array.isArray(config[k]) && !config[k].length) && delete config[k];
+        }), this._config = config, this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: !0, composed: !0 }));
+      }), this.appendChild(this._form)), this._form.hass = this._hass, this._form.schema = this._schema(), this._form.data = this._config);
+    }
+  }, ENTRY = { name: "entry_id", label_key: "ed_entry", selector: { config_entry: { integration: "picnic_market" } } }, MarketEditor = class extends BaseEditor {
+    _schema() {
+      let l = lang(this._hass);
+      return [
+        { name: "title", label_key: "ed_title", selector: { text: {} } },
+        { name: "height", label_key: "ed_height", selector: { text: {} } },
+        { name: "per_shelf", label_key: "ed_per_shelf", selector: { number: { min: 2, max: 20, mode: "box" } } },
+        { name: "hidden", label_key: "ed_hidden", selector: { select: {
+          multiple: !0,
+          mode: "list",
+          options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l] || d.label.en}` }))
+        } } },
+        ENTRY
+      ];
+    }
+  }, SearchEditor = class extends BaseEditor {
+    _schema() {
+      return [
+        { name: "title", label_key: "ed_title", selector: { text: {} } },
+        { name: "height", label_key: "ed_height", selector: { text: {} } },
+        { name: "tabs", label_key: "ed_tabs", selector: { select: { multiple: !0, mode: "list", options: ["search", "offers", "staples"].map((value) => ({ value, label: t(this._hass, `tab_${value}`) })) } } },
+        ENTRY
+      ];
+    }
+  }, PantryEditor = class extends BaseEditor {
+    _schema() {
+      let locations = (hub(this._config?.entry_id).state?.locations || []).map((l) => l.name);
+      return [
+        { name: "title", label_key: "ed_title", selector: { text: {} } },
+        { name: "location", label_key: "ed_location", selector: locations.length ? { select: { options: locations, custom_value: !0, mode: "dropdown" } } : { text: {} } },
+        { name: "height", label_key: "ed_height", selector: { text: {} } },
+        ENTRY
+      ];
+    }
+  }, registerEditors = () => {
+    [["picnic-market-card-editor", MarketEditor], ["picnic-search-card-editor", SearchEditor], ["picnic-pantry-card-editor", PantryEditor]].forEach(([name, cls]) => {
+      customElements.get(name) || customElements.define(name, cls);
+    });
+  };
+
+  // frontend/src/drag.js
+  var HOLD_MS = 280, TAP_MS = 600, SLOP_TOUCH = 10, SLOP_MOUSE = 6, MARGIN = 28, DragController = class {
+    /**
+     * @param {HTMLElement} root   positioned container (ghost lives here)
+     * @param {object} opts        { items, item(el), visual(item), targets(), onTap(item, el), onDrop(item, el, target), onStart(item) }
+     */
+    constructor(root, opts) {
+      this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e) => this._down(e)), root.addEventListener("pointermove", (e) => this._move(e)), root.addEventListener("pointerup", (e) => this._up(e)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e) => {
+        this.drag && e.preventDefault();
+      }, { passive: !1 }), root.addEventListener("contextmenu", (e) => {
+        e.target.closest(this.o.items) && e.preventDefault();
+      });
+    }
+    get active() {
+      return !!this.drag;
+    }
+    _down(e) {
+      let el = e.target.closest(this.o.items);
+      if (!el || el.classList.contains("placeholder") || e.button && e.button > 0 || e.target.closest("button:not([data-drag])")) return;
+      this.cancel();
+      let mouse = e.pointerType === "mouse";
+      this.down = { el, x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now(), mouse }, mouse || (this.down.timer = setTimeout(() => this._pick(), HOLD_MS)), el.classList.add("pressed");
+    }
+    _move(e) {
+      let d = this.down;
+      if (!(!d || e.pointerId !== d.id)) {
+        if (!this.drag) {
+          let dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+          if (d.mouse && dist > SLOP_MOUSE) this._pick();
+          else if (!d.mouse && dist > SLOP_TOUCH) {
+            this.cancel();
+            return;
+          } else return;
+          if (!this.drag) return;
+        }
+        this._place(e.clientX, e.clientY), this._hover(this._targetAt(e.clientX, e.clientY));
+      }
+    }
+    _pick() {
+      let d = this.down;
+      if (!d || this.drag) return;
+      let item = this.o.item(d.el);
+      if (!item) return;
+      this.drag = { item, el: d.el, target: null };
+      try {
+        d.el.setPointerCapture(d.id);
+      } catch {
+      }
+      d.el.classList.add("lifted"), this.root.classList.add("dragging");
+      let ghost = document.createElement("div");
+      ghost.className = "ghost";
+      let v = this.o.visual ? this.o.visual(item) : { image: item.image, emoji: "\u{1F6CD}\uFE0F" };
+      ghost.innerHTML = v.image ? `<img src="${esc(v.image)}" alt="">` : `<span>${esc(v.emoji || "\u{1F6CD}\uFE0F")}</span>`, this.root.appendChild(ghost), this.ghost = ghost, this._place(d.x, d.y), this.o.onStart && this.o.onStart(item), vibrate(15);
+    }
+    _place(x, y) {
+      if (!this.ghost) return;
+      let r = this.root.getBoundingClientRect();
+      this.ghost.style.transform = `translate(${x - r.left - 40}px, ${y - r.top - 40}px)`;
+    }
+    _targetAt(x, y) {
+      let best = null;
+      for (let target of this.o.targets()) {
+        if (!target.el || target.el.offsetParent === null) continue;
+        let r = target.el.getBoundingClientRect(), m = target.margin ?? MARGIN;
+        x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m && (!best || r.width * r.height < best.area) && (best = { ...target, area: r.width * r.height });
+      }
+      return best;
+    }
+    _hover(target) {
+      let prev = this.drag.target;
+      prev && (!target || prev.el !== target.el) && prev.el.classList.remove("drop-hover"), target && target.el.classList.add("drop-hover"), this.drag.target = target;
+    }
+    _up(e) {
+      let d = this.down;
+      if (!d || e.pointerId !== d.id) return;
+      if (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.drag) {
+        let { item, el } = this.drag, target = this._targetAt(e.clientX, e.clientY);
+        this._finish(target), target && this.o.onDrop(item, el, target);
+        return;
+      }
+      if (this.down = null, Date.now() - d.t < TAP_MS && Math.hypot(e.clientX - d.x, e.clientY - d.y) < SLOP_TOUCH && this.o.onTap) {
+        let item = this.o.item(d.el);
+        item && this.o.onTap(item, d.el);
+      }
+    }
+    _finish(target) {
+      let { el } = this.drag;
+      this.drag.target && this.drag.target.el.classList.remove("drop-hover");
+      let ghost = this.ghost;
+      if (this.ghost = null, ghost)
+        if (target) {
+          let r = this.root.getBoundingClientRect(), t2 = target.el.getBoundingClientRect();
+          ghost.classList.add("fly"), ghost.style.transform = `translate(${t2.left - r.left + t2.width / 2 - 40}px, ${t2.top - r.top + t2.height / 2 - 40}px) scale(.25)`, ghost.style.opacity = "0", setTimeout(() => ghost.remove(), 450);
+        } else ghost.remove();
+      el.classList.remove("lifted"), this.root.classList.remove("dragging"), this.drag = null, this.down = null;
+    }
+    cancel() {
+      let d = this.down;
+      d && (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.drag && this._finish(null), this.down = null);
+    }
+  }, flyTo = (root, fromEl, toEl, image, emoji = "\u{1F6CD}\uFE0F") => {
+    if (!toEl || toEl.offsetParent === null) return;
+    let r = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), z = toEl.getBoundingClientRect(), g = document.createElement("div");
+    g.className = "ghost", g.innerHTML = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(emoji)}</span>`, g.style.transform = `translate(${a.left - r.left + a.width / 2 - 40}px, ${a.top - r.top + 10}px)`, root.appendChild(g), requestAnimationFrame(() => requestAnimationFrame(() => {
+      g.classList.add("fly"), g.style.transform = `translate(${z.left - r.left + z.width / 2 - 40}px, ${z.top - r.top + z.height / 2 - 40}px) scale(.2)`, g.style.opacity = "0";
+    })), setTimeout(() => g.remove(), 500);
+  };
+
+  // frontend/src/styles.js
+  var BASE_CSS = `
+  :host { display:block; }
+  ha-card { display:block; overflow:hidden; }
+  .box { position:relative; display:flex; flex-direction:column; overflow:hidden;
+    --floor:#e7e3db; --line:rgba(0,0,0,.06); --ink:#2b2b2b; --tile:#fff; --accent:#2e7d32;
+    background:var(--floor); color:var(--ink); font-family:var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
+    -webkit-tap-highlight-color:transparent; }
+  .box.dark { --floor:#2a2c2f; --line:rgba(255,255,255,.06); --ink:#ececec; --tile:#f7f7f7; }
+  [hidden] { display:none !important; }
+  button { font:inherit; color:inherit; }
+  .head { display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(0,0,0,.04); border-bottom:1px solid var(--line); flex:0 0 auto; min-height:44px; }
+  .box.dark .head { background:rgba(255,255,255,.04); }
+  .title { font-weight:700; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; }
+  .pill { border:none; border-radius:12px; padding:9px 14px; background:var(--primary-color,#03a9f4); color:#fff; cursor:pointer; font-weight:600; flex:0 0 auto; }
+  .search { flex:0 1 240px; min-width:110px; }
+  .search input { -webkit-appearance:none; appearance:none; width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:9px 12px;
+    border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.75); color:#222; outline:none; }
+  .box.dark .search input { background:rgba(255,255,255,.1); color:#eee; }
+  .body { flex:1 1 auto; overflow:auto; position:relative; overscroll-behavior:contain; }
+  .hint { font-size:12px; opacity:.7; text-align:center; padding:6px 10px 10px; }
+  .muted { opacity:.65; font-weight:400; }
+  .small { font-size:12px; }
+  .empty { padding:18px 8px 22px; font-size:13px; opacity:.7; }
+
+  /* product tile (front view of a shelf) */
+  .p { position:relative; flex:0 0 112px; width:112px; display:flex; flex-direction:column; cursor:grab; scroll-snap-align:start;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:pan-x pan-y; transition:transform .15s ease, opacity .15s ease; }
+  .p .img { height:104px; background:var(--tile); border-radius:10px 10px 4px 4px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(0,0,0,.15); }
+  .p .img img { max-width:92%; max-height:92%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
+  .p .img .emo { font-size:44px; }
+  .p .name { font-size:12px; line-height:1.2; margin:5px 2px 3px; height:2.4em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .p .tag { background:#fff; color:#111; border-radius:4px 4px 0 0; padding:3px 6px 4px; height:40px; box-sizing:border-box; display:flex; flex-direction:column;
+    align-items:flex-start; border:1px solid rgba(0,0,0,.15); border-bottom:none; }
+  .p .tag .z { display:flex; gap:5px; align-items:baseline; white-space:nowrap; }
+  .p .tag b { font-size:15px; line-height:1.1; }
+  .p .tag s { font-size:11px; opacity:.65; }
+  .p .tag small { font-size:10px; opacity:.7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  .p .tag.promo { background:#ffe14d; }
+  .p .tag.promo b { color:#d0021b; }
+  .p .flag { position:absolute; top:6px; left:-4px; background:#e2231a; color:#fff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0 6px 6px 0;
+    max-width:100px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .p .star { position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); color:#ffd54a; font-size:12px; width:22px; height:22px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; }
+  .p .x { position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:none; background:rgba(0,0,0,.5); color:#fff; font-size:13px; cursor:pointer; }
+  .p.pressed { transform:translateY(-4px) scale(1.03); }
+  .p.lifted { opacity:.25; }
+  .p.busy { opacity:.55; }
+  .p.ok .img { box-shadow:0 0 0 3px #2e9d5b, 0 2px 4px rgba(0,0,0,.15); }
+  .p.ok::after { content:'\u2713'; position:absolute; top:36px; left:50%; transform:translateX(-50%); width:36px; height:36px; border-radius:50%; background:#2e9d5b;
+    color:#fff; font-size:22px; font-weight:800; display:flex; align-items:center; justify-content:center; animation:pop .45s ease; }
+  .p.placeholder .img { background:rgba(0,0,0,.08); box-shadow:none; animation:pulse 1.2s ease-in-out infinite; }
+  .p.placeholder .tag { opacity:.3; }
+
+  /* cart button, ghost, toast, sheet */
+  .cartbtn { position:absolute; right:14px; bottom:14px; z-index:5; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
+    background:radial-gradient(circle at 35% 30%, #4caf50, #2e7d32); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.35); transition:transform .15s ease, box-shadow .15s ease; }
+  .cartbtn .ico { font-size:28px; line-height:1; }
+  .cartbtn b { font-size:16px; line-height:1.1; }
+  .cartbtn small { font-size:11px; opacity:.95; }
+  .box.dragging .cartbtn { transform:scale(1.1); box-shadow:0 0 0 6px rgba(76,175,80,.35), 0 6px 18px rgba(0,0,0,.35); }
+  .drop-hover { transform:scale(1.15) !important; box-shadow:0 0 0 8px rgba(76,175,80,.5), 0 8px 22px rgba(0,0,0,.35) !important; }
+  .bounce { animation:bounce .5s ease; }
+  .ghost { position:absolute; left:0; top:0; z-index:20; width:80px; height:80px; border-radius:14px; background:#fff; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; box-shadow:0 10px 24px rgba(0,0,0,.35); font-size:40px; will-change:transform; }
+  .ghost img { max-width:88%; max-height:88%; object-fit:contain; }
+  .ghost.fly { transition:transform .42s cubic-bezier(.4,0,.2,1), opacity .42s ease; }
+  .toast { position:absolute; left:50%; bottom:116px; transform:translateX(-50%); z-index:30; background:rgba(30,30,30,.94); color:#fff; padding:9px 10px 9px 16px;
+    border-radius:999px; font-size:14px; max-width:86%; display:flex; align-items:center; gap:10px; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  .toast span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toast button { border:none; background:#ffd54a; color:#222; font-weight:700; border-radius:999px; padding:5px 12px; cursor:pointer; flex:0 0 auto; }
+  .toast.error { background:#c62828; }
+  .toast.in { animation:slidein .25s ease; }
+  .sheet { position:absolute; inset:0; z-index:40; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
+  .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
+    color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
+  .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }
+  .sheet-x { position:absolute; top:10px; right:10px; border:none; background:none; font-size:18px; cursor:pointer; padding:4px 8px; }
+  .cart-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:14px; }
+  .cart-row img, .cart-ph { width:40px; height:40px; object-fit:contain; flex:0 0 40px; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .cart-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .cart-name small { display:block; opacity:.6; font-size:12px; }
+  .cart-price { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .stepper { display:flex; align-items:center; gap:6px; }
+  .stepper button { width:32px; height:32px; border-radius:50%; border:1px solid var(--divider-color, rgba(0,0,0,.2)); background:none; font-size:18px; cursor:pointer; }
+  .stepper b { min-width:22px; text-align:center; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--divider-color, rgba(0,0,0,.2)); background:none; border-radius:999px; padding:6px 12px; cursor:pointer; font-size:14px; }
+  .chip.on { background:var(--primary-color,#03a9f4); color:#fff; border-color:transparent; }
+  .field { display:flex; flex-direction:column; gap:4px; margin:10px 0; font-size:13px; }
+  .field select, .field input { font:inherit; font-size:15px; padding:9px 10px; border-radius:10px; border:1px solid var(--divider-color, rgba(0,0,0,.2));
+    background:var(--card-background-color,#fff); color:inherit; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .btn { border:none; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:600; background:rgba(0,0,0,.08); }
+  .btn.primary { background:var(--primary-color,#03a9f4); color:#fff; }
+  .btn.danger { background:#c62828; color:#fff; }
+  .notice { margin:16px; padding:14px; border-radius:12px; background:rgba(0,0,0,.06); font-size:14px; }
+  @keyframes pop { 0%{transform:translateX(-50%) scale(.4)} 60%{transform:translateX(-50%) scale(1.15)} 100%{transform:translateX(-50%) scale(1)} }
+  @keyframes bounce { 0%{transform:scale(1)} 35%{transform:scale(1.18)} 100%{transform:scale(1)} }
+  @keyframes pulse { 0%,100%{opacity:.55} 50%{opacity:1} }
+  @keyframes slidein { from{opacity:0; transform:translate(-50%, 8px)} to{opacity:1; transform:translate(-50%, 0)} }
+  @media (prefers-reduced-motion: reduce) { .bounce, .p.ok::after, .p.placeholder .img, .toast.in { animation:none; } .ghost.fly { transition:none; } }
+`, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "" }) => {
+    let promo = !!p.promo, price = promo && p.promo_price != null ? `<span class="z"><b>${money2(p.promo_price)}</b><s>${money2(p.regular_price)}</s></span>` : `<span class="z"><b>${money2(p.price) || "&nbsp;"}</b></span>`, e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return `<div class="p${promo ? " promo" : ""}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
+    <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
+    ${promo ? `<span class="flag">${e((p.promo_label || "%").slice(0, 18))}</span>` : ""}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">\u2715</button>` : staple ? '<span class="star">\u2605</span>' : ""}
+    <div class="name">${e(p.name)}</div>
+    <div class="tag${promo ? " promo" : ""}">${price}<small>${e(p.unit || "")}</small></div></div>`;
+  }, placeholderTiles = (n = 5) => Array.from({ length: n }, () => '<div class="p placeholder"><div class="img"></div><div class="name">&nbsp;</div><div class="tag"><b>&nbsp;</b></div></div>').join("");
+
+  // frontend/src/market-card.js
+  var CSS = `
+  .plan { display:grid; gap:10px; padding:12px; height:calc(100% - 40px); min-height:430px; box-sizing:border-box;
+    background-image:linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size:36px 36px; }
+  .dept { position:relative; border:none; border-radius:10px; cursor:pointer; color:#fff; padding:6px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:2px; overflow:hidden; box-shadow:0 3px 0 rgba(0,0,0,.18), 0 6px 14px rgba(0,0,0,.14); text-shadow:0 1px 2px rgba(0,0,0,.45);
+    transition:transform .12s ease; }
+  .dept:active { transform:scale(.97); }
+  .dept .emo { font-size:clamp(20px, 3.6vw, 34px); line-height:1; text-shadow:none; }
+  .dept .nm { font-weight:700; font-size:clamp(11px, 1.35vw, 15px); line-height:1.15; text-align:center; }
+  .dept .mini { display:flex; gap:4px; flex-wrap:wrap; justify-content:center; }
+  .mini b { font-size:11px; padding:1px 6px; border-radius:8px; text-shadow:none; }
+  .b-light { background:rgba(255,255,255,.9); color:#333; }
+  .b-red { background:#e2231a; color:#fff; }
+  .dept.shelf { color:#3a2e22; text-shadow:none; background:linear-gradient(90deg, #e9dcc6 0 46%, #b79b77 46% 54%, #e9dcc6 54% 100%); }
+  .dept.shelf::before, .dept.shelf::after { content:''; position:absolute; left:6%; right:6%; height:2px; background:rgba(0,0,0,.08); }
+  .dept.shelf::before { top:30%; } .dept.shelf::after { bottom:30%; }
+  .dept.shelf .nm, .dept.shelf .emo, .dept.shelf .mini { position:relative; z-index:1; }
+  .dept.shelf .nm { background:rgba(255,255,255,.78); border-radius:6px; padding:1px 6px; }
+  .dept.cool { background:linear-gradient(160deg, #7cc2ea, #2d86c0); border-top:5px solid #1d5f8c; }
+  .dept.cool::after { content:'\u2744'; position:absolute; top:4px; right:7px; font-size:12px; opacity:.7; }
+  .dept.frozen { background:linear-gradient(160deg, #a7d8f0, #3b7fb0 60%, #285e86); border-top:5px solid #1a4566; }
+  .dept.frozen::after { content:'\u2744\u2744'; position:absolute; top:4px; right:7px; font-size:12px; opacity:.8; }
+  .dept.fresh { background-color:#4f9a54; background-image:linear-gradient(rgba(0,0,0,.12) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,.12) 2px, transparent 2px);
+    background-size:33.4% 50%; border:3px solid #8a6a43; }
+  .dept.bakery { background:repeating-linear-gradient(135deg, #c98a4b 0 14px, #bd7f41 14px 28px); border:3px solid #7a4e24; }
+  .dept.drinks { background-color:#6a5ba5; background-image:linear-gradient(rgba(255,255,255,.12) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255,255,255,.12) 2px, transparent 2px); background-size:25% 33.4%; }
+  .dept.promo { background:linear-gradient(135deg, #f0482f, #c41d12); border:3px dashed rgba(255,255,255,.6); padding-bottom:20px; }
+  .dept.promo .door { position:absolute; left:0; right:0; bottom:0; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; background:rgba(0,0,0,.25); padding:1px 0; }
+  .checkout { position:relative; border-radius:10px; background:#5b6168; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; cursor:pointer; overflow:hidden; box-shadow:0 3px 0 rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.15); }
+  .checkout .belts { position:absolute; inset:0; display:flex; justify-content:space-around; padding:8px 10%; opacity:.35; pointer-events:none; }
+  .checkout .belts i { width:12%; border-radius:4px; background:repeating-linear-gradient(0deg, #222 0 4px, #444 4px 8px); }
+  .checkout .total { position:relative; font-size:clamp(15px, 1.9vw, 20px); font-weight:800; background:rgba(0,0,0,.35); padding:4px 12px; border-radius:12px; }
+  .checkout .txt { position:relative; font-size:11px; opacity:.85; }
+  .aisle { padding:4px 0 0; }
+  .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
+  .board { margin:10px 10px 18px; }
+  .rail { display:flex; }
+  .rail span { font-size:13px; font-weight:700; background:#f4c430; color:#2b2b2b; padding:3px 10px; border-radius:6px 6px 0 0; }
+  .aisle.cool .rail span, .aisle.frozen .rail span { background:#cfe9f7; }
+  .aisle.promo .rail span { background:#e2231a; color:#fff; }
+  .shelfrow { display:flex; gap:10px; overflow-x:auto; overflow-y:hidden; padding:10px 10px 0; align-items:flex-end;
+    background:linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.12)); border-radius:0 8px 0 0; border-bottom:12px solid #a5835c;
+    box-shadow:inset 0 -2px 0 rgba(0,0,0,.25), 0 6px 10px rgba(0,0,0,.18); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  .aisle.cool .shelfrow, .aisle.frozen .shelfrow { border-bottom-color:#7f9db0; background:linear-gradient(180deg, rgba(120,190,230,.12), rgba(120,190,230,.28)); }
+  .shelfrow.next { margin-top:16px; border-radius:8px 8px 0 0; }
+  .spacer { height:110px; }
+  .narrow.in-aisle .search { display:none; }
+  .narrow .search { flex:0 1 150px; }
+  .narrow .checkout .txt { display:none; }
+  .narrow .checkout .total { font-size:15px; padding:4px 8px; }
+`, PicnicMarketCard = class extends PicnicBaseCard {
+    static defaults() {
+      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6 };
+    }
+    static getConfigElement() {
+      return document.createElement("picnic-market-card-editor");
+    }
+    static getStubConfig() {
+      return { title: "" };
+    }
+    getCardSize() {
+      return 12;
+    }
+    getGridOptions() {
+      return { columns: "full", rows: "auto" };
+    }
+    _build() {
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
+      <ha-card><div class="box" id="box">
+        <div class="head">
+          <button class="pill" id="back" hidden></button>
+          <span class="title" id="title"></span>
+          <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
+        </div>
+        <div class="body" id="body"></div>
+        <button class="cartbtn" id="cart" hidden><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
+        <div class="toast" id="toast" hidden></div>
+        <div class="sheet" id="sheet" hidden></div>
+      </div></ha-card>`;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      this._box = $("box"), this._lists = {}, $("back").addEventListener("click", () => this._showMarket()), $("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        let q = $("q").value.trim();
+        q && ($("q").blur(), this._showSearch(q));
+      }), $("cart").addEventListener("click", () => this.showCart()), $("body").addEventListener("click", (e) => {
+        let d = e.target.closest("[data-dept]");
+        if (d) return this._showDept(d.dataset.dept);
+        if (e.target.closest(".checkout")) return this.showCart();
+        let j = e.target.closest("[data-jump]");
+        j && this._showDept(j.dataset.jump);
+      }), this._drag = new DragController(this._box, {
+        items: ".p",
+        item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
+        visual: (p) => ({ image: p.image }),
+        targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
+        onTap: (p, el) => {
+          flyTo(this._box, el, $("cart"), p.image), this.addToCart(p, el).catch(() => {
+          });
+        },
+        onDrop: (p, el) => this.addToCart(p, el).catch(() => {
+        })
+      }), window.ResizeObserver && new ResizeObserver(() => {
+        let narrow = this._box.clientWidth < 640;
+        this._box.classList.toggle("narrow", narrow), narrow !== this._narrow && (this._narrow = narrow, this._view === "market" && this._showMarket());
+      }).observe(this._box);
+    }
+    _render() {
+      if (!this._box || !this._hass) return;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      if (this._box.style.height = this._config.height, $("q").placeholder = this.t("search_placeholder"), $("back").textContent = `\u2039 ${this.t("back")}`, this._missing) {
+        $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
+        return;
+      }
+      this._view || this._showMarket();
+    }
+    _stateChanged(prev, state) {
+      let $ = (id) => this.shadowRoot.getElementById(id), cart = state.cart || {};
+      this.shadowRoot.querySelectorAll(".n").forEach((e) => {
+        e.textContent = cart.count ?? "\u2013";
+      }), this.shadowRoot.querySelectorAll(".sum").forEach((e) => {
+        e.textContent = this.money(cart.total);
+      }), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e) => {
+        e && (e.classList.remove("bounce"), e.offsetWidth, e.classList.add("bounce"));
+      });
+      let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country;
+      this._view === "market" && listsChanged && this._showMarket(), this._view || this._render();
+    }
+    get _hidden() {
+      return this._config.hidden || [];
+    }
+    _label(dept) {
+      return dept.label[lang(this._hass)] || dept.label.en;
+    }
+    _dept(id) {
+      let base = DEPARTMENTS[id], custom = (this._config.departments || {})[id];
+      return custom ? { ...base, ...custom, label: custom.label ? { en: custom.label, de: custom.label } : base.label } : base;
+    }
+    // ------------------------------------------------------------------ views
+    _showMarket() {
+      this._view = "market", this._token = (this._token || 0) + 1;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("cart").hidden = !0, $("title").textContent = `\u{1F6D2} ${this._config.title || this.t("market")}`;
+      let plan = floorPlan(this._narrow, this._hidden), st = this._state || {}, staples = {}, offers = {};
+      (st.staples || []).forEach((s) => {
+        let d = departmentOf(s.name, this._hidden);
+        d && (staples[d] = (staples[d] || 0) + 1);
+      }), (st.offers || []).forEach((o) => {
+        let d = departmentOf(o.name, this._hidden) || departmentOf(o.matches, this._hidden);
+        d && (offers[d] = (offers[d] || 0) + 1);
+      });
+      let cells = [...new Set(plan.areas.join(" ").split(/\s+/))].filter((id) => id !== ".").map((id) => {
+        if (id === "promo") {
+          let nO = (st.offers || []).length, nS = (st.staples || []).length;
+          return `<button class="dept promo" style="grid-area:promo" data-dept="promo">
+          <span class="door">${esc(this.t("entrance"))} \u2B06</span><span class="emo">\u{1F3F7}\uFE0F</span><span class="nm">${esc(this.t("for_you"))}</span>
+          <span class="mini">${nO ? `<b class="b-red">% ${esc(this.t("offers_n", { n: nO }))}</b>` : ""}${nS ? `<b class="b-light">\u2605 ${nS}</b>` : ""}</span></button>`;
+        }
+        if (id === "checkout")
+          return `<div class="checkout" style="grid-area:checkout" role="button"><span class="belts"><i></i><i></i><i></i></span>
+          <span class="total">\u{1F6D2} <b class="n">${esc(st.cart?.count ?? "\u2013")}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>
+          <span class="txt">${esc(this.t("checkout"))}</span></div>`;
+        let d = this._dept(id), badges = `${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`;
+        return `<button class="dept ${d.kind}" style="grid-area:${id}" data-dept="${id}">
+        <span class="emo">${d.emoji}</span><span class="nm">${esc(this._label(d))}</span><span class="mini">${badges}</span></button>`;
+      }).join("");
+      $("body").innerHTML = `<div class="plan" style="grid-template-columns:repeat(${plan.cols},1fr);grid-template-rows:repeat(${plan.rows},1fr);grid-template-areas:${plan.areas.map((r) => `'${r}'`).join(" ")}">${cells}</div>
+      <div class="hint">${esc(this.t("market_hint"))}</div>`;
+    }
+    _showDept(id) {
+      if (id === "promo") return this._showPromo();
+      let d = this._dept(id);
+      if (!d) return;
+      let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [];
+      staples.length && boards.push({ label: this.t("always_here"), items: staples, staple: !0 }), d.shelves.forEach((s) => boards.push({
+        label: s.label[lang(this._hass)] || s.label.en || s.label,
+        terms: Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de
+      })), this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind);
+    }
+    _showPromo() {
+      let st = this._state || {}, boards = [];
+      (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), boards.length || boards.push({ label: this.t("nothing_yet"), items: [] }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, boards, "promo");
+    }
+    _showSearch(q) {
+      let id = departmentOf(q, this._hidden), jump = id ? `<button class="jump" data-jump="${id}">${esc(this.t("lies_in", { dept: `${DEPARTMENTS[id].emoji} ${this._label(DEPARTMENTS[id])}` }))}</button>` : "";
+      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, [{ label: this.t("results_for", { q }), terms: [q], limit: 24, wrap: !0 }], "shelf", jump);
+    }
+    _showAisle(title, boards, kind, extra = "") {
+      this._view = "aisle";
+      let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
+      this._box.classList.add("in-aisle"), $("back").hidden = !1, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t("shelf_hint"))}</div>${extra}
+      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
+        b.items || this._fill(b, i, token);
+      });
+    }
+    _boardHtml(b, i) {
+      let rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
+      if (!b.items) return `${rail}<div class="shelfrow">${placeholderTiles()}</div>`;
+      if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : this.t("shelf_empty"))}</div></div>`;
+      let key = `b${i}`;
+      this._lists[key] = b.items;
+      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
+        p,
+        i: from + k,
+        list: key,
+        money: (v) => this.money(v),
+        staple: b.staple || staples.has(p.id)
+      })).join("");
+      if (!b.wrap) return `${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`;
+      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), html = rail;
+      for (let s = 0; s < b.items.length; s += per) html += `<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`;
+      return html;
+    }
+    async _fill(b, i, token) {
+      let limit = b.limit || this._config.per_shelf, results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));
+      if (token !== this._token) return;
+      let seen = /* @__PURE__ */ new Set(), items = [];
+      results.forEach((r) => (r || []).forEach((p) => {
+        !seen.has(p.id) && !p.excluded && (seen.add(p.id), items.push(p));
+      })), b.items = items.slice(0, b.limit || 16), b.error = results.every((r) => r === null);
+      let section = this.shadowRoot.querySelector(`.board[data-board="${i}"]`);
+      section && (section.innerHTML = this._boardHtml(b, i));
+    }
+  };
+
+  // frontend/src/pantry-card.js
+  var RE_DOOR = /(tür|door|deur|porte)/i, RE_FRIDGE = /(kühl|fridge|koelkast|frigo|réfrig)/i, RE_FREEZER = /(gefrier|tiefkühl|freezer|vriez|congél)/i, LOW = /* @__PURE__ */ new Set(["low", "empty"]), CSS2 = `
+  .box { min-height:420px; }
+  .head .tools { display:flex; gap:6px; flex:0 0 auto; }
+  .iconbtn { border:none; width:40px; height:40px; border-radius:12px; background:rgba(0,0,0,.07); cursor:pointer; font-size:19px; }
+  .box.dark .iconbtn { background:rgba(255,255,255,.1); }
+  .filters { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
+  .filters .chip.alert { border-color:#e65100; color:#e65100; }
+  .filters .chip.alert.on { background:#e65100; color:#fff; }
+  .rooms { display:flex; flex-direction:column; gap:18px; padding:12px 12px 128px; }
+  .cab { position:relative; border-radius:18px; padding:30px 10px 10px; box-shadow:0 8px 18px rgba(0,0,0,.18);
+    background:linear-gradient(180deg, #d9d4ca, #c9c2b5); border:3px solid #a39887; }
+  .cab::before { content:attr(data-name); position:absolute; top:6px; left:14px; font-weight:800; font-size:14px; letter-spacing:.02em; opacity:.85; }
+  .cab.fridge { background:linear-gradient(180deg, #f4f7f9, #dfe7ec); border-color:#b8c4cc; }
+  .cab.freezer { background:linear-gradient(180deg, #e7f3fb, #c9e0ef); border-color:#9fbfd4; }
+  .box.dark .cab { filter:brightness(.92); color:#222; }
+  .inside { display:flex; gap:10px; align-items:stretch; }
+  .main { flex:1; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .doorcol { flex:0 0 31%; display:flex; flex-direction:column; gap:8px; border-left:3px dashed rgba(0,0,0,.12); padding-left:8px; }
+  .comp { position:relative; border-radius:10px; min-height:84px; padding:22px 8px 8px; background:rgba(255,255,255,.55); transition:box-shadow .15s ease, transform .15s ease;
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.08); }
+  .cab.fridge .comp { background:rgba(255,255,255,.8); box-shadow:inset 0 -5px 0 rgba(120,170,200,.35); }
+  .cab.freezer .comp { background:rgba(255,255,255,.65); box-shadow:inset 0 -5px 0 rgba(90,150,200,.35); }
+  .comp .label { position:absolute; top:4px; left:10px; font-size:11px; font-weight:700; opacity:.65; text-transform:uppercase; letter-spacing:.05em; }
+  .comp.unsorted { background:repeating-linear-gradient(135deg, rgba(0,0,0,.03) 0 10px, rgba(0,0,0,.06) 10px 20px); }
+  .comp.drop-hover { transform:none !important; box-shadow:0 0 0 4px var(--primary-color,#03a9f4) !important; }
+  .items { display:flex; flex-wrap:wrap; gap:8px; }
+  .it { position:relative; width:76px; display:flex; flex-direction:column; align-items:center; cursor:grab; -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none; touch-action:pan-y; transition:transform .15s ease, opacity .15s ease; }
+  .it .pic { position:relative; width:64px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:36px;
+    box-shadow:0 2px 5px rgba(0,0,0,.15); overflow:hidden; }
+  .it .pic img { max-width:90%; max-height:90%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
+  .it .nm { font-size:11px; line-height:1.15; text-align:center; margin-top:4px; max-height:2.3em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; color:#222; }
+  .it .qty { position:absolute; top:-6px; right:2px; min-width:22px; height:22px; padding:0 5px; box-sizing:border-box; border-radius:11px; background:#37474f; color:#fff;
+    font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .it.st-low .pic { box-shadow:0 0 0 3px #ffb300, 0 2px 5px rgba(0,0,0,.15); }
+  .it.st-empty .pic { box-shadow:0 0 0 3px #e53935; opacity:.55; filter:grayscale(.6); }
+  .it.st-ordered .pic::after { content:'\u{1F6D2}'; position:absolute; bottom:2px; left:2px; font-size:16px; }
+  .it.pressed { transform:translateY(-3px) scale(1.05); }
+  .it.lifted { opacity:.25; }
+  .it.ok .pic { box-shadow:0 0 0 3px #2e9d5b; }
+  .it.busy { opacity:.5; }
+  .dock { position:absolute; left:0; right:0; bottom:0; height:116px; pointer-events:none; z-index:6;
+    background:linear-gradient(to top, var(--floor) 58%, rgba(0,0,0,0)); }
+  .bin { pointer-events:auto; position:absolute; left:14px; bottom:14px; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
+    background:radial-gradient(circle at 35% 30%, #8d6e63, #4e342e); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.35); transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease; opacity:.6; }
+  .bin .ico { font-size:30px; line-height:1; }
+  .bin small { font-size:11px; }
+  .box.dragging .bin { opacity:1; transform:scale(1.08); }
+  .bin.drop-hover { box-shadow:0 0 0 8px rgba(229,57,53,.5), 0 8px 22px rgba(0,0,0,.35) !important; }
+  .dock .cartbtn { pointer-events:auto; }
+  .draghint { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); font-size:12px; opacity:.6; text-align:center; width:40%; }
+  .box.dragging .draghint { opacity:0; }
+  .detail-head { display:flex; gap:12px; align-items:center; margin-bottom:6px; }
+  .detail-head .pic { width:64px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:36px;
+    box-shadow:0 2px 5px rgba(0,0,0,.15); flex:0 0 64px; }
+  .detail-head .pic img { max-width:90%; max-height:90%; object-fit:contain; }
+  .detail-head h3 { margin:0; }
+  .sugg { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:220px; overflow:auto; }
+  .sugg button { display:flex; align-items:center; gap:10px; border:1px solid var(--divider-color, rgba(0,0,0,.12)); background:none; border-radius:10px; padding:6px 8px;
+    cursor:pointer; text-align:left; }
+  .sugg button.on { border-color:var(--primary-color,#03a9f4); box-shadow:0 0 0 2px var(--primary-color,#03a9f4); }
+  .sugg img { width:36px; height:36px; object-fit:contain; }
+  .sugg small { opacity:.6; display:block; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .check { display:flex; gap:8px; align-items:center; margin:12px 0; font-size:14px; }
+`, PicnicPantryCard = class extends PicnicBaseCard {
+    static defaults() {
+      return { title: "", location: "", height: "" };
+    }
+    static getConfigElement() {
+      return document.createElement("picnic-pantry-card-editor");
+    }
+    static getStubConfig() {
+      return {};
+    }
+    getCardSize() {
+      return 10;
+    }
+    getGridOptions() {
+      return { columns: "full", rows: "auto", min_rows: 6 };
+    }
+    _build() {
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS2}</style>
+      <ha-card><div class="box" id="box">
+        <div class="head"><span class="title" id="title"></span>
+          <div class="tools"><button class="iconbtn" id="scan" hidden>\u{1F4F7}</button><button class="iconbtn" id="add">\uFF0B</button></div></div>
+        <div class="filters" id="filters"></div>
+        <div class="body" id="body"></div>
+        <div class="dock">
+          <button class="bin" id="bin"><span class="ico">\u{1F5D1}\uFE0F</span><small id="binlabel"></small></button>
+          <div class="draghint" id="draghint"></div>
+          <button class="cartbtn" id="cart"><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
+        </div>
+        <div class="toast" id="toast" hidden></div>
+        <div class="sheet" id="sheet" hidden></div>
+      </div></ha-card>`;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      this._box = $("box"), this._room = null, this._lowOnly = !1, $("cart").addEventListener("click", () => this.showCart()), $("add").addEventListener("click", () => this._addSheet()), $("scan").addEventListener("click", () => this._scanSheet()), $("filters").addEventListener("click", (e) => {
+        let c = e.target.closest("[data-room]");
+        c && (this._room = c.dataset.room || null, this._draw()), e.target.closest("[data-low]") && (this._lowOnly = !this._lowOnly, this._draw());
+      }), this._drag = new DragController(this._box, {
+        items: ".it",
+        item: (el) => (this._state?.pantry || []).find((x) => x.uid === el.dataset.uid),
+        visual: (it) => ({ image: it.image, emoji: emojiFor(it.name) }),
+        targets: () => [
+          { el: $("bin"), id: "bin", margin: 30 },
+          { el: $("cart"), id: "cart", margin: 30 },
+          ...[...this.shadowRoot.querySelectorAll(".comp")].map((el) => ({ el, id: "comp", loc: el.dataset.loc, comp: el.dataset.comp, margin: 0 }))
+        ],
+        onTap: (it) => this._detail(it.uid),
+        onDrop: (it, el, target) => this._drop(it, el, target)
+      });
+    }
+    _render() {
+      if (!this._box || !this._hass) return;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      if (this._config.height && (this._box.style.height = this._config.height), $("title").textContent = this._config.title || `\u{1F9CA} ${this.t("pantry")}`, $("binlabel").textContent = this.t("bin"), $("draghint").textContent = this.t("drag_hint"), $("add").title = this.t("add_item"), $("scan").title = this.t("scan_title"), this._missing) {
+        $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
+        return;
+      }
+      this._draw();
+    }
+    _stateChanged(prev, state) {
+      let cart = state.cart || {};
+      this.shadowRoot.querySelectorAll(".n").forEach((e) => {
+        e.textContent = cart.count ?? "\u2013";
+      }), this.shadowRoot.querySelectorAll(".sum").forEach((e) => {
+        e.textContent = this.money(cart.total);
+      }), this._drag?.active ? this._redrawAfterDrag = !0 : this._draw();
+    }
+    // ------------------------------------------------------------------ data
+    _locations() {
+      let st = this._state || {}, known = (st.locations || []).map((l) => ({ ...l }));
+      (st.pantry || []).forEach((it) => {
+        it.location && !known.some((l) => l.name === it.location) && known.push({ name: it.location, compartments: [] });
+      }), known.length || known.push({ name: "", compartments: [] });
+      let fixed = this._config.location;
+      return fixed ? known.filter((l) => l.name === fixed) : known;
+    }
+    _kind(name) {
+      return RE_FREEZER.test(name) ? "freezer" : RE_FRIDGE.test(name) ? "fridge" : "shelf";
+    }
+    // ------------------------------------------------------------------ drawing
+    _draw() {
+      if (!this._box || !this._hass || !this._state) return;
+      this._redrawAfterDrag = !1;
+      let $ = (id) => this.shadowRoot.getElementById(id), st = this._state;
+      $("scan").hidden = !st.can_scan;
+      let locations = this._locations(), items = st.pantry || [], lowCount = items.filter((i) => LOW.has(i.status)).length, rooms = !this._config.location && locations.length > 1 ? [
+        `<button class="chip${this._room ? "" : " on"}" data-room="">${esc(this.t("all"))}</button>`,
+        ...locations.map((l) => `<button class="chip${this._room === l.name ? " on" : ""}" data-room="${esc(l.name)}">${esc(l.name)}</button>`)
+      ] : [];
+      lowCount && rooms.push(`<button class="chip alert${this._lowOnly ? " on" : ""}" data-low="1">\u26A0 ${esc(this.t("low_n", { n: lowCount }))}</button>`), $("filters").innerHTML = rooms.join("");
+      let shown = locations.filter((l) => !this._room || l.name === this._room), visible = (it) => !this._lowOnly || LOW.has(it.status), html = shown.map((loc) => {
+        let here = items.filter((i) => (i.location || "") === loc.name || !i.location && loc === locations[0]), known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
+          let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name).filter(visible);
+          return unsorted && !list.length ? "" : `<div class="comp${unsorted ? " unsorted" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(unsorted ? "" : name)}">
+          <span class="label">${esc(unsorted ? this.t("unsorted") : name)}</span><div class="items">${list.map((i) => this._itemHtml(i)).join("")}</div></div>`;
+        }, doors = loc.compartments.filter((c) => RE_DOOR.test(c)), main = [...loc.compartments.filter((c) => !RE_DOOR.test(c)).map((c) => comp(c)), comp("", !0)].join("") || comp("", !0) || `<div class="comp unsorted" data-loc="${esc(loc.name)}" data-comp=""><span class="label">${esc(this.t("unsorted"))}</span><div class="empty">${esc(this.t("pantry_empty"))}</div></div>`;
+        return `<div class="cab ${this._kind(loc.name)}" data-name="${esc(loc.name || this.t("pantry"))}"><div class="inside">
+        <div class="main">${main}</div>${doors.length ? `<div class="doorcol">${doors.map((c) => comp(c)).join("")}</div>` : ""}</div></div>`;
+      }).join(""), top = $("body").scrollTop;
+      $("body").innerHTML = `<div class="rooms">${html}</div>`, $("body").scrollTop = top;
+    }
+    _itemHtml(i) {
+      let pic = i.image ? `<img src="${esc(this._img(i.image))}" alt="" loading="lazy" draggable="false">` : esc(emojiFor(i.name));
+      return `<div class="it st-${esc(i.status || "ok")}" data-uid="${esc(i.uid)}" title="${esc(i.name)}">
+      <div class="pic">${pic}</div>${(i.qty ?? 1) !== 1 ? `<span class="qty">${esc(i.qty)}</span>` : ""}<div class="nm">${esc(i.name)}</div></div>`;
+    }
+    _img(src) {
+      if (!src.startsWith("media:")) return src;
+      let path = src.slice(6);
+      return this._signed = this._signed || {}, this._signed[path] ? this._signed[path] : (this._hass.callWS({ type: "auth/sign_path", path, expires: 86400 }).then((r) => {
+        this._signed[path] = r.path, this._draw();
+      }).catch(() => {
+      }), "");
+    }
+    // ------------------------------------------------------------------ actions
+    async _drop(item, el, target) {
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      if (target.id === "bin") {
+        el.classList.add("busy");
+        let res = await this.run(this._hub.call("pantry/remove", { uid: item.uid })).catch(() => null);
+        res && this.toast(this.t("removed", { name: item.name }), { action: () => this._hub.call("pantry/restore", { item: res.item }), actionLabel: this.t("undo") });
+      } else target.id === "cart" ? (el.classList.add("busy"), await this.run(this._hub.call("pantry/reorder", { uid: item.uid }), this.t("added", { name: item.name })).catch(() => {
+      }), $("cart").classList.remove("bounce"), $("cart").offsetWidth, $("cart").classList.add("bounce")) : target.id === "comp" && (target.loc !== (item.location || "") || target.comp !== (item.compartment || "")) && (el.classList.add("busy"), await this.run(
+        this._hub.call("pantry/update", { uid: item.uid, location: target.loc || null, compartment: target.comp || null }),
+        this.t("moved", { name: item.name, place: [target.loc, target.comp].filter(Boolean).join(" \xB7 ") || this.t("unsorted") })
+      ).catch(() => {
+      }));
+      this._redrawAfterDrag && this._draw();
+    }
+    _placeFields(selLoc, selComp) {
+      let locations = this._state?.locations || [], comps = (locations.find((l) => l.name === selLoc) || { compartments: [] }).compartments;
+      return `<div class="two">
+      <label class="field">${esc(this.t("place"))}<select id="f-loc">${locations.map((l) => `<option${l.name === selLoc ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
+      <label class="field">${esc(this.t("compartment"))}<select id="f-comp"><option value="">\u2013</option>${comps.map((c) => `<option${c === selComp ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>`;
+    }
+    _wirePlace(root) {
+      let loc = root.querySelector("#f-loc"), comp = root.querySelector("#f-comp");
+      return loc.addEventListener("change", () => {
+        let l = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
+        comp.innerHTML = `<option value="">\u2013</option>${l.compartments.map((c) => `<option>${esc(c)}</option>`).join("")}`;
+      }), () => ({ location: loc.value || null, compartment: comp.value || null });
+    }
+    _detail(uid) {
+      let item = (this._state?.pantry || []).find((x) => x.uid === uid);
+      if (!item) return;
+      let pic = item.image ? `<img src="${esc(this._img(item.image))}" alt="">` : esc(emojiFor(item.name)), status = ["ok", "low", "empty", "ordered"];
+      this.sheet(`<div class="detail-head"><div class="pic">${pic}</div><h3>${esc(item.name)}</h3></div>
+      <div class="field">${esc(this.t("qty"))}<div class="stepper"><button data-q="-1">\u2212</button><b id="d-qty">${esc(item.qty ?? 1)}</b><button data-q="1">+</button></div></div>
+      <div class="chips">${status.map((s) => `<button class="chip${(item.status || "ok") === s ? " on" : ""}" data-s="${s}">${esc(this.t(`status_${s}`))}</button>`).join("")}</div>
+      ${this._placeFields(item.location, item.compartment)}
+      <div class="row"><button class="btn primary" id="d-save">${esc(this.t("save"))}</button>
+        <button class="btn" id="d-order">\u{1F6D2} ${esc(this.t("reorder"))}</button><button class="btn danger" id="d-del">\u{1F5D1}\uFE0F ${esc(this.t("remove"))}</button></div>`, (root) => {
+        let qty = item.qty ?? 1, st = item.status || "ok", place = this._wirePlace(root);
+        root.addEventListener("click", async (e) => {
+          let q = e.target.closest("[data-q]"), s = e.target.closest("[data-s]");
+          if (q && (qty = Math.max(0, qty + Number(q.dataset.q)), root.querySelector("#d-qty").textContent = qty, qty === 0 && (st = "empty")), s && (st = s.dataset.s, root.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b === s))), e.target.closest("#d-save") && (await this.run(this._hub.call("pantry/update", { uid, qty, status: st, ...place() })).catch(() => {
+          }), this.closeSheet()), e.target.closest("#d-order") && (this.closeSheet(), await this.run(this._hub.call("pantry/reorder", { uid }), this.t("added", { name: item.name })).catch(() => {
+          })), e.target.closest("#d-del")) {
+            this.closeSheet();
+            let res = await this.run(this._hub.call("pantry/remove", { uid })).catch(() => null);
+            res && this.toast(this.t("removed", { name: item.name }), { action: () => this._hub.call("pantry/restore", { item: res.item }), actionLabel: this.t("undo") });
+          }
+        });
+      });
+    }
+    _addSheet() {
+      let locations = this._state?.locations || [], loc = this._room || this._config.location || locations[0]?.name || "";
+      this.sheet(`<h3>${esc(this.t("add_title"))}</h3>
+      <label class="field">${esc(this.t("name"))}<input id="a-name" autocomplete="off" enterkeyhint="search"></label>
+      <div class="sugg" id="a-sugg"></div>
+      ${this._placeFields(loc, "")}
+      <div class="field">${esc(this.t("qty"))}<div class="stepper"><button data-q="-1">\u2212</button><b id="a-qty">1</b><button data-q="1">+</button></div></div>
+      <div class="row"><button class="btn primary" id="a-save">${esc(this.t("save"))}</button></div>`, (root) => {
+        let input = root.querySelector("#a-name"), sugg = root.querySelector("#a-sugg"), qty = 1, picked = null, timer = null, products = [], place = this._wirePlace(root);
+        setTimeout(() => input.focus(), 50), input.addEventListener("input", () => {
+          picked = null, clearTimeout(timer);
+          let term = input.value.trim();
+          if (term.length < 3) {
+            sugg.innerHTML = "";
+            return;
+          }
+          timer = setTimeout(async () => {
+            products = await this._hub.search(term, 6).catch(() => []), input.value.trim() === term && (sugg.innerHTML = products.map((p, i) => `<button data-p="${i}">${p.image ? `<img src="${esc(p.image)}" alt="">` : "\u{1F6CD}\uFE0F"}<span>${esc(p.name)}<small>${esc(p.unit || "")} ${esc(this.money(p.price))}</small></span></button>`).join(""));
+          }, 450);
+        }), root.addEventListener("click", async (e) => {
+          let p = e.target.closest("[data-p]"), q = e.target.closest("[data-q]");
+          if (p && (picked = products[+p.dataset.p], sugg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === p))), q && (qty = Math.max(1, qty + Number(q.dataset.q)), root.querySelector("#a-qty").textContent = qty), e.target.closest("#a-save")) {
+            let name = input.value.trim();
+            if (!name && !picked) {
+              input.focus();
+              return;
+            }
+            let values = picked ? { name: picked.name, product_id: picked.id, image: picked.image } : { name };
+            await this.run(this._hub.call("pantry/add", { ...values, qty, ...place() })).catch(() => {
+            }), this.closeSheet();
+          }
+        }), input.addEventListener("keydown", (e) => {
+          e.key === "Enter" && root.querySelector("#a-save").click();
+        });
+      });
+    }
+    _scanSheet() {
+      let loc = this._room || this._config.location || this._state?.locations?.[0]?.name || "";
+      this.sheet(`<h3>\u{1F4F7} ${esc(this.t("scan_title"))}</h3><p class="muted">${esc(this.t("scan_hint"))}</p>
+      ${this._placeFields(loc, "")}
+      <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t("scan_replace"))}</label>
+      <div class="row"><label class="btn primary">\u{1F4F7} ${esc(this.t("photo"))}<input type="file" id="s-file" accept="image/*" capture="environment" hidden></label></div>`, (root) => {
+        let place = this._wirePlace(root);
+        root.querySelector("#s-file").addEventListener("change", async (e) => {
+          let file = e.target.files && e.target.files[0];
+          if (!file) return;
+          let where = place(), replace = root.querySelector("#s-replace").checked;
+          this.closeSheet(), this.toast(this.t("scanning"));
+          try {
+            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body: file });
+            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
+            let photo = await resp.json(), result = await this._hass.callWS({
+              type: "call_service",
+              domain: "picnic_market",
+              service: "pantry_scan",
+              return_response: !0,
+              service_data: {
+                photo: { media_content_id: photo.media_content_id, media_content_type: photo.media_content_type },
+                replace,
+                ...where.location ? { location: where.location } : {},
+                ...where.compartment ? { compartment: where.compartment } : {}
+              }
+            });
+            this.toast(this.t("scan_done", { n: (result?.response?.found || []).length }));
+          } catch (err) {
+            this.toast(this.t("failed", { error: err?.message || err }), { error: !0 });
+          }
+        });
+      });
+    }
+  };
+
+  // frontend/src/search-card.js
+  var CSS3 = `
+  .box { min-height:320px; }
+  .tabs { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
+  .tab { border:none; border-radius:999px; padding:7px 14px; cursor:pointer; background:rgba(0,0,0,.07); font-weight:600; }
+  .tab.on { background:var(--primary-color,#03a9f4); color:#fff; }
+  .tab .count { opacity:.8; font-weight:500; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:12px 10px; padding:12px 12px 112px; }
+  .grid .p { width:auto; }
+  .stand { font-size:12px; opacity:.6; padding:6px 12px 0; }
+`, PicnicSearchCard = class extends PicnicBaseCard {
+    static defaults() {
+      return { title: "", height: "", tabs: ["search", "offers", "staples"] };
+    }
+    static getConfigElement() {
+      return document.createElement("picnic-search-card-editor");
+    }
+    static getStubConfig() {
+      return {};
+    }
+    getCardSize() {
+      return 8;
+    }
+    getGridOptions() {
+      return { columns: "full", rows: "auto", min_rows: 4 };
+    }
+    _build() {
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS3}</style>
+      <ha-card><div class="box" id="box">
+        <div class="head"><span class="title" id="title"></span>
+          <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form></div>
+        <div class="tabs" id="tabs"></div>
+        <div class="body" id="body"></div>
+        <button class="cartbtn" id="cart"><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
+        <div class="toast" id="toast" hidden></div>
+        <div class="sheet" id="sheet" hidden></div>
+      </div></ha-card>`;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      this._box = $("box"), this._tab = null, this._results = null, $("form").addEventListener("submit", (e) => {
+        e.preventDefault(), this._search($("q").value.trim()), $("q").blur();
+      }), $("q").addEventListener("search", () => {
+        $("q").value || (this._results = null, this._term = "", this._draw());
+      }), $("cart").addEventListener("click", () => this.showCart()), $("tabs").addEventListener("click", (e) => {
+        let b = e.target.closest("[data-tab]");
+        b && (this._tab = b.dataset.tab, this._draw());
+      }), $("body").addEventListener("click", (e) => {
+        let x = e.target.closest("[data-hide]");
+        x && (e.stopPropagation(), this._hide(this._list()[+x.dataset.hide]));
+      }), this._drag = new DragController(this._box, {
+        items: ".p",
+        item: (el) => this._list()[+el.dataset.i],
+        visual: (p) => ({ image: p.image }),
+        targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
+        onTap: (p, el) => {
+          flyTo(this._box, el, $("cart"), p.image), this.addToCart(p, el).catch(() => {
+          });
+        },
+        onDrop: (p, el) => this.addToCart(p, el).catch(() => {
+        })
+      });
+    }
+    _render() {
+      if (!this._box || !this._hass) return;
+      let $ = (id) => this.shadowRoot.getElementById(id);
+      if (this._config.height && (this._box.style.height = this._config.height), $("title").textContent = this._config.title || "\u{1F50D} Picnic", $("q").placeholder = this.t("search_placeholder"), this._missing) {
+        $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
+        return;
+      }
+      this._draw();
+    }
+    _stateChanged(prev, state) {
+      let cart = state.cart || {};
+      if (this.shadowRoot.querySelectorAll(".n").forEach((e) => {
+        e.textContent = cart.count ?? "\u2013";
+      }), this.shadowRoot.querySelectorAll(".sum").forEach((e) => {
+        e.textContent = this.money(cart.total);
+      }), prev && prev.cart?.count !== cart.count) {
+        let c = this.shadowRoot.getElementById("cart");
+        c.classList.remove("bounce"), c.offsetWidth, c.classList.add("bounce");
+      }
+      (!prev || prev.offers !== state.offers || prev.staples !== state.staples) && this._draw();
+    }
+    _tabs() {
+      return (this._config.tabs || []).filter((x) => ["search", "offers", "staples"].includes(x));
+    }
+    _list() {
+      let st = this._state || {};
+      return this._tab === "offers" ? (st.offers || []).map((o) => ({ ...o, promo: !0 })) : this._tab === "staples" ? st.staples || [] : this._results || [];
+    }
+    async _search(term) {
+      if (this._term = term, !term)
+        return this._results = null, this._draw();
+      this._tab = "search", this._results = void 0, this._draw();
+      try {
+        this._results = await this._hub.search(term, 24);
+      } catch {
+        this._results = [], this.toast(this.t("picnic_silent"), { error: !0 });
+      }
+      this._term === term && this._draw();
+    }
+    async _hide(p) {
+      if (!p) return;
+      let id = p.id;
+      await this.run(this._hub.call("exclude", { product_id: id, excluded: !0 })).catch(() => {
+      }), this.toast(this.t("hidden", { name: p.name }), {
+        action: () => this._hub.call("exclude", { product_id: id, excluded: !1 }),
+        actionLabel: this.t("undo")
+      });
+    }
+    _draw() {
+      if (!this._box || !this._hass) return;
+      let $ = (id) => this.shadowRoot.getElementById(id), tabs = this._tabs();
+      (!this._tab || !tabs.includes(this._tab)) && (this._tab = tabs[0] || "search");
+      let st = this._state || {}, n = { offers: (st.offers || []).length, staples: (st.staples || []).length };
+      $("tabs").innerHTML = tabs.length > 1 ? tabs.map((k) => `<button class="tab${this._tab === k ? " on" : ""}" data-tab="${k}">${esc(this.t(`tab_${k}`))}${n[k] != null ? ` <span class="count">${n[k]}</span>` : ""}</button>`).join("") : "";
+      let list = this._list(), money2 = (v) => this.money(v), html;
+      if (this._tab === "search" && this._results === void 0) html = `<div class="grid">${placeholderTiles(6)}</div>`;
+      else if (this._tab === "search" && this._results === null) html = `<div class="empty">${esc(this.t("type_to_search"))}</div>`;
+      else if (!list.length) html = `<div class="empty">${esc(this.t(this._tab === "offers" ? "no_offers" : this._tab === "staples" ? "no_staples" : "shelf_empty"))}</div>`;
+      else {
+        let removable = this._tab !== "search", staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
+        html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money: money2, removable, staple: staples.has(p.id), hideLabel: this.t("hide") })).join("")}</div>`;
+      }
+      $("body").innerHTML = html;
+    }
+  };
+
+  // frontend/src/index.js
+  var VERSION = "0.1.0", CARDS = [
+    ["picnic-market-card", PicnicMarketCard, "Picnic Market", "The supermarket seen from above \u2013 tap a department, drag products into the cart."],
+    ["picnic-search-card", PicnicSearchCard, "Picnic Search", "Search, matching offers and staples in one card."],
+    ["picnic-pantry-card", PicnicPantryCard, "Picnic Pantry", "Fridge, freezer and cupboard with compartments \u2013 drag to move, sort out or reorder."]
+  ];
+  CARDS.forEach(([type, cls]) => {
+    customElements.get(type) || customElements.define(type, cls);
+  });
+  registerEditors();
+  window.customCards = window.customCards || [];
+  CARDS.forEach(([type, , name, description]) => {
+    window.customCards.some((c) => c.type === type) || window.customCards.push({ type, name, description, preview: !0, documentationURL: "https://github.com/Flakigel/ha-picnic-market" });
+  });
+  console.info(
+    `%c PICNIC MARKET %c ${VERSION} `,
+    "background:#2e7d32;color:#fff;border-radius:3px 0 0 3px;padding:2px 4px",
+    "background:#444;color:#fff;border-radius:0 3px 3px 0;padding:2px 4px"
+  );
+})();

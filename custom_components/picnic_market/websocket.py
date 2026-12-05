@@ -1,0 +1,216 @@
+"""Websocket commands used by the cards.
+
+The cards never need entity ids: they subscribe once and receive cart, staples,
+offers and pantry whenever something changes – also when the official Picnic
+integration refreshes the cart on its own.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from functools import wraps
+from typing import Any
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+import voluptuous as vol
+
+from .const import DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
+from .services import get_market
+
+_ENTRY = {vol.Optional("entry_id"): str}
+_PANTRY_VALUES = {
+    vol.Optional("name"): cv.string,
+    vol.Optional("product_id"): vol.Any(None, cv.string),
+    vol.Optional("image"): vol.Any(None, cv.string),
+    vol.Optional("qty"): vol.All(vol.Coerce(int), vol.Range(min=0, max=999)),
+    vol.Optional("location"): vol.Any(None, cv.string),
+    vol.Optional("compartment"): vol.Any(None, cv.string),
+    vol.Optional("category"): vol.Any(None, cv.string),
+    vol.Optional("status"): vol.In(PANTRY_STATUSES),
+    vol.Optional("note"): vol.Any(None, cv.string),
+}
+
+Handler = Callable[[HomeAssistant, websocket_api.ActiveConnection, dict[str, Any]], Awaitable[Any]]
+
+
+def _command(schema: dict[Any, Any]) -> Callable[[Handler], Callable[..., Any]]:
+    """Websocket command that returns the handler's result and turns errors into messages."""
+
+    def decorator(func: Handler) -> Callable[..., Any]:
+        @websocket_api.websocket_command(schema)
+        @websocket_api.async_response
+        @wraps(func)
+        async def wrapper(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+            try:
+                result = await func(hass, connection, msg)
+            except HomeAssistantError as err:
+                connection.send_error(msg["id"], "picnic_market_error", str(err))
+                return
+            connection.send_result(msg["id"], result)
+
+        return wrapper
+
+    return decorator
+
+
+@callback
+def async_setup_websocket(hass: HomeAssistant) -> None:
+    for command in (
+        ws_subscribe,
+        ws_search,
+        ws_cart_add,
+        ws_cart_remove,
+        ws_exclude,
+        ws_pin,
+        ws_pantry_add,
+        ws_pantry_update,
+        ws_pantry_remove,
+        ws_pantry_restore,
+        ws_pantry_reorder,
+    ):
+        websocket_api.async_register_command(hass, command)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe", **_ENTRY})
+@callback
+def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send the full state now and after every change."""
+    try:
+        market = get_market(hass, msg.get("entry_id"))
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "not_loaded", str(err))
+        return
+
+    @callback
+    def send() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], market.snapshot()))
+
+    unsubscribers = [market.async_add_listener(send)]
+    picnic = market.picnic_entry
+    coordinator = getattr(picnic, "runtime_data", None) if picnic else None
+    if coordinator is not None and hasattr(coordinator, "async_add_listener"):
+        unsubscribers.append(coordinator.async_add_listener(send))
+
+    @callback
+    def unsubscribe() -> None:
+        for unsub in unsubscribers:
+            unsub()
+
+    connection.subscriptions[msg["id"]] = unsubscribe
+    connection.send_result(msg["id"])
+    send()
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/search",
+        **_ENTRY,
+        vol.Required("term"): cv.string,
+        vol.Optional("limit", default=12): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_SEARCH_RESULTS)),
+    }
+)
+async def ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return {"products": await get_market(hass, msg.get("entry_id")).async_search(msg["term"], msg["limit"])}
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/cart/add",
+        **_ENTRY,
+        vol.Optional("product_id"): cv.string,
+        vol.Optional("name"): cv.string,
+        vol.Optional("image"): vol.Any(None, cv.string),
+        vol.Optional("count", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        vol.Optional("remember_as"): cv.string,
+    }
+)
+async def ws_cart_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_add_to_cart(
+        product_id=msg.get("product_id"),
+        name=msg.get("name"),
+        count=msg["count"],
+        remember_as=msg.get("remember_as"),
+        image=msg.get("image"),
+    )
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/cart/remove",
+        **_ENTRY,
+        vol.Required("product_id"): cv.string,
+        vol.Optional("count", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+    }
+)
+async def ws_cart_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_remove_from_cart(msg["product_id"], msg["count"])
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/exclude",
+        **_ENTRY,
+        vol.Required("product_id"): cv.string,
+        vol.Optional("excluded", default=True): bool,
+    }
+)
+async def ws_exclude(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return {"excluded": get_market(hass, msg.get("entry_id")).set_excluded(msg["product_id"], msg["excluded"])}
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/pin",
+        **_ENTRY,
+        vol.Required("name"): cv.string,
+        vol.Optional("product_id"): vol.Any(None, cv.string),
+        vol.Optional("image"): vol.Any(None, cv.string),
+        vol.Optional("pinned", default=True): bool,
+    }
+)
+async def ws_pin(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    get_market(hass, msg.get("entry_id")).pin_staple(
+        msg.get("product_id"), msg["name"], msg.get("image"), msg["pinned"]
+    )
+    return None
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/pantry/add", **_ENTRY, **_PANTRY_VALUES})
+async def ws_pantry_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    values = {k: v for k, v in msg.items() if k not in ("id", "type", "entry_id")}
+    return {"item": get_market(hass, msg.get("entry_id")).pantry_add(values)}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/pantry/update", **_ENTRY, vol.Required("uid"): str, **_PANTRY_VALUES})
+async def ws_pantry_update(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    values = {k: v for k, v in msg.items() if k not in ("id", "type", "entry_id", "uid")}
+    return {"item": get_market(hass, msg.get("entry_id")).pantry_update(msg["uid"], values)}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/pantry/remove", **_ENTRY, vol.Required("uid"): str})
+async def ws_pantry_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return {"item": get_market(hass, msg.get("entry_id")).pantry_remove(msg["uid"])}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/pantry/restore", **_ENTRY, vol.Required("item"): dict})
+async def ws_pantry_restore(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return {"item": get_market(hass, msg.get("entry_id")).pantry_restore(msg["item"])}
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/pantry/reorder",
+        **_ENTRY,
+        vol.Required("uid"): str,
+        vol.Optional("count", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+    }
+)
+async def ws_pantry_reorder(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_pantry_reorder(msg["uid"], msg["count"])

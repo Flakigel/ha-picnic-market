@@ -1,0 +1,16 @@
+{
+  "name": "ha-picnic-market-cards",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dashboard cards of Picnic Market (market, search, pantry).",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild frontend/src/index.js --bundle --format=iife --target=es2020 --legal-comments=none --minify-syntax --outfile=custom_components/picnic_market/frontend/picnic-market.js",
+    "watch": "npm run build -- --watch",
+    "check": "node --check custom_components/picnic_market/frontend/picnic-market.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "playwright-core": "^1.48.0"
+  }
+}

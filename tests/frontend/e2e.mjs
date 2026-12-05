@@ -1,0 +1,163 @@
+// Browser test of the three cards against the demo page (mocked Home Assistant).
+// Run: node tests/frontend/e2e.mjs [--shots]
+import { chromium } from 'playwright-core';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const demo = (q = '') => `file://${root}/frontend/demo/index.html${q}`;
+const shots = process.argv.includes('--shots');
+const executablePath = process.env.CHROME || '/usr/bin/google-chrome';
+let failed = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '✔' : '✘'} ${msg}`); if (!cond) failed++; };
+
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--font-render-hinting=none'] });
+const errors = [];
+const open = async (q, viewport = { width: 1100, height: 900 }, opts = {}) => {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: !!opts.touch, isMobile: !!opts.touch });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(demo(q));
+  await page.waitForTimeout(400);
+  return page;
+};
+const calls = (page, type) => page.evaluate((t) => window.__calls.filter((c) => c.type === t), type);
+const center = async (loc) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+const mouseDrag = async (page, from, to) => {
+  const a = await center(from); const b = await center(to);
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(a.x + ((b.x - a.x) * i) / 12, a.y + ((b.y - a.y) * i) / 12);
+  await page.mouse.up(); await page.waitForTimeout(350);
+};
+
+// ---------------------------------------------------------------- market
+{
+  const page = await open('?cards=market&h=700px');
+  const market = page.locator('#market');
+  ok(await market.locator('.dept').count() >= 16, 'market: floor plan with all departments');
+  ok((await market.locator('.checkout .n').textContent()) === '4', 'market: checkout shows the cart count');
+  if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market.png` });
+  await market.locator('[data-dept="dairy"]').click();
+  await page.waitForTimeout(500);
+  ok(await market.locator('.board').count() >= 4, 'market: dairy aisle has shelves');
+  ok(await market.locator('.board .p:not(.placeholder)').count() > 2, 'market: shelves are filled from the search');
+  if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market-aisle.png` });
+  const before = (await calls(page, 'picnic_market/cart/add')).length;
+  await market.locator('.board .p:not(.placeholder)').first().click();
+  await page.waitForTimeout(300);
+  ok((await calls(page, 'picnic_market/cart/add')).length === before + 1, 'market: tap puts a product into the cart');
+  await mouseDrag(page, market.locator('.board .p:not(.placeholder)').nth(1), market.locator('#cart'));
+  ok((await calls(page, 'picnic_market/cart/add')).length === before + 2, 'market: drag into the cart adds it');
+  await market.locator('#cart').click();
+  await page.waitForTimeout(200);
+  ok(await market.locator('.cart-row').count() >= 3, 'market: cart sheet lists the lines');
+  await market.locator('[data-plus]').first().click();
+  await page.waitForTimeout(250);
+  ok((await calls(page, 'picnic_market/cart/add')).length === before + 3, 'market: + in the cart sheet adds one more');
+  await market.locator('.sheet-x').click();
+  await market.locator('#q').fill('Spaghetti'); await market.locator('#q').press('Enter');
+  await page.waitForTimeout(400);
+  ok(await market.locator('[data-jump="pasta"]').count() === 1, 'market: search shows where the product lies');
+  await page.close();
+}
+
+// ---------------------------------------------------------------- search
+{
+  const page = await open('?cards=search');
+  const card = page.locator('#search');
+  ok(await card.locator('.tab').count() === 3, 'search: three tabs');
+  await card.locator('#q').fill('Milch'); await card.locator('#q').press('Enter');
+  await page.waitForTimeout(400);
+  ok(await card.locator('.grid .p').count() >= 2, 'search: results as tiles');
+  await card.locator('[data-tab="offers"]').click();
+  ok(await card.locator('.grid .p.promo').count() === 3, 'search: offers tab shows the offers');
+  if (shots) await card.screenshot({ path: `${root}/docs/images/search.png` });
+  await card.locator('[data-hide]').first().click();
+  await page.waitForTimeout(250);
+  ok((await calls(page, 'picnic_market/exclude')).length === 1, 'search: ✕ hides an offer');
+  ok(await card.locator('.toast button').count() === 1, 'search: hiding can be undone');
+  await page.close();
+}
+
+// ---------------------------------------------------------------- pantry (desktop, mouse)
+{
+  const page = await open('?cards=pantry&ph=900px');
+  const card = page.locator('#pantry');
+  ok(await card.locator('.cab').count() === 3, 'pantry: three places');
+  ok(await card.locator('.doorcol .comp').count() === 2, 'pantry: door compartments in their own column');
+  ok(await card.locator('.it.st-low').count() === 2 && await card.locator('.it.st-empty').count() === 1, 'pantry: low and empty marked');
+  if (shots) await card.screenshot({ path: `${root}/docs/images/pantry.png` });
+  // move Gouda from "Fach oben" to "Fach Mitte"
+  await mouseDrag(page, card.locator('.it[title="Gouda"]'), card.locator('.comp[data-comp="Fach Mitte"]'));
+  const upd = await calls(page, 'picnic_market/pantry/update');
+  ok(upd.length === 1 && upd[0].compartment === 'Fach Mitte', 'pantry: drag into another compartment moves it');
+  // sort out Senf, then undo
+  await mouseDrag(page, card.locator('.it[title="Senf"]'), card.locator('#bin'));
+  ok((await calls(page, 'picnic_market/pantry/remove')).length === 1, 'pantry: drop on the bin sorts it out');
+  await card.locator('.toast button').click();
+  await page.waitForTimeout(250);
+  ok((await calls(page, 'picnic_market/pantry/restore')).length === 1 && await card.locator('.it[title="Senf"]').count() === 1, 'pantry: undo brings it back');
+  // reorder Butter
+  await mouseDrag(page, card.locator('.it[title="Butter"]'), card.locator('#cart'));
+  ok((await calls(page, 'picnic_market/pantry/reorder')).length === 1, 'pantry: drop on the cart reorders');
+  // tap opens details
+  await card.locator('.it[title="Joghurt"]').click();
+  await page.waitForTimeout(200);
+  ok(await card.locator('.sheet-in [data-s]').count() === 4, 'pantry: tap opens the details');
+  await card.locator('.sheet-in [data-q="1"]').click();
+  await card.locator('#d-save').click();
+  await page.waitForTimeout(250);
+  const last = (await calls(page, 'picnic_market/pantry/update')).pop();
+  ok(last.qty === 5, 'pantry: amount can be changed');
+  // add with Picnic suggestion
+  await card.locator('#add').click();
+  await card.locator('#a-name').fill('Milch');
+  await page.waitForTimeout(800);
+  ok(await card.locator('.sugg button').count() >= 1, 'pantry: add shows Picnic suggestions');
+  await card.locator('.sugg button').first().click();
+  await card.locator('#a-save').click();
+  await page.waitForTimeout(250);
+  const added = await calls(page, 'picnic_market/pantry/add');
+  ok(added.length === 1 && added[0].product_id, 'pantry: added with product id');
+  await page.close();
+}
+
+// ---------------------------------------------------------------- pantry on a phone (touch: hold, then drag)
+{
+  const page = await open('?cards=pantry&ph=780px&loc=K%C3%BChlschrank', { width: 412, height: 860 }, { touch: true });
+  const card = page.locator('#pantry');
+  if (shots) await card.screenshot({ path: `${root}/docs/images/pantry-phone.png` });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: p.x, y: p.y }] });
+  const a = await center(card.locator('.it[title="Salami"]')); const b = await center(card.locator('#bin'));
+  await touch('touchStart', a);
+  await page.waitForTimeout(380); // hold
+  for (let i = 1; i <= 10; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 });
+  await touch('touchEnd', b);
+  await page.waitForTimeout(350);
+  ok((await calls(page, 'picnic_market/pantry/remove')).length === 1, 'phone: hold and drag onto the bin');
+  // a quick swipe must scroll, not drag
+  const c = await center(card.locator('.it[title="Joghurt"]'));
+  await touch('touchStart', c);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', { x: c.x, y: c.y - i * 20 });
+  await touch('touchEnd', { x: c.x, y: c.y - 120 });
+  await page.waitForTimeout(250);
+  ok((await calls(page, 'picnic_market/pantry/update')).length === 0, 'phone: a quick swipe does not move anything');
+  await page.close();
+}
+
+// ---------------------------------------------------------------- screenshots in English + dark
+if (shots) {
+  const page = await open('?cards=market&lang=en&dark=1&h=640px');
+  await page.locator('#market').screenshot({ path: `${root}/docs/images/market-dark-en.png` });
+  await page.close();
+  const phone = await open('?cards=market&h=760px', { width: 412, height: 860 }, { touch: true });
+  await phone.locator('#market').screenshot({ path: `${root}/docs/images/market-phone.png` });
+  await phone.close();
+}
+
+ok(errors.length === 0, `no errors in the browser console${errors.length ? ': ' + errors.join(' | ') : ''}`);
+await browser.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,419 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Picnic Market",
+        "description": "Uses the login of your Picnic integration – there is nothing secret to enter here. One place per line: `Name: compartment, compartment`.",
+        "data": {
+          "picnic_entry_id": "Picnic account",
+          "locations": "Places and compartments",
+          "min_purchases": "Staple after … purchases",
+          "deliveries": "Read last … deliveries",
+          "ai_task_entity": "AI for photo scans (optional)"
+        },
+        "data_description": {
+          "picnic_entry_id": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "abort": {
+      "picnic_missing": "Please set up the official Picnic integration first (Settings → Devices & services → Add integration → Picnic).",
+      "already_configured": "This Picnic account is already linked."
+    },
+    "error": {
+      "invalid_locations": "Please enter at least one place, one per line: `Name: compartment, compartment`."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Picnic Market settings",
+        "description": "One place per line: `Name: compartment, compartment`. Renaming a place keeps existing items at the old name.",
+        "data": {
+          "locations": "Places and compartments",
+          "min_purchases": "Staple after … purchases",
+          "deliveries": "Read last … deliveries",
+          "ai_task_entity": "AI for photo scans (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_locations": "Please enter at least one place, one per line: `Name: compartment, compartment`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "staples": {
+        "name": "Staples",
+        "unit_of_measurement": "items"
+      },
+      "offers": {
+        "name": "Matching offers",
+        "unit_of_measurement": "offers"
+      },
+      "pantry_low": {
+        "name": "Running low",
+        "unit_of_measurement": "items"
+      }
+    },
+    "todo": {
+      "pantry": {
+        "name": "Pantry"
+      }
+    }
+  },
+  "selector": {
+    "pantry_status": {
+      "options": {
+        "ok": "OK",
+        "low": "Running low",
+        "empty": "Empty",
+        "ordered": "Ordered"
+      }
+    }
+  },
+  "exceptions": {
+    "picnic_not_ready": {
+      "message": "The Picnic integration is not loaded or not logged in."
+    },
+    "picnic_request_failed": {
+      "message": "Picnic did not answer: {error}"
+    },
+    "gtin_not_found": {
+      "message": "Picnic does not know the barcode {gtin}."
+    },
+    "product_not_found": {
+      "message": "Nothing found at Picnic for “{name}”."
+    },
+    "product_missing": {
+      "message": "Please give a product id, a name or a barcode."
+    },
+    "pantry_item_not_found": {
+      "message": "This pantry item does not exist (anymore)."
+    },
+    "invalid_status": {
+      "message": "Unknown status."
+    },
+    "name_missing": {
+      "message": "Please give a name."
+    },
+    "ai_task_missing": {
+      "message": "Choose an AI in the Picnic Market settings first."
+    },
+    "not_loaded": {
+      "message": "Picnic Market is not set up or not loaded."
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Search products",
+      "description": "Searches the Picnic range and returns products with price, unit, image and offer information.",
+      "fields": {
+        "term": {
+          "name": "Search term",
+          "description": "What to look for."
+        },
+        "limit": {
+          "name": "Maximum results",
+          "description": "How many products to return."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "add_to_cart": {
+      "name": "Add to cart",
+      "description": "Puts a product into the Picnic cart – by product id, barcode or name – and remembers the purchase for your staples.",
+      "fields": {
+        "product_id": {
+          "name": "Product id",
+          "description": "Picnic product id like s1018774 – orders exactly this product."
+        },
+        "name": {
+          "name": "Product name",
+          "description": "Without a product id, the best search hit is used."
+        },
+        "gtin": {
+          "name": "Barcode (EAN/GTIN)",
+          "description": "8 to 14 digits from the package."
+        },
+        "count": {
+          "name": "Amount",
+          "description": "How many pieces."
+        },
+        "remember_as": {
+          "name": "Remember as",
+          "description": "Name under which the purchase counts for the staples."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "remove_from_cart": {
+      "name": "Remove from cart",
+      "description": "Takes pieces of a product out of the Picnic cart.",
+      "fields": {
+        "product_id": {
+          "name": "Product id",
+          "description": "Picnic product id."
+        },
+        "count": {
+          "name": "Amount",
+          "description": "How many pieces."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "refresh_staples": {
+      "name": "Refresh staples",
+      "description": "Works out what you buy regularly from past deliveries, your purchases and pinned items.",
+      "fields": {
+        "deliveries": {
+          "name": "Deliveries",
+          "description": "How many past deliveries to read."
+        },
+        "min_purchases": {
+          "name": "Minimum purchases",
+          "description": "How often something must have been bought."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pin_staple": {
+      "name": "Pin staple",
+      "description": "Marks something as a staple even without purchase history – or removes the pin.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Product name, e.g. Bananas."
+        },
+        "product_id": {
+          "name": "Product id",
+          "description": "Optional exact product."
+        },
+        "pinned": {
+          "name": "Pinned",
+          "description": "Off removes the pin."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "check_offers": {
+      "name": "Check offers",
+      "description": "Looks up every staple and keeps the ones Picnic currently has on offer (takes about a minute).",
+      "fields": {
+        "maximum": {
+          "name": "Maximum staples",
+          "description": "How many staples to check."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "exclude": {
+      "name": "Hide product",
+      "description": "Hides a product from staples and offers – or shows it again.",
+      "fields": {
+        "product_id": {
+          "name": "Product id",
+          "description": "Picnic product id or name:… of a staple."
+        },
+        "excluded": {
+          "name": "Hidden",
+          "description": "Off shows it again."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_add": {
+      "name": "Add to pantry",
+      "description": "Adds something to the pantry; the same product in the same place is counted up.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Product name."
+        },
+        "qty": {
+          "name": "Amount",
+          "description": "How many pieces."
+        },
+        "location": {
+          "name": "Location",
+          "description": "e.g. Fridge."
+        },
+        "compartment": {
+          "name": "Compartment",
+          "description": "e.g. Door."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Free text, e.g. Dairy."
+        },
+        "status": {
+          "name": "Status",
+          "description": "ok, low, empty or ordered."
+        },
+        "product_id": {
+          "name": "Product id",
+          "description": "Picnic product id for reordering."
+        },
+        "image": {
+          "name": "Image",
+          "description": "Image url."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Free text."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_update": {
+      "name": "Change pantry item",
+      "description": "Changes amount, place or status of a pantry item.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Product name."
+        },
+        "uid": {
+          "name": "Item id",
+          "description": "uid of the pantry item."
+        },
+        "qty": {
+          "name": "Amount",
+          "description": "How many pieces."
+        },
+        "location": {
+          "name": "Location",
+          "description": "e.g. Fridge."
+        },
+        "compartment": {
+          "name": "Compartment",
+          "description": "e.g. Door."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Free text, e.g. Dairy."
+        },
+        "status": {
+          "name": "Status",
+          "description": "ok, low, empty or ordered."
+        },
+        "product_id": {
+          "name": "Product id",
+          "description": "Picnic product id for reordering."
+        },
+        "image": {
+          "name": "Image",
+          "description": "Image url."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Free text."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_remove": {
+      "name": "Remove from pantry",
+      "description": "Removes a pantry item.",
+      "fields": {
+        "uid": {
+          "name": "Item id",
+          "description": "uid of the pantry item."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_reorder": {
+      "name": "Reorder",
+      "description": "Puts a pantry item into the Picnic cart again.",
+      "fields": {
+        "uid": {
+          "name": "Item id",
+          "description": "uid of the pantry item."
+        },
+        "count": {
+          "name": "Amount",
+          "description": "How many pieces."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_import": {
+      "name": "Import todo list",
+      "description": "Moves an existing todo list into the pantry. Understands descriptions like “2× · Fridge · Door · low”.",
+      "fields": {
+        "entity_id": {
+          "name": "Todo list",
+          "description": "The list to import."
+        },
+        "location": {
+          "name": "Location",
+          "description": "Put everything here (else read from the description)."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    },
+    "pantry_scan": {
+      "name": "Scan photo",
+      "description": "Lets the AI from the settings look at a photo and updates the pantry for that place.",
+      "fields": {
+        "photo": {
+          "name": "Photo",
+          "description": "Photo of the fridge or a compartment."
+        },
+        "location": {
+          "name": "Location",
+          "description": "Where the photo was taken."
+        },
+        "compartment": {
+          "name": "Compartment",
+          "description": "Optional compartment."
+        },
+        "replace": {
+          "name": "Mark missing as empty",
+          "description": "Items of this place not on the photo become empty."
+        },
+        "config_entry_id": {
+          "name": "Picnic Market entry",
+          "description": "Only needed with more than one Picnic account."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "entity": {
+    "sensor": {
+      "staples": { "default": "mdi:basket-check-outline" },
+      "offers": { "default": "mdi:sale-outline" },
+      "pantry_low": { "default": "mdi:fridge-alert-outline" }
+    },
+    "todo": {
+      "pantry": { "default": "mdi:fridge-outline" }
+    }
+  },
+  "services": {
+    "search": { "service": "mdi:magnify" },
+    "add_to_cart": { "service": "mdi:cart-plus" },
+    "remove_from_cart": { "service": "mdi:cart-minus" },
+    "refresh_staples": { "service": "mdi:basket-check-outline" },
+    "pin_staple": { "service": "mdi:pin-outline" },
+    "check_offers": { "service": "mdi:sale-outline" },
+    "exclude": { "service": "mdi:eye-off-outline" },
+    "pantry_add": { "service": "mdi:fridge-outline" },
+    "pantry_update": { "service": "mdi:pencil-outline" },
+    "pantry_remove": { "service": "mdi:delete-outline" },
+    "pantry_reorder": { "service": "mdi:cart-arrow-down" },
+    "pantry_import": { "service": "mdi:import" },
+    "pantry_scan": { "service": "mdi:camera-outline" }
+  }
+}

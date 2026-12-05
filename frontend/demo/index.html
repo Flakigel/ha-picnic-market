@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picnic Market – Demo</title>
+<style>
+  body { margin:0; background:#eef0f2; font-family:system-ui, sans-serif; }
+  body.dark { background:#111; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+  ha-card { display:block; background:#fff; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,.12); overflow:hidden; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"></div>
+<script>
+// A tiny stand-in for Home Assistant: the websocket commands of picnic_market with demo data.
+// No real Picnic products or photos – the pictures are drawn emoji.
+const params = new URLSearchParams(location.search);
+const LANG = params.get('lang') || 'de';
+const img = (emoji, bg = '#ffffff') => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="${bg}"/><text x="50" y="68" font-size="56" text-anchor="middle">${emoji}</text></svg>`);
+const P = (id, name, price, emoji, unit = '1 Stück', promo = null) => ({ id, name, price, unit, image: img(emoji),
+  promo: !!promo, ...(promo ? { promo_label: promo.label, promo_price: promo.price, regular_price: price } : {}) });
+const CATALOG = [
+  P('s1001', 'Frische Vollmilch 3,5 %', 1.19, '🥛', '1 l'), P('s1002', 'Haferdrink Barista', 1.79, '🥛', '1 l', { label: '-20 %', price: 1.43 }),
+  P('s1003', 'Naturjoghurt mild', 0.89, '🥣', '500 g'), P('s1004', 'Süßrahmbutter', 2.29, '🧈', '250 g'), P('s1005', 'Freilandeier', 2.99, '🥚', '10 Stück'),
+  P('s1006', 'Gouda jung in Scheiben', 1.99, '🧀', '400 g', { label: '2 für 3 €', price: 1.5 }), P('s1007', 'Mozzarella', 0.95, '🧀', '125 g'),
+  P('s1008', 'Bananen', 1.69, '🍌', '1 kg'), P('s1009', 'Äpfel Elstar', 2.49, '🍎', '1 kg'), P('s1010', 'Tomaten Rispe', 1.99, '🍅', '500 g'),
+  P('s1011', 'Salatgurke', 0.69, '🥒'), P('s1012', 'Paprika rot', 0.99, '🫑'), P('s1013', 'Möhren', 1.29, '🥕', '1 kg'),
+  P('s1014', 'Vollkornbrot', 2.19, '🍞', '750 g'), P('s1015', 'Spaghetti', 0.99, '🍝', '500 g'), P('s1016', 'Basmati Reis', 2.49, '🍚', '1 kg'),
+  P('s1017', 'Tomatensoße Basilikum', 1.49, '🫙', '400 g', { label: 'Angebot', price: 0.99 }), P('s1018', 'Kaffee Bohnen', 9.99, '☕', '1 kg'),
+  P('s1019', 'Vollmilchschokolade', 1.29, '🍫', '100 g'), P('s1020', 'Mineralwasser still', 0.49, '💧', '1,5 l'),
+  P('s1021', 'Apfelsaft', 1.59, '🧃', '1 l'), P('s1022', 'Tiefkühlpizza Margherita', 2.99, '🍕', '350 g'), P('s1023', 'Lachsfilet', 4.99, '🐟', '250 g'),
+  P('s1024', 'Hähnchenbrust', 5.49, '🍗', '400 g'), P('s1025', 'Salami', 1.89, '🌭', '100 g'), P('s1026', 'Toilettenpapier', 3.99, '🧻', '8 Rollen'),
+];
+const state = {
+  country: 'de', can_scan: true, excluded: [],
+  cart: { count: 4, total: 7.86, available: true, lines: [
+    { id: 's1001', name: 'Frische Vollmilch 3,5 %', unit: '1 l', count: 2, price: 2.38, image: img('🥛') },
+    { id: 's1008', name: 'Bananen', unit: '1 kg', count: 1, price: 1.69, image: img('🍌') },
+    { id: 's1015', name: 'Spaghetti', unit: '500 g', count: 1, price: 0.99, image: img('🍝') } ] },
+  staples: ['s1001', 's1008', 's1004', 's1005', 's1014', 's1015', 's1018', 's1006', 's1020'].map((id, i) => ({ ...CATALOG.find((p) => p.id === id), count: 9 - i, source: 'delivery' })),
+  offers: ['s1002', 's1006', 's1017'].map((id) => ({ ...CATALOG.find((p) => p.id === id), matches: CATALOG.find((p) => p.id === id).name, exact: true, bought: 4 })),
+  locations: LANG === 'de'
+    ? [{ name: 'Kühlschrank', compartments: ['Fach oben', 'Fach Mitte', 'Gemüsefach', 'Tür oben', 'Tür unten'] },
+       { name: 'Gefrierschrank', compartments: ['Schublade 1', 'Schublade 2'] }, { name: 'Vorratsschrank', compartments: ['Regal 1', 'Regal 2'] }]
+    : [{ name: 'Fridge', compartments: ['Top shelf', 'Middle shelf', 'Vegetable drawer', 'Door top', 'Door bottom'] },
+       { name: 'Freezer', compartments: ['Drawer 1', 'Drawer 2'] }, { name: 'Pantry', compartments: ['Shelf 1', 'Shelf 2'] }],
+  pantry: [],
+};
+const L = state.locations;
+const add = (name, loc, comp, extra = {}) => state.pantry.push({ uid: 'u' + state.pantry.length, name, location: L[loc].name, compartment: L[loc].compartments[comp], qty: 1, status: 'ok', ...extra });
+add('Gouda', 0, 0, { qty: 2 }); add('Salami', 0, 0); add('Joghurt', 0, 1, { qty: 4 }); add('Butter', 0, 1, { status: 'low', product_id: 's1004' });
+add('Frischkäse', 0, 1); add('Paprika', 0, 2, { qty: 3 }); add('Gurke', 0, 2); add('Tomaten', 0, 2, { status: 'empty', product_id: 's1010' });
+add('Milch', 0, 3, { qty: 2, product_id: 's1001' }); add('Senf', 0, 4); add('Ketchup', 0, 4, { status: 'ordered' }); add('Eier', 0, 3, { qty: 6 });
+add('Pizza', 1, 0, { qty: 2 }); add('Eis', 1, 0); add('Lachs', 1, 1); add('Spaghetti', 2, 0, { qty: 3 }); add('Reis', 2, 0); add('Kaffee', 2, 1, { status: 'low' });
+add('Schokolade', 2, 1, { qty: 2 });
+
+const subs = new Set();
+window.__calls = [];
+const push = () => { const snap = JSON.parse(JSON.stringify(state)); subs.forEach((cb) => cb(snap)); };
+const recount = () => { state.cart.count = state.cart.lines.reduce((a, l) => a + l.count, 0); state.cart.total = Math.round(state.cart.lines.reduce((a, l) => a + l.price, 0) * 100) / 100; };
+const cartAdd = (id, name) => {
+  const p = CATALOG.find((x) => x.id === id) || CATALOG.find((x) => x.name.toLowerCase().includes(String(name || '').toLowerCase())) || CATALOG[0];
+  const line = state.cart.lines.find((l) => l.id === p.id);
+  if (line) { line.count++; line.price = Math.round((line.price + (p.promo_price || p.price)) * 100) / 100; }
+  else state.cart.lines.push({ id: p.id, name: p.name, unit: p.unit, count: 1, price: p.promo_price || p.price, image: p.image });
+  recount();
+  return p;
+};
+const handlers = {
+  'picnic_market/search': ({ term, limit }) => {
+    const words = term.toLowerCase().split(/\s+/);
+    let hits = CATALOG.filter((p) => words.some((w) => p.name.toLowerCase().includes(w.slice(0, 5))));
+    if (!hits.length) hits = CATALOG.slice((term.length * 7) % 20, (term.length * 7) % 20 + 5);
+    return { products: hits.slice(0, limit) };
+  },
+  'picnic_market/cart/add': (m) => { const p = cartAdd(m.product_id, m.name); return { product_id: p.id, name: p.name, cart: state.cart }; },
+  'picnic_market/cart/remove': (m) => {
+    const line = state.cart.lines.find((l) => l.id === m.product_id);
+    if (line) { const unit = line.price / line.count; line.count--; line.price = Math.round(unit * line.count * 100) / 100; if (!line.count) state.cart.lines = state.cart.lines.filter((l) => l !== line); }
+    recount(); return { cart: state.cart };
+  },
+  'picnic_market/exclude': (m) => { state.excluded.push(m.product_id); state.offers = state.offers.filter((o) => o.id !== m.product_id); state.staples = state.staples.filter((o) => o.id !== m.product_id); return {}; },
+  'picnic_market/pantry/add': (m) => { const it = { uid: 'n' + Date.now(), qty: 1, status: 'ok', ...m }; delete it.type; delete it.id; state.pantry.push(it); return { item: it }; },
+  'picnic_market/pantry/update': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); if (!it) throw { code: 'picnic_market_error', message: 'gibt es nicht' }; const { type, id, ...rest } = m; Object.assign(it, rest); return { item: it }; },
+  'picnic_market/pantry/remove': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); state.pantry = state.pantry.filter((x) => x !== it); return { item: it }; },
+  'picnic_market/pantry/restore': (m) => { state.pantry.push(m.item); return { item: m.item }; },
+  'picnic_market/pantry/reorder': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); cartAdd(it.product_id, it.name); it.status = 'ordered'; return { cart: state.cart }; },
+  call_service: (m) => ({ response: { found: [{ name: 'Milch', qty: 2 }], marked_empty: [] } }),
+};
+const hass = {
+  language: LANG, locale: { language: LANG }, themes: { darkMode: params.has('dark') }, states: {},
+  connection: { subscribeMessage: (cb, msg) => { window.__calls.push(msg); subs.add(cb); setTimeout(push, 30); return Promise.resolve(() => subs.delete(cb)); } },
+  callWS: (msg) => new Promise((resolve, reject) => {
+    window.__calls.push(msg);
+    setTimeout(() => {
+      try { const h = handlers[msg.type]; if (!h) throw { message: 'unknown ' + msg.type }; const r = h(msg); resolve(JSON.parse(JSON.stringify(r))); push(); }
+      catch (e) { reject(e); }
+    }, msg.type.endsWith('search') ? 120 : 60);
+  }),
+  fetchWithAuth: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ media_content_id: 'media-source://x', media_content_type: 'image/jpeg' }) }),
+};
+if (params.has('dark')) document.body.classList.add('dark');
+window.__hass = hass;
+const cards = (params.get('cards') || 'market,search,pantry').split(',');
+const wrap = document.getElementById('wrap');
+const load = document.createElement('script');
+load.src = '../../custom_components/picnic_market/frontend/picnic-market.js';
+load.onload = () => {
+  cards.forEach((c) => {
+    const el = document.createElement(`picnic-${c}-card`);
+    el.setConfig(c === 'market' ? { height: params.get('h') || '640px' } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', ...(params.get('loc') ? { location: params.get('loc') } : {}) });
+    el.id = c;
+    wrap.appendChild(el);
+    el.hass = hass;
+  });
+};
+document.body.appendChild(load);
+</script>
+</body>
+</html>

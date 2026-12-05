@@ -1,0 +1,59 @@
+# 🛒 Picnic Markt für Home Assistant
+
+**Bei [Picnic](https://picnic.app) einkaufen wie im Supermarkt – direkt im Home-Assistant-Dashboard.**
+Durch die Gänge laufen, Produkte antippen oder in den Wagen ziehen, die Angebote sehen, die zu dem passen,
+was ihr sowieso kauft – und Kühlschrank, Gefrierschrank und Vorratsschrank mit dem Finger umräumen.
+
+🇬🇧 [English README](README.md)
+
+<p align="center"><img src="docs/images/market.png" width="820" alt="Der Markt von oben"></p>
+
+> Einkaufslisten auf dem Handy tippt keiner gern. Picnic Markt macht aus dem Bestellen etwas, das alle
+> kennen: einen Supermarkt. Obst am Eingang, Kühlregal an der Wand, Getränke hinten. Finden, antippen, fertig.
+
+## Was es kann
+
+- 🏪 **Markt-Karte** – der Laden von oben, aufgeteilt wie ein typischer deutscher Supermarkt. Abteilung antippen,
+  vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
+- 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
+- 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
+  auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. Knappes und Leeres ist markiert.
+- 📷 **Foto-Inventur** – Fach fotografieren, eine beliebige KI in Home Assistant gleicht den Vorrat ab. Vorbereitet für eine Kühlschrank-Kamera.
+- ★ **Stammartikel** aus euren Lieferungen und Käufen – oder von Hand angeheftet.
+- % **Passende Angebote** – z. B. jeden Samstagmorgen per Automation prüfen und aufs Handy schicken.
+- 🗣️ **Vorrat als Todo-Liste** – funktioniert mit Sprachassistenten: „Milch auf den Vorrat“.
+
+<p align="center">
+  <img src="docs/images/pantry.png" width="560" alt="Der Vorrat">
+  <img src="docs/images/market-phone.png" width="230" alt="Der Markt auf dem Handy">
+</p>
+
+## Einrichtung
+
+1. Zuerst die offizielle **Picnic**-Integration einrichten (*Einstellungen → Geräte & Dienste → Integration hinzufügen → Picnic*).
+   Picnic Markt nutzt deren Anmeldung – **hier wird nie ein Passwort eingegeben**.
+2. Dieses Repository in HACS als benutzerdefiniertes Repository hinzufügen (Kategorie *Integration*), **Picnic Market** installieren, Home Assistant neu starten.
+3. *Einstellungen → Geräte & Dienste → Integration hinzufügen → **Picnic Market***. Orte und Fächer eintragen, einen pro Zeile:
+   ```
+   Kühlschrank: Fach oben, Fach Mitte, Gemüsefach, Tür oben, Tür unten
+   Gefrierschrank: Schublade 1, Schublade 2
+   Vorratsschrank: Regal 1, Regal 2
+   ```
+   Fächer mit „Tür“ im Namen erscheinen in der Karte als Türspalte.
+4. Karten ins Dashboard: `custom:picnic-market-card`, `custom:picnic-search-card`, `custom:picnic-pantry-card` –
+   alles Weitere geht im Karten-Editor (Stift → Karte bearbeiten).
+
+Eine vorhandene Kühlschrank-Todo-Liste lässt sich übernehmen:
+
+```yaml
+action: picnic_market.pantry_import
+data:
+  entity_id: todo.kuhlschrank
+```
+
+Aktionen, Sensoren, Beispiele und Technik: siehe [englisches README](README.md#actions).
+
+## Hinweis
+
+Ein Gemeinschaftsprojekt – **keine offizielle Software von Picnic** und nicht von Picnic unterstützt.
+„Picnic“ ist eine Marke ihres Inhabers.

@@ -1,0 +1,206 @@
+search:
+  fields:
+    term:
+      required: true
+      example: "Milch"
+      selector:
+        text:
+    limit:
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 40
+          mode: box
+    config_entry_id: &entry
+      selector:
+        config_entry:
+          integration: picnic_market
+
+add_to_cart:
+  fields:
+    product_id:
+      example: "s1018774"
+      selector:
+        text:
+    name:
+      example: "Bananen"
+      selector:
+        text:
+    gtin:
+      example: "4006040000112"
+      selector:
+        text:
+    count:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    remember_as:
+      selector:
+        text:
+    config_entry_id: *entry
+
+remove_from_cart:
+  fields:
+    product_id:
+      required: true
+      selector:
+        text:
+    count:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    config_entry_id: *entry
+
+refresh_staples:
+  fields:
+    deliveries:
+      selector:
+        number:
+          min: 1
+          max: 30
+          mode: box
+    min_purchases:
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    config_entry_id: *entry
+
+pin_staple:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    product_id:
+      selector:
+        text:
+    pinned:
+      default: true
+      selector:
+        boolean:
+    config_entry_id: *entry
+
+check_offers:
+  fields:
+    maximum:
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 120
+          mode: box
+    config_entry_id: *entry
+
+exclude:
+  fields:
+    product_id:
+      required: true
+      selector:
+        text:
+    excluded:
+      default: true
+      selector:
+        boolean:
+    config_entry_id: *entry
+
+pantry_add:
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    qty: &qty
+      selector:
+        number:
+          min: 0
+          max: 999
+          mode: box
+    location: &text
+      selector:
+        text:
+    compartment: *text
+    category: *text
+    status: &status
+      selector:
+        select:
+          translation_key: pantry_status
+          options: ["ok", "low", "empty", "ordered"]
+    product_id: *text
+    image: *text
+    note: *text
+    config_entry_id: *entry
+
+pantry_update:
+  fields:
+    uid:
+      required: true
+      selector:
+        text:
+    name: *text
+    qty: *qty
+    location: *text
+    compartment: *text
+    category: *text
+    status: *status
+    product_id: *text
+    image: *text
+    note: *text
+    config_entry_id: *entry
+
+pantry_remove:
+  fields:
+    uid:
+      required: true
+      selector:
+        text:
+    config_entry_id: *entry
+
+pantry_reorder:
+  fields:
+    uid:
+      required: true
+      selector:
+        text:
+    count:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    config_entry_id: *entry
+
+pantry_import:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: todo
+    location: *text
+    config_entry_id: *entry
+
+pantry_scan:
+  fields:
+    photo:
+      required: true
+      selector:
+        media:
+          accept:
+            - image/*
+    location: *text
+    compartment: *text
+    replace:
+      default: false
+      selector:
+        boolean:
+    config_entry_id: *entry

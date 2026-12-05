@@ -1,0 +1,419 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Picnic Markt einrichten",
+        "description": "Nutzt die Anmeldung eurer Picnic-Integration – hier wird nichts Geheimes eingegeben. Ein Ort pro Zeile: `Name: Fach, Fach`.",
+        "data": {
+          "picnic_entry_id": "Picnic-Konto",
+          "locations": "Orte und Fächer",
+          "min_purchases": "Stammartikel ab … Käufen",
+          "deliveries": "Letzte … Lieferungen lesen",
+          "ai_task_entity": "KI für Foto-Auswertung (optional)"
+        },
+        "data_description": {
+          "picnic_entry_id": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "abort": {
+      "picnic_missing": "Bitte zuerst die offizielle Picnic-Integration einrichten (Einstellungen → Geräte & Dienste → Integration hinzufügen → Picnic).",
+      "already_configured": "Dieses Picnic-Konto ist schon verbunden."
+    },
+    "error": {
+      "invalid_locations": "Bitte mindestens einen Ort eintragen, einen pro Zeile: `Name: Fach, Fach`."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Picnic-Markt-Einstellungen",
+        "description": "Ein Ort pro Zeile: `Name: Fach, Fach`. Beim Umbenennen behalten vorhandene Einträge den alten Namen.",
+        "data": {
+          "locations": "Orte und Fächer",
+          "min_purchases": "Stammartikel ab … Käufen",
+          "deliveries": "Letzte … Lieferungen lesen",
+          "ai_task_entity": "KI für Foto-Auswertung (optional)"
+        }
+      }
+    },
+    "error": {
+      "invalid_locations": "Bitte mindestens einen Ort eintragen, einen pro Zeile: `Name: Fach, Fach`."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "staples": {
+        "name": "Stammartikel",
+        "unit_of_measurement": "Artikel"
+      },
+      "offers": {
+        "name": "Passende Angebote",
+        "unit_of_measurement": "Angebote"
+      },
+      "pantry_low": {
+        "name": "Geht zur Neige",
+        "unit_of_measurement": "Artikel"
+      }
+    },
+    "todo": {
+      "pantry": {
+        "name": "Vorrat"
+      }
+    }
+  },
+  "selector": {
+    "pantry_status": {
+      "options": {
+        "ok": "Da",
+        "low": "Knapp",
+        "empty": "Leer",
+        "ordered": "Bestellt"
+      }
+    }
+  },
+  "exceptions": {
+    "picnic_not_ready": {
+      "message": "Die Picnic-Integration ist nicht geladen oder nicht angemeldet."
+    },
+    "picnic_request_failed": {
+      "message": "Picnic hat nicht geantwortet: {error}"
+    },
+    "gtin_not_found": {
+      "message": "Picnic kennt den Barcode {gtin} nicht."
+    },
+    "product_not_found": {
+      "message": "Bei Picnic nichts gefunden für „{name}“."
+    },
+    "product_missing": {
+      "message": "Bitte Artikelnummer, Name oder Barcode angeben."
+    },
+    "pantry_item_not_found": {
+      "message": "Diesen Vorrat-Eintrag gibt es nicht (mehr)."
+    },
+    "invalid_status": {
+      "message": "Unbekannter Zustand."
+    },
+    "name_missing": {
+      "message": "Bitte einen Namen angeben."
+    },
+    "ai_task_missing": {
+      "message": "Bitte zuerst in den Picnic-Markt-Einstellungen eine KI auswählen."
+    },
+    "not_loaded": {
+      "message": "Picnic Markt ist nicht eingerichtet oder nicht geladen."
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Produkte suchen",
+      "description": "Sucht im Picnic-Sortiment und liefert Produkte mit Preis, Menge, Bild und Angebots-Infos.",
+      "fields": {
+        "term": {
+          "name": "Suchbegriff",
+          "description": "Wonach gesucht wird."
+        },
+        "limit": {
+          "name": "Höchstens Treffer",
+          "description": "Wie viele Produkte zurückkommen."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "add_to_cart": {
+      "name": "In den Warenkorb",
+      "description": "Legt ein Produkt in den Picnic-Warenkorb – per Artikelnummer, Barcode oder Name – und merkt sich den Kauf für die Stammartikel.",
+      "fields": {
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Picnic-Artikelnummer wie s1018774 – bestellt genau dieses Produkt."
+        },
+        "name": {
+          "name": "Produktname",
+          "description": "Ohne Artikelnummer wird der beste Suchtreffer genommen."
+        },
+        "gtin": {
+          "name": "Barcode (EAN/GTIN)",
+          "description": "8 bis 14 Ziffern von der Verpackung."
+        },
+        "count": {
+          "name": "Anzahl",
+          "description": "Wie viele Stück."
+        },
+        "remember_as": {
+          "name": "Merken als",
+          "description": "Name, unter dem der Kauf für die Stammartikel zählt."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "remove_from_cart": {
+      "name": "Aus dem Warenkorb",
+      "description": "Nimmt Stück eines Produkts aus dem Picnic-Warenkorb.",
+      "fields": {
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Picnic-Artikelnummer."
+        },
+        "count": {
+          "name": "Anzahl",
+          "description": "Wie viele Stück."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "refresh_staples": {
+      "name": "Stammartikel aktualisieren",
+      "description": "Ermittelt aus Lieferungen, euren Käufen und angehefteten Artikeln, was ihr regelmäßig kauft.",
+      "fields": {
+        "deliveries": {
+          "name": "Lieferungen",
+          "description": "Wie viele vergangene Lieferungen gelesen werden."
+        },
+        "min_purchases": {
+          "name": "Mindestens gekauft",
+          "description": "Wie oft etwas gekauft sein muss."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pin_staple": {
+      "name": "Stammartikel anheften",
+      "description": "Macht etwas auch ohne Kaufhistorie zum Stammartikel – oder nimmt es wieder heraus.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Produktname, z. B. Bananen."
+        },
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Optional das genaue Produkt."
+        },
+        "pinned": {
+          "name": "Angeheftet",
+          "description": "Aus nimmt ihn wieder heraus."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "check_offers": {
+      "name": "Angebote prüfen",
+      "description": "Sieht bei jedem Stammartikel nach, ob Picnic ihn gerade im Angebot hat (dauert etwa eine Minute).",
+      "fields": {
+        "maximum": {
+          "name": "Höchstens Stammartikel",
+          "description": "Wie viele Stammartikel geprüft werden."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "exclude": {
+      "name": "Produkt ausblenden",
+      "description": "Blendet ein Produkt bei Stammartikeln und Angeboten aus – oder wieder ein.",
+      "fields": {
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Picnic-Artikelnummer oder name:… eines Stammartikels."
+        },
+        "excluded": {
+          "name": "Ausgeblendet",
+          "description": "Aus blendet es wieder ein."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_add": {
+      "name": "In den Vorrat",
+      "description": "Trägt etwas in den Vorrat ein; dasselbe Produkt am selben Platz wird hochgezählt.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Produktname."
+        },
+        "qty": {
+          "name": "Anzahl",
+          "description": "Wie viele Stück."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "z. B. Kühlschrank."
+        },
+        "compartment": {
+          "name": "Fach",
+          "description": "z. B. Tür."
+        },
+        "category": {
+          "name": "Kategorie",
+          "description": "Freitext, z. B. Milchprodukte."
+        },
+        "status": {
+          "name": "Zustand",
+          "description": "ok, knapp, leer oder bestellt."
+        },
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Picnic-Artikelnummer zum Nachbestellen."
+        },
+        "image": {
+          "name": "Bild",
+          "description": "Bild-Adresse."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Freitext."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_update": {
+      "name": "Vorrat ändern",
+      "description": "Ändert Anzahl, Platz oder Zustand eines Vorrat-Eintrags.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Produktname."
+        },
+        "uid": {
+          "name": "Eintrag-ID",
+          "description": "uid des Vorrat-Eintrags."
+        },
+        "qty": {
+          "name": "Anzahl",
+          "description": "Wie viele Stück."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "z. B. Kühlschrank."
+        },
+        "compartment": {
+          "name": "Fach",
+          "description": "z. B. Tür."
+        },
+        "category": {
+          "name": "Kategorie",
+          "description": "Freitext, z. B. Milchprodukte."
+        },
+        "status": {
+          "name": "Zustand",
+          "description": "ok, knapp, leer oder bestellt."
+        },
+        "product_id": {
+          "name": "Artikelnummer",
+          "description": "Picnic-Artikelnummer zum Nachbestellen."
+        },
+        "image": {
+          "name": "Bild",
+          "description": "Bild-Adresse."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Freitext."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_remove": {
+      "name": "Aus dem Vorrat",
+      "description": "Entfernt einen Vorrat-Eintrag.",
+      "fields": {
+        "uid": {
+          "name": "Eintrag-ID",
+          "description": "uid des Vorrat-Eintrags."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_reorder": {
+      "name": "Nachbestellen",
+      "description": "Legt einen Vorrat-Eintrag wieder in den Picnic-Warenkorb.",
+      "fields": {
+        "uid": {
+          "name": "Eintrag-ID",
+          "description": "uid des Vorrat-Eintrags."
+        },
+        "count": {
+          "name": "Anzahl",
+          "description": "Wie viele Stück."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_import": {
+      "name": "Todo-Liste übernehmen",
+      "description": "Übernimmt eine vorhandene Todo-Liste in den Vorrat. Versteht Beschreibungen wie „2× · Kühlschrank · Tür · knapp“.",
+      "fields": {
+        "entity_id": {
+          "name": "Todo-Liste",
+          "description": "Die Liste, die übernommen wird."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "Alles hierhin (sonst aus der Beschreibung)."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    },
+    "pantry_scan": {
+      "name": "Foto auswerten",
+      "description": "Lässt die KI aus den Einstellungen ein Foto ansehen und gleicht den Vorrat für diesen Platz ab.",
+      "fields": {
+        "photo": {
+          "name": "Foto",
+          "description": "Foto vom Kühlschrank oder einem Fach."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "Wo das Foto gemacht wurde."
+        },
+        "compartment": {
+          "name": "Fach",
+          "description": "Optional das Fach."
+        },
+        "replace": {
+          "name": "Fehlendes als leer",
+          "description": "Einträge dieses Platzes, die nicht auf dem Foto sind, werden leer."
+        },
+        "config_entry_id": {
+          "name": "Picnic-Markt-Eintrag",
+          "description": "Nur nötig bei mehr als einem Picnic-Konto."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "domain": "picnic_market",
+  "name": "Picnic Market",
+  "after_dependencies": [
+    "ai_task",
+    "frontend",
+    "todo"
+  ],
+  "codeowners": [
+    "@Flakigel"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "picnic",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/Flakigel/ha-picnic-market",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Flakigel/ha-picnic-market/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

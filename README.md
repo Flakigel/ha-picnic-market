@@ -1,0 +1,176 @@
+# 🛒 Picnic Market for Home Assistant
+
+**Shop at [Picnic](https://picnic.app) like in a real supermarket – right on your Home Assistant dashboard.**
+Walk through the aisles, tap a product or drag it into the cart, see the offers that match what you
+always buy, and keep track of your fridge, freezer and cupboard with a pantry you can rearrange
+with your finger.
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
+[![Validate](https://github.com/Flakigel/ha-picnic-market/actions/workflows/validate.yml/badge.svg)](https://github.com/Flakigel/ha-picnic-market/actions/workflows/validate.yml)
+[![Tests](https://github.com/Flakigel/ha-picnic-market/actions/workflows/tests.yml/badge.svg)](https://github.com/Flakigel/ha-picnic-market/actions/workflows/tests.yml)
+
+🇩🇪 [Deutsche Anleitung](README.de.md)
+
+<p align="center"><img src="docs/images/market.png" width="820" alt="The market seen from above"></p>
+
+> Typing shopping lists on a phone is no fun – so nobody does it. Picnic Market turns ordering into
+> what everyone already knows: a supermarket. Fruit at the entrance, chilled goods along the wall,
+> drinks at the back. Find it, tap it, done.
+
+## Features
+
+| | |
+|---|---|
+| 🏪 **Market card** | The store from above, laid out like a typical supermarket. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
+| 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
+| 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. Low and empty items are highlighted. |
+| 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
+| ★ **Staples** | Worked out from your past deliveries and what you add – or pinned by hand. |
+| % **Matching offers** | Checks your staples against Picnic's current promotions, e.g. every Saturday morning by automation. |
+| 🗣️ **Pantry as todo list** | Works with voice assistants and the todo panel: “add milk to the pantry”. |
+| 🌍 **DE / NL / FR** | Shelves search with the words of your Picnic country; the interface speaks German and English. |
+
+<p align="center">
+  <img src="docs/images/market-aisle.png" width="540" alt="An aisle with shelves">
+  <img src="docs/images/pantry-phone.png" width="250" alt="The pantry on a phone">
+</p>
+
+## Installation
+
+1. Set up the official **Picnic** integration first (*Settings → Devices & services → Add integration → Picnic*).
+   Picnic Market uses its login – **you never enter a password here**.
+2. Add this repository to HACS as a custom repository (category *Integration*):
+   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Flakigel&repository=ha-picnic-market&category=integration)
+3. Install **Picnic Market**, restart Home Assistant.
+4. *Settings → Devices & services → Add integration → **Picnic Market***. Enter your places and compartments
+   (one per line, e.g. `Fridge: Top shelf, Middle shelf, Door`) and optionally the AI for photo scans.
+
+The three cards are registered automatically – no resource to add, no extra download.
+
+## Cards
+
+```yaml
+type: custom:picnic-market-card    # the supermarket
+title: Our market                  # optional
+height: calc(100vh - 120px)        # optional, CSS
+hidden: [pets, household]          # optional: departments you never need
+per_shelf: 6                       # optional: products per shelf
+```
+
+```yaml
+type: custom:picnic-search-card
+tabs: [search, offers, staples]    # optional
+```
+
+```yaml
+type: custom:picnic-pantry-card
+location: Fridge                   # optional: show only this place
+```
+
+All options can also be set in the visual card editor. Shelves can be customised in YAML:
+
+```yaml
+type: custom:picnic-market-card
+departments:
+  pets:
+    label: Our cat
+    shelves:
+      - label: Wet food
+        terms: [Katzenfutter Sheba, Katzenfutter Felix]
+```
+
+<details><summary>Department ids</summary>
+
+`fruit` `veg` `bread` `dairy` `cheese` `meat` `fish` `frozen` `pasta` `cans` `breakfast` `baking` `sweets` `drinks` `household` `pets`
+</details>
+
+## Actions
+
+| Action | What it does |
+|---|---|
+| `picnic_market.search` | Search products (returns name, price, unit, image, offer info) |
+| `picnic_market.add_to_cart` | Add by product id, **barcode** or name – e.g. from a barcode scanner in the kitchen |
+| `picnic_market.remove_from_cart` | Take pieces out of the cart |
+| `picnic_market.refresh_staples` | Work out the staples from deliveries and purchases |
+| `picnic_market.pin_staple` | Pin something as staple (also without product id) |
+| `picnic_market.check_offers` | Check all staples for offers (≈1 min) |
+| `picnic_market.exclude` | Hide a product from staples and offers |
+| `picnic_market.pantry_add` / `pantry_update` / `pantry_remove` | Manage the pantry |
+| `picnic_market.pantry_reorder` | Put a pantry item into the cart again |
+| `picnic_market.pantry_import` | Move an existing todo list into the pantry (understands `2× · Fridge · Door · low`) |
+| `picnic_market.pantry_scan` | Let the AI look at a photo and update a place |
+
+<details><summary>Example: offers every Saturday</summary>
+
+```yaml
+alias: Picnic offers on Saturday
+triggers:
+  - trigger: time
+    at: "07:30:00"
+conditions:
+  - condition: time
+    weekday: [sat]
+actions:
+  - action: picnic_market.refresh_staples
+  - action: picnic_market.check_offers
+  - condition: numeric_state
+    entity_id: sensor.picnic_market_matching_offers
+    above: 0
+  - action: notify.mobile_app_my_phone
+    data:
+      title: "% {{ states('sensor.picnic_market_matching_offers') }} of your staples are on offer"
+      message: >
+        {{ state_attr('sensor.picnic_market_matching_offers', 'offers')
+           | map(attribute='name') | list | join(', ') }}
+```
+</details>
+
+## Entities
+
+| Entity | |
+|---|---|
+| `sensor.picnic_market_staples` | Number of staples, list as attribute |
+| `sensor.picnic_market_matching_offers` | Number of matching offers, list and total saving as attributes |
+| `sensor.picnic_market_running_low` | Pantry items that are low or empty |
+| `todo.picnic_market_pantry` | The pantry as todo list (ticking off = used up) |
+
+The cart, delivery slot and next delivery come from the official Picnic integration.
+
+## How it works
+
+```
+ Dashboard cards ──websocket──▶ picnic_market ──uses──▶ official Picnic integration ──▶ Picnic
+   (market, search, pantry)      (search, staples,       (login, cart, deliveries)
+                                  offers, pantry)
+```
+
+* The cards share **one subscription** and get cart, staples, offers and pantry pushed on every change –
+  also when you change the cart in the Picnic app.
+* Searches are queued (max. 2 at a time) and cached for 6 hours in the browser, so shelves you visited fill instantly.
+* Picnic's responses differ per country and A/B test. The parser walks the whole response and recognises
+  products by their id, which makes it robust against layout changes.
+* Nothing leaves your Home Assistant except the requests the official integration makes anyway. Photos
+  for the scan are stored in your media folder and deleted after 14 days.
+
+## Development
+
+```bash
+npm install && npm run build                 # bundle the cards (frontend/src → custom_components/…/frontend)
+node tests/frontend/e2e.mjs --shots          # browser tests against frontend/demo/index.html (+ screenshots)
+pip install pytest-homeassistant-custom-component python-picnic-api2
+pytest                                       # integration tests with a fake Picnic account
+python scripts/translations.py               # regenerate strings.json, en.json, de.json
+```
+
+Open `frontend/demo/index.html` in a browser to play with the cards without Home Assistant
+(`?lang=en`, `?dark=1`, `?cards=pantry`).
+
+## Disclaimer
+
+This is a community project. It is **not affiliated with, endorsed or supported by Picnic**.
+“Picnic” is a trademark of its owner. The project uses the unofficial API through the official Home Assistant
+integration; Picnic may change it at any time.
+
+## License
+
+[MIT](LICENSE) © Flakigel
