@@ -8,6 +8,7 @@ import { BASE_CSS } from './styles.js';
 
 const RE_DOOR = /(tür|door|deur|porte)/i;
 const RE_FRIDGE = /(kühl|fridge|koelkast|frigo|réfrig)/i;
+const RE_FRIDGE_PART = /(gemüse|vegetable|groente|légume|zero|crisper)/i;
 const RE_FREEZER = /(gefrier|tiefkühl|freezer|vriez|congél)/i;
 const LOW = new Set(['low', 'empty']);
 
@@ -161,7 +162,12 @@ export class PicnicPantryCard extends PicnicBaseCard {
     return fixed ? known.filter((l) => l.name === fixed) : known;
   }
 
-  _kind(name) { return RE_FREEZER.test(name) ? 'freezer' : RE_FRIDGE.test(name) ? 'fridge' : 'shelf'; }
+  _kind(loc) {
+    if (RE_FREEZER.test(loc.name)) return 'freezer';
+    // A place with door compartments or a vegetable drawer is a fridge, whatever its name ("Siemens").
+    if (RE_FRIDGE.test(loc.name) || loc.compartments.some((c) => RE_DOOR.test(c) || RE_FRIDGE_PART.test(c))) return 'fridge';
+    return 'shelf';
+  }
 
   // ------------------------------------------------------------------ drawing
   _draw() {
@@ -194,7 +200,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
       const mains = loc.compartments.filter((c) => !RE_DOOR.test(c));
       const main = [...mains.map((c) => comp(c)), comp('', true)].join('') || comp('', true) ||
         `<div class="comp unsorted" data-loc="${esc(loc.name)}" data-comp=""><span class="label">${esc(this.t('unsorted'))}</span><div class="empty">${esc(this.t('pantry_empty'))}</div></div>`;
-      return `<div class="cab ${this._kind(loc.name)}" data-name="${esc(loc.name || this.t('pantry'))}"><div class="inside">
+      return `<div class="cab ${this._kind(loc)}" data-name="${esc(loc.name || this.t('pantry'))}"><div class="inside">
         <div class="main">${main}</div>${doors.length ? `<div class="doorcol">${doors.map((c) => comp(c)).join('')}</div>` : ''}</div></div>`;
     }).join('');
     const top = $('body').scrollTop;

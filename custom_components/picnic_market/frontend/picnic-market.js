@@ -1122,7 +1122,7 @@
   };
 
   // frontend/src/pantry-card.js
-  var RE_DOOR = /(tür|door|deur|porte)/i, RE_FRIDGE = /(kühl|fridge|koelkast|frigo|réfrig)/i, RE_FREEZER = /(gefrier|tiefkühl|freezer|vriez|congél)/i, LOW = /* @__PURE__ */ new Set(["low", "empty"]), CSS2 = `
+  var RE_DOOR = /(tür|door|deur|porte)/i, RE_FRIDGE = /(kühl|fridge|koelkast|frigo|réfrig)/i, RE_FRIDGE_PART = /(gemüse|vegetable|groente|légume|zero|crisper)/i, RE_FREEZER = /(gefrier|tiefkühl|freezer|vriez|congél)/i, LOW = /* @__PURE__ */ new Set(["low", "empty"]), CSS2 = `
   .box { min-height:420px; }
   .head .tools { display:flex; gap:6px; flex:0 0 auto; }
   .iconbtn { border:none; width:40px; height:40px; border-radius:12px; background:rgba(0,0,0,.07); cursor:pointer; font-size:19px; }
@@ -1262,8 +1262,8 @@
       let fixed = this._config.location;
       return fixed ? known.filter((l) => l.name === fixed) : known;
     }
-    _kind(name) {
-      return RE_FREEZER.test(name) ? "freezer" : RE_FRIDGE.test(name) ? "fridge" : "shelf";
+    _kind(loc) {
+      return RE_FREEZER.test(loc.name) ? "freezer" : RE_FRIDGE.test(loc.name) || loc.compartments.some((c) => RE_DOOR.test(c) || RE_FRIDGE_PART.test(c)) ? "fridge" : "shelf";
     }
     // ------------------------------------------------------------------ drawing
     _draw() {
@@ -1282,7 +1282,7 @@
           return unsorted && !list.length ? "" : `<div class="comp${unsorted ? " unsorted" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(unsorted ? "" : name)}">
           <span class="label">${esc(unsorted ? this.t("unsorted") : name)}</span><div class="items">${list.map((i) => this._itemHtml(i)).join("")}</div></div>`;
         }, doors = loc.compartments.filter((c) => RE_DOOR.test(c)), main = [...loc.compartments.filter((c) => !RE_DOOR.test(c)).map((c) => comp(c)), comp("", !0)].join("") || comp("", !0) || `<div class="comp unsorted" data-loc="${esc(loc.name)}" data-comp=""><span class="label">${esc(this.t("unsorted"))}</span><div class="empty">${esc(this.t("pantry_empty"))}</div></div>`;
-        return `<div class="cab ${this._kind(loc.name)}" data-name="${esc(loc.name || this.t("pantry"))}"><div class="inside">
+        return `<div class="cab ${this._kind(loc)}" data-name="${esc(loc.name || this.t("pantry"))}"><div class="inside">
         <div class="main">${main}</div>${doors.length ? `<div class="doorcol">${doors.map((c) => comp(c)).join("")}</div>` : ""}</div></div>`;
       }).join(""), top = $("body").scrollTop;
       $("body").innerHTML = `<div class="rooms">${html}</div>`, $("body").scrollTop = top;

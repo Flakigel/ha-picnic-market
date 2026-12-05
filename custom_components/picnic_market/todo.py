@@ -15,7 +15,11 @@ from . import PicnicMarketConfigEntry
 from .const import PANTRY_STATUS_EMPTY, PANTRY_STATUS_LOW
 from .entity import PicnicMarketEntity
 
-STATUS_TEXT = {PANTRY_STATUS_LOW: "low", PANTRY_STATUS_EMPTY: "empty", "ordered": "ordered"}
+STATUS_TEXT = {
+    "en": {PANTRY_STATUS_LOW: "low", PANTRY_STATUS_EMPTY: "empty", "ordered": "ordered"},
+    "de": {PANTRY_STATUS_LOW: "knapp", PANTRY_STATUS_EMPTY: "leer", "ordered": "bestellt"},
+    "nl": {PANTRY_STATUS_LOW: "bijna op", PANTRY_STATUS_EMPTY: "op", "ordered": "besteld"},
+}
 
 
 async def async_setup_entry(
@@ -37,12 +41,13 @@ class PantryTodo(PicnicMarketEntity, TodoListEntity):
     @property
     def todo_items(self) -> list[TodoItem]:
         items = []
+        texts = STATUS_TEXT.get(self.hass.config.language[:2], STATUS_TEXT["en"])
         for item in self.market.data["pantry"]:
             parts = [
                 f"{item.get('qty', 1)}×",
                 item.get("location"),
                 item.get("compartment"),
-                STATUS_TEXT.get(item.get("status", "")),
+                texts.get(item.get("status", "")),
             ]
             items.append(
                 TodoItem(

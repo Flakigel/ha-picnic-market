@@ -180,6 +180,7 @@ actions:
 | `sensor.picnic_market_running_low` | Pantry items that are low or empty |
 | `todo.picnic_market_pantry` | The pantry as todo list (ticking off = used up) |
 
+Entity ids follow your Home Assistant language (e.g. `sensor.picnic_market_stammartikel` in German).
 The cart, delivery slot and next delivery come from the official Picnic integration.
 
 ## How it works
