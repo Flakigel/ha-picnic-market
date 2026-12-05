@@ -7,6 +7,7 @@
   "scripts": {
     "build": "esbuild frontend/src/index.js --bundle --format=iife --target=es2020 --legal-comments=none --minify-syntax --outfile=custom_components/picnic_market/frontend/picnic-market.js",
     "watch": "npm run build -- --watch",
+    "record": "node tests/frontend/record.mjs",
     "check": "node --check custom_components/picnic_market/frontend/picnic-market.js"
   },
   "devDependencies": {

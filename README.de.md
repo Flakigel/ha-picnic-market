@@ -8,7 +8,7 @@ was ihr sowieso kauft – und Kühlschrank, Gefrierschrank und Vorratsschrank mi
 
 ## Über das Projekt
 
-Picnic Markt ist in einem ganz normalen Familienhaushalt entstanden: vier Leute, die Oma, ein Tablet an der Küchenwand –
+Picnic Markt ist in einem ganz normalen Familienhaushalt entstanden: viel los im Haus, ein Tablet an der Küchenwand –
 und eine Wocheneinkauf-Bestellung, die keiner auf dem Handy eintippen wollte. Also haben René
 ([@Flakigel](https://github.com/Flakigel)) und **Claude**, die KI von Anthropic, sich zusammengesetzt und das gebaut,
 was wir selbst benutzen wollen: einen Supermarkt, durch den man mit dem Finger läuft, Angebote, die zu *unserem*
@@ -41,6 +41,21 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 <p align="center">
   <img src="docs/images/pantry.png" width="560" alt="Der Vorrat">
   <img src="docs/images/market-phone.png" width="230" alt="Der Markt auf dem Handy">
+</p>
+
+## So sieht's aus
+
+<p align="center">
+  <img src="docs/images/demo-market.gif" width="300" alt="Produkt aus dem Regal in den Wagen ziehen">
+  &nbsp;&nbsp;
+  <img src="docs/images/demo-pantry.gif" width="300" alt="Im Vorrat umräumen, aussortieren, nachbestellen">
+</p>
+<p align="center"><sub>Links: Milch aus dem Kühlregal in den Wagen ziehen. Rechts: Käse ins andere Fach, Salami in den Mülleimer
+(mit „Rückgängig“), Butter auf den Wagen zum Nachbestellen.</sub></p>
+
+<p align="center">
+  <img src="docs/images/market-aisle.png" width="520" alt="Ein Gang mit Regalen">
+  <img src="docs/images/search.png" width="300" alt="Such-Karte mit Angeboten">
 </p>
 
 ## Einrichtung

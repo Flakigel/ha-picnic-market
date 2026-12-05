@@ -13,7 +13,7 @@ with your finger.
 
 ## About this project
 
-Picnic Market grew out of a real family home. Four people, a grandmother, a kitchen tablet on the wall –
+Picnic Market grew out of a real family home: a busy household, a tablet on the kitchen wall –
 and a weekly grocery order that nobody wanted to type on a phone. So René ([@Flakigel](https://github.com/Flakigel))
 and **Claude**, Anthropic's AI, sat down together and built what we actually wanted to use: a supermarket you walk
 through with your finger, offers that match what *we* buy, and a fridge you can tidy up without typing a single word.
@@ -49,6 +49,37 @@ Ideas, issues and pull requests are very welcome.
   <img src="docs/images/market-aisle.png" width="540" alt="An aisle with shelves">
   <img src="docs/images/pantry-phone.png" width="250" alt="The pantry on a phone">
 </p>
+
+## See it in action
+
+<p align="center">
+  <img src="docs/images/demo-market.gif" width="300" alt="Drag a product from the shelf into the cart">
+  &nbsp;&nbsp;
+  <img src="docs/images/demo-pantry.gif" width="300" alt="Move, sort out and reorder in the pantry">
+</p>
+<p align="center"><sub>Left: grab milk from the dairy shelf and drop it into the cart. Right: move cheese to another shelf,
+throw the salami into the bin (with undo), drag the butter onto the cart to reorder.</sub></p>
+
+<table>
+  <tr>
+    <td><img src="docs/images/search.png" alt="Search card with matching offers"></td>
+    <td><img src="docs/images/pantry.png" alt="Pantry with fridge, freezer and cupboard"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Search card – offers that match your staples</sub></td>
+    <td align="center"><sub>Pantry – fridge with door, freezer, cupboard</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/market-dark-en.png" alt="Market in dark mode, English"></td>
+    <td><img src="docs/images/market-phone.png" alt="Market on a phone" width="260"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Dark mode, English interface</sub></td>
+    <td align="center"><sub>On the phone</sub></td>
+  </tr>
+</table>
+
+<sub>All screenshots use the demo page with drawn emoji – no real product photos.</sub>
 
 ## Installation
 
