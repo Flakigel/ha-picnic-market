@@ -3,7 +3,7 @@
 // or onto the cart (reorder). Tap an item for amount, status and place.
 import { emojiFor } from './departments.js';
 import { DragController } from './drag.js';
-import { PicnicBaseCard, esc } from './shared.js';
+import { PicnicBaseCard, esc, shrinkPhoto, signedPath } from './shared.js';
 import { BASE_CSS } from './styles.js';
 
 const RE_DOOR = /(tür|door|deur|porte)/i;
@@ -227,11 +227,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
   _img(src) {
     // Images from the local media folder need a signed path; Picnic and /local images work as they are.
     if (!src.startsWith('media:')) return src;
-    const path = src.slice(6);
-    this._signed = this._signed || {};
-    if (this._signed[path]) return this._signed[path];
-    this._hass.callWS({ type: 'auth/sign_path', path, expires: 86400 }).then((r) => { this._signed[path] = r.path; this._draw(); }).catch(() => {});
-    return '';
+    return signedPath(this._hass, src.slice(6), () => this._draw());
   }
 
   // ------------------------------------------------------------------ actions
@@ -378,7 +374,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
         this.closeSheet();
         this.toast(this.t('scanning'));
         try {
-          const resp = await this._hass.fetchWithAuth('/api/picnic_market/photo', { method: 'POST', body: file });
+          const resp = await this._hass.fetchWithAuth('/api/picnic_market/photo', { method: 'POST', body: await shrinkPhoto(file) });
           if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
           const photo = await resp.json();
           const result = await this._hass.callWS({

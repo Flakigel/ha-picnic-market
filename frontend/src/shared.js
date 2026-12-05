@@ -32,6 +32,68 @@ export const vibrate = (pattern) => {
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* not allowed */ }
 };
 
+// ---------------------------------------------------------------- browser storage
+const readJSON = (key) => {
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+};
+const writeJSON = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* blocked or full */ }
+};
+
+/** Pantry update item by item: replace or add `upsert`, drop `remove`, optional new `order`. */
+export const applyPatch = (items, patch) => {
+  const byUid = new Map(items.map((i) => [i.uid, i]));
+  (patch.remove || []).forEach((uid) => byUid.delete(uid));
+  const added = [];
+  (patch.upsert || []).forEach((i) => { if (!byUid.has(i.uid)) added.push(i.uid); byUid.set(i.uid, i); });
+  const order = patch.order || [...items.map((i) => i.uid).filter((uid) => byUid.has(uid)), ...added];
+  return order.map((uid) => byUid.get(uid)).filter(Boolean);
+};
+
+// Signed links for photos in the local media folder, shared by all cards and kept for a few
+// days: the same photo then has the same address and comes from the browser cache. A changed
+// photo is a new file (new name), so it gets a new link and is loaded fresh.
+const SIGN_SECONDS = 7 * 86400;
+const SIGN_REUSE_MS = 5 * 86400e3;
+const SIGNED_KEY = 'picnic-market:signed';
+let signed = null;
+const signing = new Map();
+export const signedPath = (hass, path, onReady) => {
+  if (!signed) {
+    signed = readJSON(SIGNED_KEY) || {};
+    const now = Date.now();
+    Object.keys(signed).forEach((p) => { if (!(now - signed[p].t < SIGN_REUSE_MS)) delete signed[p]; });
+  }
+  const hit = signed[path];
+  if (hit) return hit.url;
+  if (!signing.has(path)) {
+    signing.set(path, hass.callWS({ type: 'auth/sign_path', path, expires: SIGN_SECONDS }).then((r) => {
+      signed[path] = { url: r.path, t: Date.now() };
+      writeJSON(SIGNED_KEY, signed);
+      return r.path;
+    }).finally(() => signing.delete(path)));
+  }
+  signing.get(path).then(() => onReady && onReady(), () => {});
+  return '';
+};
+
+/** Phone photos are several MB: send a smaller JPEG (long side `max` px) – enough for the scan. */
+export const shrinkPhoto = async (file, max = 1600) => {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1.5e6) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (e) {
+    return file; // unknown format (e.g. HEIC in some browsers): send as it is
+  }
+};
+
 // ---------------------------------------------------------------- shared connection
 // One subscription per page, no matter how many cards are open.
 const hubs = new Map();
@@ -39,11 +101,17 @@ const hubs = new Map();
 class Hub {
   constructor(entryId) {
     this.entryId = entryId;
-    this.state = null;
     this.cards = new Set();
     this.searchCache = new Map();
     this._unsub = null;
     this._connecting = null;
+    this._delta = true;
+    // Last known state from the previous visit: cards show it at once (also offline), the
+    // subscription then sends only what changed since.
+    this._storeKey = `picnic-market:state:${entryId || ''}`;
+    const saved = readJSON(this._storeKey);
+    this.state = saved && saved.state && saved.hashes ? saved.state : null;
+    this._hashes = this.state ? saved.hashes : null;
   }
 
   attach(card, hass) {
@@ -67,14 +135,43 @@ class Hub {
     if (this._unsub || !this.hass?.connection) return;
     const msg = { type: `${DOMAIN}/subscribe` };
     if (this.entryId) msg.entry_id = this.entryId;
-    this._unsub = this.hass.connection.subscribeMessage((state) => {
-      this.state = state;
-      this.cards.forEach((c) => c.picnicState(state));
-    }, msg);
-    this._unsub.catch((err) => {
-      this._unsub = null;
+    if (this._delta) {
+      msg.delta = true;
+      if (this._hashes) msg.known = this._hashes;
+    }
+    const unsub = this.hass.connection.subscribeMessage((update) => this._receive(update), msg);
+    this._unsub = unsub;
+    unsub.catch((err) => {
+      if (this._unsub === unsub) this._unsub = null;
+      // Integration not restarted after an update: it does not know `delta` yet.
+      if (this._delta && /invalid_format|extra keys/i.test(`${err?.code} ${err?.message}`)) {
+        this._delta = false;
+        this._connect();
+        return;
+      }
       this.cards.forEach((c) => c.picnicError && c.picnicError(err));
     });
+  }
+
+  /** Full snapshot (older integration) or an update with only the changed parts. */
+  _receive(update) {
+    let state;
+    if (!update.hashes) {
+      state = update;
+    } else {
+      const { hashes, pantry_patch: patch, ...parts } = update;
+      state = { ...(this.state || {}), ...parts };
+      if (patch) state.pantry = applyPatch(this.state?.pantry || [], patch);
+      this._hashes = hashes;
+    }
+    this.state = state;
+    this.cards.forEach((c) => c.picnicState(state));
+    if (update.hashes) this._save();
+  }
+
+  _save() {
+    clearTimeout(this._saveTimer);
+    this._saveTimer = setTimeout(() => writeJSON(this._storeKey, { state: this.state, hashes: this._hashes }), 1000);
   }
 
   call(type, data = {}) {
