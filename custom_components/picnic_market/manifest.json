@@ -6,6 +6,9 @@
     "frontend",
     "todo"
   ],
+  "categories": [
+    "productivity_information.shopping_groceries"
+  ],
   "codeowners": [
     "@Flakigel"
   ],
