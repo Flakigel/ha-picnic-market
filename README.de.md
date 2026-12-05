@@ -6,6 +6,21 @@ was ihr sowieso kauft – und Kühlschrank, Gefrierschrank und Vorratsschrank mi
 
 🇬🇧 [English README](README.md)
 
+## Über das Projekt
+
+Picnic Markt ist in einem ganz normalen Familienhaushalt entstanden: vier Leute, die Oma, ein Tablet an der Küchenwand –
+und eine Wocheneinkauf-Bestellung, die keiner auf dem Handy eintippen wollte. Also haben René
+([@Flakigel](https://github.com/Flakigel)) und **Claude**, die KI von Anthropic, sich zusammengesetzt und das gebaut,
+was wir selbst benutzen wollen: einen Supermarkt, durch den man mit dem Finger läuft, Angebote, die zu *unserem*
+Einkauf passen, und einen Kühlschrank, den man aufräumen kann, ohne ein einziges Wort zu tippen.
+
+Entwickelt wird es als **Team aus Mensch und KI**: René bringt das Haus, die Ideen und den Alltagstest mit;
+Claude schreibt den Großteil von Code, Tests und Dokumentation und prüft jede Änderung im echten Browser, bevor sie
+rausgeht. Alles hier läuft jeden Tag in unserem eigenen Home Assistant – was uns beim Frühstück nervt, wird verbessert.
+
+Unser Ziel ist einfach: **Das Einkaufen zu Hause mit Home Assistant leichter machen** – für uns und hoffentlich auch für dich.
+Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
+
 <p align="center"><img src="docs/images/market.png" width="820" alt="Der Markt von oben"></p>
 
 > Einkaufslisten auf dem Handy tippt keiner gern. Picnic Markt macht aus dem Bestellen etwas, das alle
@@ -57,3 +72,5 @@ Aktionen, Sensoren, Beispiele und Technik: siehe [englisches README](README.md#a
 
 Ein Gemeinschaftsprojekt – **keine offizielle Software von Picnic** und nicht von Picnic unterstützt.
 „Picnic“ ist eine Marke ihres Inhabers.
+
+MIT-Lizenz © Flakigel – mit ❤️ zu Hause gebaut von René und Claude.

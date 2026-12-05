@@ -11,6 +11,21 @@ with your finger.
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
+## About this project
+
+Picnic Market grew out of a real family home. Four people, a grandmother, a kitchen tablet on the wall –
+and a weekly grocery order that nobody wanted to type on a phone. So René ([@Flakigel](https://github.com/Flakigel))
+and **Claude**, Anthropic's AI, sat down together and built what we actually wanted to use: a supermarket you walk
+through with your finger, offers that match what *we* buy, and a fridge you can tidy up without typing a single word.
+
+It is developed as a **human + AI team**: René brings the house, the ideas and the everyday testing at home;
+Claude writes most of the code, the tests and the documentation, and checks every change in a real browser
+before it ships. Everything here runs in our own Home Assistant every day – if something annoys us at breakfast,
+it gets fixed.
+
+Our goal is simple: **make everyday shopping at home easier with Home Assistant** – for us, and hopefully for you too.
+Ideas, issues and pull requests are very welcome.
+
 <p align="center"><img src="docs/images/market.png" width="820" alt="The market seen from above"></p>
 
 > Typing shopping lists on a phone is no fun – so nobody does it. Picnic Market turns ordering into
@@ -173,4 +188,4 @@ integration; Picnic may change it at any time.
 
 ## License
 
-[MIT](LICENSE) © Flakigel
+[MIT](LICENSE) © Flakigel – made with ❤️ at home by René and Claude
