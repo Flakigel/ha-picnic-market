@@ -141,6 +141,59 @@ async def test_import_todo_list(hass: HomeAssistant, market_entry: MockConfigEnt
     assert (reis["location"], reis["compartment"]) == ("Vorrat", "Regal")
 
 
+async def test_import_understands_free_descriptions(hass: HomeAssistant, market_entry: MockConfigEntry) -> None:
+    market = market_entry.runtime_data
+    hass.config_entries.async_update_entry(
+        market_entry,
+        options={
+            **market_entry.options,
+            "locations": "Siemens: Fach 1, Fach 4, Tür\nObst & Co: Obstschale, Arbeitsplatte",
+        },
+    )
+    answer = {
+        "todo.alt": {
+            "items": [
+                {
+                    "summary": "Joghurt",
+                    "description": "2× · Siemens Fach 4 + Kühlschrank 2 · Milch & Butter",
+                    "status": "needs_action",
+                },
+                {"summary": "Bananen", "description": "ca. 8× · Obstschale · Obst & Gemüse", "status": "needs_action"},
+                {
+                    "summary": "Äpfel",
+                    "description": "mehrere · Obstschale (Haube) · Obst & Gemüse",
+                    "status": "needs_action",
+                },
+                {
+                    "summary": "Aufschnitt",
+                    "description": "mehrere · Siemens · Schubladen · Käse & Wurst · 🛒 bestellt",
+                    "status": "needs_action",
+                },
+            ]
+        }
+    }
+    with patch("homeassistant.core.ServiceRegistry.async_call", AsyncMock(return_value=answer)):
+        assert await market.async_import_todo("todo.alt") == 4
+    by_name = {i["name"]: i for i in market.data["pantry"]}
+    assert (by_name["Joghurt"]["location"], by_name["Joghurt"]["compartment"], by_name["Joghurt"]["qty"]) == (
+        "Siemens",
+        "Fach 4",
+        2,
+    )
+    assert (by_name["Bananen"]["location"], by_name["Bananen"]["compartment"], by_name["Bananen"]["qty"]) == (
+        "Obst & Co",
+        "Obstschale",
+        8,
+    )
+    assert by_name["Äpfel"]["compartment"] == "Obstschale" and by_name["Äpfel"]["note"] == "mehrere"
+    aufschnitt = by_name["Aufschnitt"]
+    assert (aufschnitt["category"], aufschnitt["status"], aufschnitt["note"]) == (
+        "Käse & Wurst",
+        "ordered",
+        "mehrere · Schubladen",
+    )
+
+
 async def test_scan_photo(hass: HomeAssistant, market_entry: MockConfigEntry) -> None:
     market = market_entry.runtime_data
     hass.config_entries.async_update_entry(

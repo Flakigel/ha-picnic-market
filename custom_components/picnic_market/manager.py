@@ -489,39 +489,45 @@ class PicnicMarket:
             "todo", "get_items", {"entity_id": entity_id}, blocking=True, return_response=True
         )
         items = (response or {}).get(entity_id, {}).get("items", [])
-        location_names = {loc["name"].lower(): loc for loc in self.locations}
+        locations = self.locations
         imported = 0
         for todo in items:
             name = (todo.get("summary") or "").strip()
             if not name or todo.get("status") == "completed":
                 continue
             values: dict[str, Any] = {"name": name, "location": location}
+            notes: list[str] = []
             for part in [p.strip() for p in (todo.get("description") or "").split("·")]:
+                low = part.lower()
                 if not part:
                     continue
-                if match := re.fullmatch(r"(\d+)\s*[×x]", part):
+                if match := re.fullmatch(r"(?:ca\.?\s*)?(\d+)\s*[×x]", part, re.IGNORECASE):
                     values["qty"] = int(match.group(1))
                 elif part.startswith("img:"):
                     values["image"] = part[4:]
                 elif part.startswith("picnic:"):
                     values["product_id"] = part[7:]
-                elif part.lower() in ("knapp", "low", "bijna op"):
+                elif low in ("knapp", "low", "bijna op"):
                     values["status"] = "low"
-                elif part.lower() in ("leer", "empty", "op"):
+                elif low in ("leer", "empty", "op"):
                     values["status"] = PANTRY_STATUS_EMPTY
-                elif "bestellt" in part.lower() or "ordered" in part.lower():
+                elif "bestellt" in low or "ordered" in low:
                     values["status"] = PANTRY_STATUS_ORDERED
-                elif part.lower() in location_names and not location:
-                    values["location"] = location_names[part.lower()]["name"]
-                elif values.get("location") and any(
-                    part.lower() == c.lower()
-                    for loc in self.locations
-                    if loc["name"] == values["location"]
-                    for c in loc["compartments"]
-                ):
-                    values["compartment"] = part
-                elif not values.get("category"):
+                elif place := _match_place(part, locations, values.get("location")):
+                    loc, comp = place
+                    if not location:
+                        values["location"] = loc
+                    if comp and not values.get("compartment"):
+                        values["compartment"] = comp
+                elif re.search(r"\d|mehrere|einige|several", low):
+                    notes.append(part)
+                else:
+                    # The last free text is the category ("… · Schubladen · Käse & Wurst").
+                    if values.get("category"):
+                        notes.append(values["category"])
                     values["category"] = part
+            if notes:
+                values["note"] = " · ".join(notes)
             self.pantry_add(values)
             imported += 1
         return imported
@@ -621,6 +627,27 @@ class PicnicMarket:
             "offers_updated": self.data["offers_updated"],
             "can_scan": bool(self.options.get(CONF_AI_TASK_ENTITY)),
         }
+
+
+def _match_place(part: str, locations: list[dict[str, Any]], current: str | None) -> tuple[str, str | None] | None:
+    """Find a configured place in a description part.
+
+    Understands "Fridge", "Fridge Shelf 2", "Shelf 2" (a compartment of the current or any place)
+    and descriptive suffixes like "Fruit bowl (lid)".
+    """
+    low = part.lower().split("(")[0].strip()
+    for loc in locations:
+        name = loc["name"].lower()
+        if low == name or low.startswith(name + " ") or low.startswith(name + "+"):
+            rest = low[len(name) :].strip()
+            comp = next((c for c in loc["compartments"] if rest.startswith(c.lower())), None)
+            return loc["name"], comp
+    ordered = sorted(locations, key=lambda loc: loc["name"] != current)
+    for loc in ordered:
+        for comp in loc["compartments"]:
+            if low == comp.lower():
+                return loc["name"], comp
+    return None
 
 
 def _items_from_ai(response: Any) -> list[dict[str, Any]]:
