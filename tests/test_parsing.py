@@ -81,3 +81,5 @@ def test_library_search_result_keeps_promotion_label() -> None:
     tiles = debug_tiles(result)
     assert tiles[0]["product"] == "s4000"
     assert "2 für 3€" in str(tiles[0]["tile"])
+    context = next(t["context"] for t in tiles if "context" in t)
+    assert context["product"] == "s4000" and context["mentions"]

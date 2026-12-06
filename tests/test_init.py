@@ -90,7 +90,7 @@ async def test_staples_and_offers(hass: HomeAssistant, market_entry: MockConfigE
     result = await hass.services.async_call(
         DOMAIN, "search", {"term": "Bananen", "debug": True}, blocking=True, return_response=True
     )
-    assert [t["product"] for t in result["raw_promotion_tiles"]] == ["s3002", "s3003"]
+    assert [t["product"] for t in result["raw_promotion_tiles"] if "tile" in t] == ["s3002", "s3003"]
     assert "-30%" in str(result["raw_promotion_tiles"][0]["tile"])
 
     await hass.services.async_call(DOMAIN, "exclude", {"product_id": "s100001"}, blocking=True)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 – 2026-12-06
+
+- The `debug` option of `picnic_market.search` also shows where a promoted product is mentioned in the page and what surrounds its tile.
+
 ## 0.1.7 – 2026-12-06
 
 - Offer labels and regular prices are read from the full Picnic tile again. The Picnic library hands out flattened results, and the tile with its label was lost on the way.

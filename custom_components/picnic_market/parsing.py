@@ -336,6 +336,40 @@ def similar(wanted: str, product_name: str) -> bool:
     return any(_same_word(kind, word) for kind in kinds for word in product_words)
 
 
+def _context(plain: Any, pid: str) -> dict[str, Any]:
+    """Where a product id shows up in a page: the dicts around its tile and every mention."""
+    around: list[dict[str, Any]] = []
+    mentions: list[str] = []
+
+    def scalars(node: dict[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for key, value in node.items():
+            if isinstance(value, (str, int, float, bool)):
+                out[key] = value[:200] if isinstance(value, str) else value
+            elif value:
+                out[key] = f"<{type(value).__name__} {len(value)}>"
+        return out
+
+    def visit(node: Any, path: str, parents: tuple[dict[str, Any], ...], depth: int = 0) -> None:
+        if depth > MAX_DEPTH:
+            return
+        if isinstance(node, dict):
+            unit = node.get("sellingUnit")
+            if isinstance(unit, dict) and unit.get("id") == pid and not around:
+                for level, parent in enumerate(reversed(parents[-6:]), start=1):
+                    around.append({"level_up": level, **scalars(parent)})
+            for key, value in node.items():
+                visit(value, f"{path}.{key}", (*parents, node), depth + 1)
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                visit(value, f"{path}[{index}]", parents, depth + 1)
+        elif isinstance(node, str) and pid in node and len(mentions) < 25:
+            mentions.append(f"{path[-90:]} = {node[:400]}")
+
+    visit(plain.get("raw", plain) if isinstance(plain, dict) else plain, "", ())
+    return {"product": pid, "around_tile": around, "mentions": mentions}
+
+
 def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict[str, Any]]:
     """Raw product tiles of a response, for finding out how Picnic marks a promotion.
 
@@ -388,6 +422,8 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
 
     has_units = '"sellingUnit"' in str(plain).replace("'", '"')
     visit(plain, ())
+    if tiles:
+        tiles.append({"context": _context(plain, tiles[0]["product"])})
     facets = [m.group(0)[:300] for m in RE_PROMO_FACET.finditer(str(plain))][:5]
     return [*tiles, {"promotion_facets": facets}] if facets else tiles
 
