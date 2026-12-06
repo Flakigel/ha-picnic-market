@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 – 2026-12-06
+
+- Product badges such as "Fettreduziert" no longer count as an offer.
+- Offers with only a crossed-out price get a label with the saving, e.g. "-25%".
+
 ## 0.1.9 – 2026-12-06
 
 - Offers show their label and the crossed-out regular price when Picnic draws them on the tile. Picnic's own list of promoted products decides what counts as an offer.

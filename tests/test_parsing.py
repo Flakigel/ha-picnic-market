@@ -114,3 +114,21 @@ def test_drawn_tile_gives_label_and_regular_price() -> None:
     assert (products["s50000"]["promo_price"], products["s50000"]["regular_price"]) == (1.99, 2.49)
     assert products["s50001"]["promo"] is False and products["s50001"].get("regular_price") is None
     assert products["s50002"]["promo"] is True and products["s50002"]["promo_label"] is None
+
+
+def test_real_picnic_tile_texts() -> None:
+    """Texts as Picnic DE really draws them (seen 2026-12-06)."""
+    from custom_components.picnic_market.parsing import promotion_from_wrapper
+
+    def drawn(*texts: str) -> dict:
+        return {"pml": {"component": {"children": [{"markdown": t} for t in texts]}}}
+
+    multi = promotion_from_wrapper(
+        drawn("2+1 gratis", "Alpenmilch", ">", "1.99", "Ritter Sport", "100g", "€19.90/kg"), 199
+    )
+    assert multi["promo_label"] == "2+1 gratis" and "regular_price" not in multi
+    crossed = promotion_from_wrapper(drawn("Mozzarella", "1.49", "1.99", "125g", "€11.92/kg"), 149)
+    assert (crossed["promo_price"], crossed["regular_price"], crossed["promo_label"]) == (1.49, 1.99, "-25%")
+    # "Fettreduziert" is a product property, not an offer.
+    plain = promotion_from_wrapper(drawn("Fettreduziert", "Gouda Leicht", "1.99", "200g", "€9.95/kg"), 199)
+    assert plain["promo"] is False and plain["promo_label"] is None

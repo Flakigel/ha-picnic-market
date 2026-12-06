@@ -26,7 +26,7 @@ RE_PROMO = re.compile(
     r"|\d+\s*(?:für|voor|pour|for)\s*\d+[.,]?\d*\s*€?"
     r"|[-–]\s?\d{1,2}\s?%"
     r"|\d{1,2}\s?%\s*(?:rabatt|günstiger|sparen|reduziert|korting|off|de réduction|remise)"
-    r"|gratis|angebot|aktion|aanbieding|actie|promo|statt\s*\d|sparpreis|reduziert|deal|bonus)",
+    r"|\b(?:gratis|angebot|aktion|aanbieding|actie|promo|sparpreis|reduziert|deal|bonus)\b|statt\s*\d)",
     re.IGNORECASE,
 )
 # Picnic marks promoted products in the search facets, e.g. ``promotion.promoted: [s1, s2]``.
@@ -216,6 +216,9 @@ def promotion_from_wrapper(wrapper: dict[str, Any], price_cents: int | None) -> 
         if higher:
             info["promo_price"] = round(price_cents / 100, 2)
             info["regular_price"] = round(higher[0] / 100, 2)
+            if not label:
+                # Picnic only crosses out the old price; say how much that is.
+                info["promo_label"] = f"-{round((1 - price_cents / higher[0]) * 100)}%"
     return info
 
 
