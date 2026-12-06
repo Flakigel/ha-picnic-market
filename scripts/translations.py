@@ -27,6 +27,13 @@ SERVICES = {
                 ("Maximum results", "Höchstens Treffer"),
                 ("How many products to return.", "Wie viele Produkte zurückkommen."),
             ),
+            "debug": (
+                ("Raw offer data", "Rohdaten zu Angeboten"),
+                (
+                    "Also returns the raw Picnic data of the hits that count as offers. For bug reports.",
+                    "Liefert zusätzlich die Picnic-Rohdaten der Treffer, die als Angebot zählen. Für Fehlerberichte.",
+                ),
+            ),
         },
     ),
     "add_to_cart": (

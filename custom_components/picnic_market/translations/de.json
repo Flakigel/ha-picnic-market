@@ -117,6 +117,10 @@
           "name": "Höchstens Treffer",
           "description": "Wie viele Produkte zurückkommen."
         },
+        "debug": {
+          "name": "Rohdaten zu Angeboten",
+          "description": "Liefert zusätzlich die Picnic-Rohdaten der Treffer, die als Angebot zählen. Für Fehlerberichte."
+        },
         "config_entry_id": {
           "name": "Picnic-Markt-Eintrag",
           "description": "Nur nötig bei mehr als einem Picnic-Konto."

@@ -271,6 +271,101 @@ def short_name(name: str) -> str:
     return " ".join(cleaned.split()[:6]) or name
 
 
+RE_WORD = re.compile(r"[a-zäöüßàâçéèêëîïôûùœ]{4,}", re.IGNORECASE)
+# Words that describe a product but do not say what it is.
+FILLER_WORDS = frozenset(
+    [
+        "frische",
+        "frischer",
+        "frisch",
+        "original",
+        "natur",
+        "extra",
+        "classic",
+        "klassik",
+        "festkochend",
+        "mehligkochend",
+        "scheiben",
+        "freiland",
+        "bodenhaltung",
+        "stuck",
+        "ungesalzen",
+        "gesalzen",
+        "mini",
+        "kleine",
+        "große",
+        "fresh",
+        "verse",
+        "frais",
+    ]
+)
+
+
+_UMLAUTS = str.maketrans("äöü", "aou")
+
+
+def _words(name: str) -> list[str]:
+    words = RE_WORD.findall(RE_QUANTITY.sub(" ", name or ""))
+    # Fold umlauts so that "Äpfel" and "Apfel" are the same word.
+    return [w.lower().translate(_UMLAUTS) for w in words]
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Same thing in two spellings: plural forms and compounds that end in the word."""
+    short, long = sorted((a, b), key=len)
+    stem = short[:-1] if len(short) > 4 and short[-1] in "elns" else short
+    if long.endswith(short) or long.endswith(stem):
+        return True  # "Paprika" – "Spitzpaprika"
+    return long.startswith(stem) and len(long) - len(stem) <= 2  # "Tomate" – "Tomaten", not "Bananenchips"
+
+
+def similar(wanted: str, product_name: str) -> bool:
+    """True if a product is the same kind of thing as a generic staple name.
+
+    "Bananen" matches "Bio Bananen", but not "Mango" or "Bananenchips", which Picnic also
+    lists when you search for bananas.
+    """
+    wanted_words = _words(wanted)
+    kinds = [w for w in wanted_words if w not in FILLER_WORDS] or wanted_words
+    product_words = _words(product_name)
+    return any(_same_word(kind, word) for kind in kinds for word in product_words)
+
+
+def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict[str, Any]]:
+    """Raw product tiles of a response, for finding out how Picnic marks a promotion.
+
+    Long strings and image ids are cut so the result stays small enough to read.
+    """
+
+    def trim(node: Any, depth: int = 0) -> Any:
+        if depth > 12:
+            return "…"
+        if isinstance(node, dict):
+            return {k: trim(v, depth + 1) for k, v in node.items() if v not in (None, "", [], {})}
+        if isinstance(node, list):
+            return [trim(v, depth + 1) for v in node[:12]]
+        if isinstance(node, str) and len(node) > 160:
+            return node[:160] + "…"
+        return node
+
+    plain = to_plain(data)
+    promo = {p["id"] for p in parse_products(plain) if p.get("promo")}
+    tiles: list[dict[str, Any]] = []
+    for node in _walk(plain):
+        if len(tiles) >= limit:
+            break
+        if not isinstance(node, dict):
+            continue
+        unit = node.get("sellingUnit")
+        if not isinstance(unit, dict) or not isinstance(unit.get("id"), str):
+            continue
+        if promo_only and unit["id"] not in promo:
+            continue
+        tiles.append(trim(node))
+    facets = [m.group(0)[:300] for m in RE_PROMO_FACET.finditer(str(plain))][:5]
+    return [*tiles, {"promotion_facets": facets}] if facets else tiles
+
+
 def is_medicine(name: str | None) -> bool:
     """True for pharmacy products that never belong in staples or offers."""
     return bool(name) and bool(RE_MEDICINE.search(name or ""))

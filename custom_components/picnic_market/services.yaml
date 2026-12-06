@@ -11,6 +11,10 @@ search:
         number:
           min: 1
           max: 40
+    debug:
+      default: false
+      selector:
+        boolean:
           mode: box
     config_entry_id: &entry
       selector:

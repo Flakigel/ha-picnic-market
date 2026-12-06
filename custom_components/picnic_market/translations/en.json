@@ -117,6 +117,10 @@
           "name": "Maximum results",
           "description": "How many products to return."
         },
+        "debug": {
+          "name": "Raw offer data",
+          "description": "Also returns the raw Picnic data of the hits that count as offers. For bug reports."
+        },
         "config_entry_id": {
           "name": "Picnic Market entry",
           "description": "Only needed with more than one Picnic account."

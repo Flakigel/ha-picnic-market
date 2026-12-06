@@ -23,5 +23,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Flakigel/ha-picnic-market/issues",
   "requirements": [],
-  "version": "0.1.3"
+  "version": "0.1.4"
 }

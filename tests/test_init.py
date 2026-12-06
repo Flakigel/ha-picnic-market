@@ -79,6 +79,19 @@ async def test_staples_and_offers(hass: HomeAssistant, market_entry: MockConfigE
     result = await hass.services.async_call(DOMAIN, "check_offers", {}, blocking=True, return_response=True)
     assert "s3001" in [o["id"] for o in result["offers"]]
 
+    # Other fruit that Picnic lists next to the bananas is not an offer for bananas.
+    picnic_client.search.return_value = search_page(
+        tile("s3000", "Bananen", 199),
+        tile("s3002", "Mango", 169, promo="-30%"),
+        tile("s3003", "Bananenchips", 188, promo="-10%"),
+    )
+    result = await hass.services.async_call(DOMAIN, "check_offers", {}, blocking=True, return_response=True)
+    assert not {"s3002", "s3003"} & {o["id"] for o in result["offers"]}
+    result = await hass.services.async_call(
+        DOMAIN, "search", {"term": "Bananen", "debug": True}, blocking=True, return_response=True
+    )
+    assert [t["sellingUnit"]["id"] for t in result["raw_promotion_tiles"]] == ["s3002", "s3003"]
+
     await hass.services.async_call(DOMAIN, "exclude", {"product_id": "s100001"}, blocking=True)
     await hass.async_block_till_done()
     assert "s100001" not in [o["id"] for o in market_entry.runtime_data.data["offers"]]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 – 2026-12-06
+
+- Offers for generic staples must be the same kind of product: bananas no longer show an offer on mango or banana chips.
+- `picnic_market.search` has a `debug` option that also returns the raw Picnic data of the hits counted as offers.
+
 ## 0.1.3 – 2026-12-06
 
 Faster and lighter on mobile data:

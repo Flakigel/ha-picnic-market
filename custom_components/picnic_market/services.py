@@ -24,6 +24,7 @@ SEARCH_SCHEMA = vol.Schema(
         **_ENTRY,
         vol.Required("term"): cv.string,
         vol.Optional("limit", default=12): vol.All(vol.Coerce(int), vol.Range(min=1, max=MAX_SEARCH_RESULTS)),
+        vol.Optional("debug", default=False): cv.boolean,
     }
 )
 ADD_SCHEMA = vol.All(
@@ -120,7 +121,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def search(call: ServiceCall) -> ServiceResponse:
         products = await market(call).async_search(call.data["term"], call.data["limit"])
-        return {"term": call.data["term"], "count": len(products), "products": products}
+        result: dict[str, Any] = {"term": call.data["term"], "count": len(products), "products": products}
+        if call.data["debug"]:
+            result["raw_promotion_tiles"] = market(call).debug_search()
+        return result
 
     async def add_to_cart(call: ServiceCall) -> ServiceResponse:
         return await market(call).async_add_to_cart(

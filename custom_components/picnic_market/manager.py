@@ -37,7 +37,7 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
-from .parsing import cart_summary, is_medicine, parse_products, short_name
+from .parsing import cart_summary, debug_tiles, is_medicine, parse_products, short_name, similar
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +66,7 @@ class PicnicMarket:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry.entry_id}")
         self.data: dict[str, Any] = {}
         self._lock = asyncio.Lock()
+        self.last_search_raw: Any = None
         self._listeners: set[Callable[[], None]] = set()
 
     # ------------------------------------------------------------------ setup
@@ -149,6 +150,7 @@ class PicnicMarket:
         if not term:
             return []
         raw = await self._run(self._client().search, term)
+        self.last_search_raw = raw
         products = parse_products(raw, self.country)[:limit]
         excluded = set(self.data["excluded"])
         staple_ids = {s.get("product_id") or s["id"] for s in self.data["staples"]}
@@ -343,6 +345,10 @@ class PicnicMarket:
         self.async_changed()
         return excluded_ids
 
+    def debug_search(self, limit: int = 3) -> list[dict[str, Any]]:
+        """Raw tiles of the last search that count as promoted (for bug reports)."""
+        return debug_tiles(self.last_search_raw, limit)
+
     # ----------------------------------------------------------------- offers
     async def async_check_offers(self, maximum: int = 60) -> dict[str, Any]:
         """Look up every staple and keep the ones Picnic currently promotes."""
@@ -367,7 +373,13 @@ class PicnicMarket:
                         for key in ("image", "unit", "price"):
                             if not staple.get(key) and best.get(key):
                                 staple[key] = best[key]
-                    candidates = [p for p in products[:6] if p.get("promo") and p["id"] not in excluded]
+                    candidates = [
+                        p
+                        for p in products[:6]
+                        if p.get("promo")
+                        and p["id"] not in excluded
+                        and (p["id"] == staple.get("product_id") or similar(staple["name"], p["name"]))
+                    ]
                 else:
                     hit = next((p for p in products if p["id"] == staple["id"]), None)
                     if hit:
