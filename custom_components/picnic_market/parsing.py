@@ -42,7 +42,9 @@ RE_MEDICINE = re.compile(
 )
 RE_QUANTITY = re.compile(r"\b\d+[.,]?\d*\s*(g|kg|ml|l|cl|stück|st|stuks|pcs|x)\b", re.IGNORECASE)
 
-MAX_DEPTH = 16
+MAX_DEPTH = 48
+# Keys that hold text a customer reads on a tile.
+LABEL_KEYS = ("text", "markdown", "label", "title")
 
 
 def to_plain(obj: Any, depth: int = 0) -> Any:
@@ -63,13 +65,13 @@ def to_plain(obj: Any, depth: int = 0) -> Any:
     raw = getattr(obj, "raw", None)
     if isinstance(raw, dict):
         result.update(to_plain(raw, depth + 1))
-    dump = getattr(obj, "model_dump", None)
-    if callable(dump):
-        try:
-            for key, value in dump().items():
-                result.setdefault(key, to_plain(value, depth + 1))
-        except Exception:
-            pass
+    fields = getattr(type(obj), "model_fields", None)
+    if isinstance(fields, dict):
+        # Walk the fields themselves, not model_dump(): nested models keep their ``raw``
+        # payload that way (the full tile with its promotion label, for search results).
+        for key in fields:
+            if key != "raw":
+                result.setdefault(key, to_plain(getattr(obj, key, None), depth + 1))
     elif hasattr(obj, "__dict__"):
         for key, value in vars(obj).items():
             if not key.startswith("_") and not callable(value):
@@ -121,7 +123,10 @@ def _prices(node: Any) -> set[int]:
     for sub in _walk(node):
         if isinstance(sub, dict):
             for key, value in sub.items():
-                if "price" in key.lower() and isinstance(value, (int, float)) and not isinstance(value, bool):
+                low = key.lower()
+                if any(word in low for word in ("unit", "per", "deposit", "pfand", "range")):
+                    continue  # price per kg, deposit: not a second price of the product
+                if "price" in low and isinstance(value, (int, float)) and not isinstance(value, bool):
                     cents = int(value)
                     if 0 < cents < 100_000:
                         found.add(cents)
@@ -160,7 +165,7 @@ def promoted_ids(data: Any) -> set[str]:
 
 def promotion_from_tile(tile: dict[str, Any]) -> dict[str, Any]:
     """Promotion hints of one product tile: label, offer price and regular price."""
-    label = next((t.strip() for t in _strings(tile) if RE_PROMO.search(t)), None)
+    label = next((t.strip() for t in _strings(tile, LABEL_KEYS, limit=80) if RE_PROMO.search(t)), None)
     prices = _prices(tile)
     info: dict[str, Any] = {"promo": bool(label) or len(prices) > 1, "promo_label": label}
     if tile.get("price_ranges"):
@@ -338,7 +343,7 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
     """
 
     def trim(node: Any, depth: int = 0) -> Any:
-        if depth > 12:
+        if depth > 30:
             return "…"
         if isinstance(node, dict):
             return {k: trim(v, depth + 1) for k, v in node.items() if v not in (None, "", [], {})}
@@ -358,8 +363,13 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
         if depth > MAX_DEPTH or len(seen) >= len(wanted):
             return
         if isinstance(node, dict):
+            unit = node.get("sellingUnit")
+            if isinstance(unit, dict) and unit.get("id") in wanted and unit["id"] not in seen:
+                seen.add(unit["id"])
+                tiles.append({"product": unit["id"], "tile": trim(node)})
+                return
             pid = node.get("id") or node.get("selling_unit_id") or node.get("sellingUnitId") or node.get("product_id")
-            if isinstance(pid, str) and pid in wanted and pid not in seen:
+            if isinstance(pid, str) and pid in wanted and pid not in seen and not has_units:
                 seen.add(pid)
                 # The tile around the product: the widest of the three dicts above it that stays small.
                 dicts = [x for x in parents if isinstance(x, dict)][-3:]
@@ -376,6 +386,7 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
             for value in node:
                 visit(value, (*parents, node), depth + 1)
 
+    has_units = '"sellingUnit"' in str(plain).replace("'", '"')
     visit(plain, ())
     facets = [m.group(0)[:300] for m in RE_PROMO_FACET.finditer(str(plain))][:5]
     return [*tiles, {"promotion_facets": facets}] if facets else tiles

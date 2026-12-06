@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 – 2026-12-06
+
+- Offer labels and regular prices are read from the full Picnic tile again. The Picnic library hands out flattened results, and the tile with its label was lost on the way.
+
 ## 0.1.6 – 2026-12-06
 
 - Fixed the description of the `search` action (`services.yaml`), which failed the hassfest check since 0.1.4.

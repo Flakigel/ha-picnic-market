@@ -51,3 +51,33 @@ def test_helpers() -> None:
     assert short_name("Gut&Günstig Penne (Hartweizen) 500 g") == "Gut&Günstig Penne"
     assert is_medicine("Ibuprofen 400 Tabletten")
     assert not is_medicine("Milch")
+
+
+def test_library_search_result_keeps_promotion_label() -> None:
+    """The Picnic library flattens tiles; the label lives in the raw tile, deep in the page."""
+    from python_picnic_api2.models.search import SearchResult
+
+    from custom_components.picnic_market.parsing import debug_tiles
+
+    promo_tile = {
+        "type": "SELLING_UNIT_TILE",
+        "sellingUnit": {"id": "s4000", "name": "Ritter Sport Nugat", "display_price": 199, "unit_quantity": "100g"},
+        "content": {"child": {"children": [{"child": {"markdown": "2 für 3€"}}]}},
+    }
+    plain_tile = {
+        "type": "SELLING_UNIT_TILE",
+        "sellingUnit": {"id": "s4001", "name": "Milka Alpenmilch", "display_price": 149, "unit_quantity": "90g"},
+    }
+    child: dict = {"children": [promo_tile, plain_tile]}
+    for _ in range(25):  # real pages nest their tiles far deeper than the model fields
+        child = {"child": child}
+    result = SearchResult.from_page({"body": {"child": child}})
+
+    products = {p["id"]: p for p in parse_products(result)}
+    assert list(products) == ["s4000", "s4001"]
+    assert products["s4000"]["promo"] is True
+    assert products["s4000"]["promo_label"] == "2 für 3€"
+    assert products["s4001"]["promo"] is False
+    tiles = debug_tiles(result)
+    assert tiles[0]["product"] == "s4000"
+    assert "2 für 3€" in str(tiles[0]["tile"])
