@@ -176,6 +176,49 @@ def promotion_from_tile(tile: dict[str, Any]) -> dict[str, Any]:
     return info
 
 
+RE_MARKUP = re.compile(r"#\(#?[0-9A-Fa-f]{3,8}\)|[#*_~]+")
+RE_MONEY = re.compile(r"(?<![\d.,])(\d{1,3})[.,](\d{2})(?!\d)")
+RE_PER_UNIT = re.compile(r"/|\bpro\b|\bje\b|\bper\b", re.IGNORECASE)
+
+
+def _texts(node: Any, limit: int = 300) -> list[str]:
+    """Every text a tile shows (markdown, text, label), with Picnic's colour markup removed."""
+    out: list[str] = []
+    for sub in _walk(node):
+        if len(out) >= limit:
+            break
+        if isinstance(sub, dict):
+            for key, value in sub.items():
+                if key in LABEL_KEYS and isinstance(value, str) and 0 < len(value) < 600:
+                    cleaned = " ".join(RE_MARKUP.sub(" ", value).split())
+                    if cleaned:
+                        out.append(cleaned)
+    return out
+
+
+def promotion_from_wrapper(wrapper: dict[str, Any], price_cents: int | None) -> dict[str, Any]:
+    """Promotion hints from the drawn tile (``pml``) that Picnic puts around a product.
+
+    The product data itself carries one price only. A label ("2 für 3 €", "-20%") and the
+    crossed-out regular price exist only as text in the drawing.
+    """
+    texts = _texts(wrapper.get("pml"))
+    label = next((t for t in texts if RE_PROMO.search(t) and len(t) <= 40), None)
+    info: dict[str, Any] = {"promo": bool(label), "promo_label": label}
+    if price_cents:
+        higher = sorted(
+            cents
+            for text in texts
+            if not RE_PER_UNIT.search(text)
+            for euros, rest in RE_MONEY.findall(text)
+            if price_cents < (cents := int(euros) * 100 + int(rest)) <= price_cents * 4
+        )
+        if higher:
+            info["promo_price"] = round(price_cents / 100, 2)
+            info["regular_price"] = round(higher[0] / 100, 2)
+    return info
+
+
 def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
     """Collect all product tiles of a search, delivery or cart response, in order."""
     plain = to_plain(data)
@@ -183,6 +226,8 @@ def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
     order: list[str] = []
     # Promotion labels usually sit next to the product data in the surrounding tile.
     tile_promos: dict[str, dict[str, Any]] = {}
+    # What the drawn tile says about a product (label, crossed-out price).
+    drawn: dict[str, dict[str, Any]] = {}
 
     for node in _walk(plain):
         if not isinstance(node, dict):
@@ -192,6 +237,11 @@ def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
             info = promotion_from_tile(node)
             if info["promo"]:
                 tile_promos[unit["id"]] = info
+        content = node.get("content")
+        inner = content.get("sellingUnit") if isinstance(content, dict) else None
+        if isinstance(inner, dict) and isinstance(inner.get("id"), str) and isinstance(node.get("pml"), dict):
+            price_cents = inner.get("display_price") if isinstance(inner.get("display_price"), int) else None
+            drawn.setdefault(inner["id"], promotion_from_wrapper(node, price_cents))
         pid = node.get("id") or node.get("selling_unit_id") or node.get("sellingUnitId") or node.get("product_id")
         if not isinstance(pid, str) or not RE_PRODUCT_ID.match(pid):
             continue
@@ -236,6 +286,14 @@ def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
             product.update(tile_promos[pid])
         if pid in facet:
             product["promo"] = True
+        info = drawn.get(pid)
+        if info and (product.get("promo") or (not facet and info["promo"])):
+            # The facet is Picnic's own list of offers; where it exists, the drawing only adds
+            # label and regular price to those products and never creates an offer by itself.
+            product["promo"] = True
+            for key in ("promo_label", "promo_price", "regular_price"):
+                if product.get(key) is None and info.get(key) is not None:
+                    product[key] = info[key]
         result.append(product)
     return result
 
@@ -397,6 +455,13 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
         if depth > MAX_DEPTH or len(seen) >= len(wanted):
             return
         if isinstance(node, dict):
+            content = node.get("content")
+            inner = content.get("sellingUnit") if isinstance(content, dict) else None
+            if isinstance(inner, dict) and inner.get("id") in wanted and inner["id"] not in seen and "pml" in node:
+                seen.add(inner["id"])
+                shown = {k: v for k, v in node.items() if k != "analytics"}
+                tiles.append({"product": inner["id"], "texts": _texts(node.get("pml"))[:40], "tile": trim(shown)})
+                return
             unit = node.get("sellingUnit")
             if isinstance(unit, dict) and unit.get("id") in wanted and unit["id"] not in seen:
                 seen.add(unit["id"])

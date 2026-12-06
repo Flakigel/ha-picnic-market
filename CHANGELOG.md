@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 – 2026-12-06
+
+- Offers show their label and the crossed-out regular price when Picnic draws them on the tile. Picnic's own list of promoted products decides what counts as an offer.
+
 ## 0.1.8 – 2026-12-06
 
 - The `debug` option of `picnic_market.search` also shows where a promoted product is mentioned in the page and what surrounds its tile.

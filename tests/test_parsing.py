@@ -83,3 +83,34 @@ def test_library_search_result_keeps_promotion_label() -> None:
     assert "2 für 3€" in str(tiles[0]["tile"])
     context = next(t["context"] for t in tiles if "context" in t)
     assert context["product"] == "s4000" and context["mentions"]
+
+
+def test_drawn_tile_gives_label_and_regular_price() -> None:
+    """Picnic draws label and crossed-out price around the product; its facet says what is on offer."""
+
+    def wrapper(pid: str, name: str, price: int, *texts: str) -> dict:
+        return {
+            "type": "PML",
+            "id": f"selling-unit-{pid}-tile",
+            "content": {"type": "SELLING_UNIT_TILE", "sellingUnit": {"id": pid, "name": name, "display_price": price}},
+            "pml": {"component": {"children": [{"markdown": text} for text in texts]}},
+        }
+
+    page = {
+        "body": {
+            "child": {
+                "state": {"sellingUnitIdsByFacetIds": "'promotion.promoted': ['s50000', 's50002']"},
+                "children": [
+                    wrapper("s50000", "Ritter Sport Nugat", 199, "#(#333333)1.99#", "~~2.49~~", "#(#D9001A)-20%#"),
+                    wrapper("s50001", "Milka Alpenmilch", 149, "1.49", "14.90 €/kg"),
+                    wrapper("s50002", "Lindt Excellence", 299, "2.99"),
+                ],
+            }
+        }
+    }
+    products = {p["id"]: p for p in parse_products(page)}
+    assert products["s50000"]["promo"] is True
+    assert products["s50000"]["promo_label"] == "-20%"
+    assert (products["s50000"]["promo_price"], products["s50000"]["regular_price"]) == (1.99, 2.49)
+    assert products["s50001"]["promo"] is False and products["s50001"].get("regular_price") is None
+    assert products["s50002"]["promo"] is True and products["s50002"]["promo_label"] is None
