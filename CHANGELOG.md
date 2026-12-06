@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 – 2026-12-06
+
+- Fixed the description of the `search` action (`services.yaml`), which failed the hassfest check since 0.1.4.
+
 ## 0.1.5 – 2026-12-06
 
 - The `debug` option of `picnic_market.search` returns the tile around each promoted product, whatever shape Picnic sends.
