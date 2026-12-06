@@ -349,19 +349,34 @@ def debug_tiles(data: Any, limit: int = 3, promo_only: bool = True) -> list[dict
         return node
 
     plain = to_plain(data)
-    promo = {p["id"] for p in parse_products(plain) if p.get("promo")}
+    promo = [p["id"] for p in parse_products(plain) if p.get("promo") or not promo_only]
+    wanted = set(promo[:limit])
     tiles: list[dict[str, Any]] = []
-    for node in _walk(plain):
-        if len(tiles) >= limit:
-            break
-        if not isinstance(node, dict):
-            continue
-        unit = node.get("sellingUnit")
-        if not isinstance(unit, dict) or not isinstance(unit.get("id"), str):
-            continue
-        if promo_only and unit["id"] not in promo:
-            continue
-        tiles.append(trim(node))
+    seen: set[str] = set()
+
+    def visit(node: Any, parents: tuple[Any, ...], depth: int = 0) -> None:
+        if depth > MAX_DEPTH or len(seen) >= len(wanted):
+            return
+        if isinstance(node, dict):
+            pid = node.get("id") or node.get("selling_unit_id") or node.get("sellingUnitId") or node.get("product_id")
+            if isinstance(pid, str) and pid in wanted and pid not in seen:
+                seen.add(pid)
+                # The tile around the product: the widest of the three dicts above it that stays small.
+                dicts = [x for x in parents if isinstance(x, dict)][-3:]
+                tile = trim(node)
+                for candidate in reversed(dicts):
+                    trimmed = trim(candidate)
+                    if len(str(trimmed)) > 5000:
+                        break
+                    tile = trimmed
+                tiles.append({"product": pid, "tile": tile})
+            for value in node.values():
+                visit(value, (*parents, node), depth + 1)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value, (*parents, node), depth + 1)
+
+    visit(plain, ())
     facets = [m.group(0)[:300] for m in RE_PROMO_FACET.finditer(str(plain))][:5]
     return [*tiles, {"promotion_facets": facets}] if facets else tiles
 
