@@ -188,7 +188,7 @@ const CSS = `
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
   .pill.back { min-height:46px; padding:10px 18px 10px 14px; font-size:16px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
-  .backbtn { position:absolute; left:14px; bottom:14px; z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
+  .backbtn { position:absolute; left:14px; bottom:calc(14px + var(--lift, 0px)); z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
     background:var(--primary-color,#03a9f4); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.35); }
   .scrolled .backbtn { opacity:.94; pointer-events:auto; }
   .backbtn:active, .pill.back:active { transform:scale(.94); }
@@ -254,7 +254,7 @@ const CSS = `
 const COUNTERS = ['meat', 'fish', 'cheese'];
 
 export class PicnicMarketCard extends PicnicBaseCard {
-  static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
+  static defaults() { return { title: '', height: 'calc(100dvh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
   static getConfigElement() { return document.createElement('picnic-market-card-editor'); }
   static getStubConfig() { return { title: '' }; }
   getCardSize() { return 12; }
@@ -349,9 +349,29 @@ export class PicnicMarketCard extends PicnicBaseCard {
     super.connectedCallback();
     this._pop = this._pop || (() => this._onPop());
     window.addEventListener('popstate', this._pop);
+    // The cart must stay in sight: when the card is taller than the screen and the page scrolls,
+    // cart, back button, toast and sheets are lifted to the visible lower edge.
+    this._pin = this._pin || (() => { if (!this._pinRaf) this._pinRaf = requestAnimationFrame(() => { this._pinRaf = 0; this._pinNow(); }); });
+    window.addEventListener('scroll', this._pin, { capture: true, passive: true });
+    window.addEventListener('resize', this._pin, { passive: true });
+    window.visualViewport?.addEventListener('resize', this._pin);
+    window.visualViewport?.addEventListener('scroll', this._pin);
+    this._pin();
   }
 
-  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; window.removeEventListener('popstate', this._pop); this._hist = false; }
+  _pinNow() {
+    const box = this._box;
+    if (!box || !this.isConnected) return;
+    const r = box.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const lift = Math.max(0, Math.min(Math.round(r.bottom - bottom), r.height - 150));
+    if (lift !== this._lift) { this._lift = lift; box.style.setProperty('--lift', `${lift}px`); }
+  }
+
+  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; window.removeEventListener('popstate', this._pop); this._hist = false;
+    window.removeEventListener('scroll', this._pin, { capture: true }); window.removeEventListener('resize', this._pin);
+    window.visualViewport?.removeEventListener('resize', this._pin); window.visualViewport?.removeEventListener('scroll', this._pin); }
 
   // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
   _take(p, el) {
