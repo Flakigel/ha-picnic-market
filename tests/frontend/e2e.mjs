@@ -44,8 +44,9 @@ const mouseDrag = async (page, from, to) => {
   ok(!overlap, 'market: nothing on the floor overlaps');
   ok((await market.locator('.checkout .n').textContent()) === '4', 'market: checkout shows the cart count');
   if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market.png` });
+  ok(await market.locator('.walker').count() === 2, 'market: customers stroll through the aisles');
   await market.locator('[data-dept="dairy"]').click();
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(1200);
   ok(await market.locator('.board').count() >= 4, 'market: dairy aisle has shelves');
   ok(await market.locator('.board .p:not(.placeholder)').count() > 2, 'market: shelves are filled from the search');
   if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market-aisle.png` });
@@ -65,6 +66,15 @@ const mouseDrag = async (page, from, to) => {
   await market.locator('#q').fill('Spaghetti'); await market.locator('#q').press('Enter');
   await page.waitForTimeout(400);
   ok(await market.locator('[data-jump="pasta"]').count() === 1, 'market: search shows where the product lies');
+  await page.evaluate(() => { const c = document.getElementById('market'); c.setConfig({ height: '700px', animations: false }); c.hass = window.__hass; });
+  await market.locator('#back').click();
+  await page.waitForTimeout(150);
+  ok(await market.locator('.walker').count() === 0 && await market.locator('.plan.live').count() === 0, 'market: animations can be switched off');
+  await market.locator('[data-dept="cheese"]').click();
+  await page.waitForTimeout(60);
+  ok(await market.locator('.board').count() >= 1, 'market: without animations a department opens at once');
+  await market.locator('#q').fill('Spaghetti'); await market.locator('#q').press('Enter');
+  await page.waitForTimeout(400);
   ok((await market.locator('[data-jump="pasta"]').textContent()).includes('Gang 3'), 'market: search names the aisle');
   await market.locator('#back').click();
   await page.waitForTimeout(150);

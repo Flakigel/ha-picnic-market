@@ -26,7 +26,7 @@ export const STRINGS = {
     pantry_empty: 'Empty – add something with + or a photo.',
     one_less: '{name}: {n} left', used_up: '{name} is used up', ed_locations: 'Places (empty = all)',
     // editor
-    ed_title: 'Title', ed_height: 'Height (CSS, e.g. 80vh)', ed_hidden: 'Hidden departments', ed_per_shelf: 'Products per shelf',
+    ed_title: 'Title', ed_height: 'Height (CSS, e.g. 80vh)', ed_hidden: 'Hidden departments', ed_per_shelf: 'Products per shelf', ed_animations: 'Animations (switch off on slow displays)',
     ed_location: 'Place (empty = all)', ed_tabs: 'Show tabs', ed_entry: 'Picnic Market entry (only with several accounts)',
   },
   de: {
@@ -54,7 +54,7 @@ export const STRINGS = {
     scan_done: '{n} Produkte erkannt', drag_hint: 'Festhalten: umräumen, aussortieren, nachbestellen · wischen → eins weniger · wischen ← in den Wagen',
     pantry_empty: 'Leer – mit + oder per Foto etwas eintragen.',
     one_less: '{name}: noch {n}', used_up: '{name} ist aufgebraucht', ed_locations: 'Orte (leer = alle)',
-    ed_title: 'Titel', ed_height: 'Höhe (CSS, z. B. 80vh)', ed_hidden: 'Ausgeblendete Abteilungen', ed_per_shelf: 'Produkte pro Regalboden',
+    ed_title: 'Titel', ed_height: 'Höhe (CSS, z. B. 80vh)', ed_hidden: 'Ausgeblendete Abteilungen', ed_per_shelf: 'Produkte pro Regalboden', ed_animations: 'Animationen (auf langsamen Displays abschalten)',
     ed_location: 'Ort (leer = alle)', ed_tabs: 'Reiter zeigen', ed_entry: 'Picnic-Markt-Eintrag (nur bei mehreren Konten)',
   },
 };

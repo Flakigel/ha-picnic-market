@@ -48,11 +48,11 @@ async function record(name, query, viewport, script) {
 
 // 1) Market: walk to the dairy fridge, drag yoghurt-like product into the cart, tap another one.
 await record('demo-market', '?cards=market&h=700px', { width: 420, height: 700 }, async ({ page, shot, center, glide }) => {
-  await shot(8);
+  for (let i = 0; i < 14; i++) { await page.waitForTimeout(60); await shot(); } // life in the market
   await glide(await center('#market >> [data-dept="dairy"]'), 10);
   await page.mouse.down(); await shot(2); await page.mouse.up();
-  for (let i = 0; i < 6; i++) { await page.waitForTimeout(50); await shot(); } // the cart drives to the fridge
-  await page.waitForTimeout(500); await shot(8);
+  for (let i = 0; i < 9; i++) { await page.waitForTimeout(30); await shot(); } // the cart drives to the fridge, the floor zooms in
+  await page.waitForTimeout(400); await shot(8);
   const tile = '#market >> .board:nth-of-type(2) .p:not(.placeholder)';
   await glide(await center(tile), 8);
   await page.mouse.down(); await shot(4);

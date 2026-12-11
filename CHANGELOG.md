@@ -3,7 +3,8 @@
 ## 0.2.0 – 2026-12-11
 
 - The market is a real floor plan now: walls with entrance and exit, cooling counters along the back wall, dairy and drinks along the side, rows of shelves with numbered aisles, freezers in front of three checkouts with running belts.
-- Shelves, counters and crates have depth and shadows. A small cart drives to the department you tap.
+- Shelves, counters and crates have depth and shadows. A small cart drives to the department you tap and the floor zooms into it.
+- Life in the market: customers stroll through the aisles, the doors slide, the bakery steams, the freezers sparkle. `animations: false` (or the system setting "reduce motion") gives a calm market for slow displays.
 - "Sweets & snacks" is split into "Sweets" and "Crisps & snacks" (new department id `snacks`).
 - A yellow mark shows where something from your pantry is running low or used up.
 - A shelf with an offer for you gets a red head.

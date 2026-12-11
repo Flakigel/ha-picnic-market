@@ -240,6 +240,7 @@
         P("checkout", [30, 87.5, 50, 11.5])
       ],
       aisles: [[16.8, 44], [33, 44], [49.2, 44], [65.3, 44], [81.7, 44]],
+      walk: [15, 44, 72.5],
       doors: { entrance: [3, 12], exit: [85, 12] }
     },
     narrow: {
@@ -265,6 +266,7 @@
         P("checkout", [40, 80.5, 56, 17])
       ],
       aisles: [[25.2, 37.5], [50.5, 37.5], [75, 37.5]],
+      walk: [10.5, 37.5, 64.5],
       doors: { entrance: [8, 24], exit: [70, 24] }
     }
   }, floorPlan = (narrow, hidden = []) => {
@@ -402,6 +404,7 @@
       ed_height: "Height (CSS, e.g. 80vh)",
       ed_hidden: "Hidden departments",
       ed_per_shelf: "Products per shelf",
+      ed_animations: "Animations (switch off on slow displays)",
       ed_location: "Place (empty = all)",
       ed_tabs: "Show tabs",
       ed_entry: "Picnic Market entry (only with several accounts)"
@@ -486,6 +489,7 @@
       ed_height: "H\xF6he (CSS, z. B. 80vh)",
       ed_hidden: "Ausgeblendete Abteilungen",
       ed_per_shelf: "Produkte pro Regalboden",
+      ed_animations: "Animationen (auf langsamen Displays abschalten)",
       ed_location: "Ort (leer = alle)",
       ed_tabs: "Reiter zeigen",
       ed_entry: "Picnic-Markt-Eintrag (nur bei mehreren Konten)"
@@ -759,6 +763,7 @@
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
         { name: "per_shelf", label_key: "ed_per_shelf", selector: { number: { min: 2, max: 20, mode: "box" } } },
+        { name: "animations", label_key: "ed_animations", selector: { boolean: {} } },
         { name: "hidden", label_key: "ed_hidden", selector: { select: {
           multiple: !0,
           mode: "list",
@@ -1134,6 +1139,39 @@
     font-size:17px; box-shadow:0 0 0 3px var(--accent), 0 5px 10px rgba(0,0,0,.4); pointer-events:none; transition:left .42s cubic-bezier(.5,0,.2,1), top .42s cubic-bezier(.5,0,.2,1); }
   .me::after { content:''; position:absolute; inset:-3px; border-radius:50%; border:3px solid var(--accent); animation:ping 2.2s ease-out infinite; }
   @keyframes ping { from { transform:scale(1); opacity:.7; } to { transform:scale(2); opacity:0; } }
+  .me.drive { transition:left .26s cubic-bezier(.5,0,.3,1), top .26s cubic-bezier(.5,0,.3,1) .2s; }
+  .me.drive span { animation:wobble .23s ease-in-out 2; }
+  .me span { display:block; }
+  @keyframes wobble { 25% { transform:rotate(-14deg); } 75% { transform:rotate(10deg); } }
+  /* Walking into a department: the floor zooms towards it */
+  .floor { transition:transform .26s ease-in, opacity .26s ease-in; }
+  .floor.zoom { transform:scale(1.7); opacity:0; }
+  .plan { overflow:hidden; }
+  /* Life in the market: the signs float, customers stroll, doors slide, the bakery steams */
+  .live .dept .emo { animation:bob 3.4s ease-in-out infinite; animation-delay:calc(var(--i) * -410ms); }
+  @keyframes bob { 50% { transform:translateY(-4px); box-shadow:0 6px 0 rgba(0,0,0,.1), 0 9px 12px rgba(0,0,0,.22); } }
+  .live .dept.promo .emo { animation:wiggle 2.6s ease-in-out infinite; }
+  @keyframes wiggle { 0%, 60%, 100% { transform:rotate(0); } 70% { transform:rotate(-16deg) scale(1.15); } 85% { transform:rotate(12deg) scale(1.15); } }
+  .walker { position:absolute; inset:0; pointer-events:none; z-index:1; animation:stroll var(--t, 30s) linear infinite; animation-delay:var(--d, 0s); }
+  .walker i { position:absolute; left:-8px; top:-5px; width:16px; height:10px; border-radius:50%; background:var(--c, #3f7fbf); box-shadow:0 3px 4px rgba(0,0,0,.35); }
+  .walker i::after { content:''; position:absolute; left:4px; top:1px; width:8px; height:8px; border-radius:50%; background:var(--hair, #5a3b22); }
+  @keyframes stroll { 0%, 100% { transform:translate(var(--x1), var(--y1)); } 22% { transform:translate(var(--x1), var(--y2)); } 30% { transform:translate(var(--x1), var(--y2)); }
+    50% { transform:translate(var(--x2), var(--y2)); } 72% { transform:translate(var(--x2), var(--y3)); } 80% { transform:translate(var(--x2), var(--y3)); }
+    90% { transform:translate(var(--x1), var(--y3)); } 96% { transform:translate(var(--x1), var(--y1)); } }
+  .door i { position:absolute; top:0; bottom:0; width:50%; background:linear-gradient(180deg, #e9f7ff, #8fd3ff); }
+  .door i:first-of-type { left:0; transform-origin:left; } .door i:last-of-type { right:0; transform-origin:right; }
+  .door { background:#2c3036; }
+  .live .door i { animation:slide 7s ease-in-out infinite; } .live .door.exit i { animation-delay:-3.2s; }
+  @keyframes slide { 0%, 55%, 100% { transform:scaleX(1); } 65%, 90% { transform:scaleX(.18); } }
+  .steam { position:absolute; left:22%; top:8%; width:56%; height:40%; pointer-events:none; }
+  .steam i { position:absolute; bottom:0; width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.75); filter:blur(2px); opacity:0; animation:steam 3.2s ease-out infinite; }
+  .steam i:nth-child(1) { left:10%; } .steam i:nth-child(2) { left:48%; animation-delay:-1.1s; } .steam i:nth-child(3) { left:84%; animation-delay:-2.2s; }
+  @keyframes steam { 0% { opacity:0; transform:translateY(0) scale(.6); } 25% { opacity:.8; } 100% { opacity:0; transform:translateY(-26px) scale(1.7); } }
+  .snow { position:absolute; inset:0; pointer-events:none; overflow:hidden; border-radius:inherit; }
+  .snow i { position:absolute; font-style:normal; font-size:11px; color:#fff; opacity:0; animation:twinkle 4s ease-in-out infinite; }
+  .snow i:nth-child(1) { left:8%; top:20%; } .snow i:nth-child(2) { left:31%; top:55%; animation-delay:-1.3s; } .snow i:nth-child(3) { left:68%; top:18%; animation-delay:-2.1s; }
+  .snow i:nth-child(4) { left:88%; top:52%; animation-delay:-3s; }
+  @keyframes twinkle { 50% { opacity:.95; transform:scale(1.25) rotate(40deg); } }
   .aisle { animation:enter .28s ease-out; }
   @keyframes enter { from { opacity:0; transform:scale(.96); } }
   .narrow .plan { padding:8px 8px 12px; }
@@ -1142,7 +1180,7 @@
   .narrow .mini b { font-size:10px; padding:2px 5px; }
   .narrow .sign { min-width:18px; height:18px; font-size:10px; }
   .narrow .me { width:24px; height:24px; font-size:14px; }
-  @media (prefers-reduced-motion: reduce) { .dept, .checkout, .aisle, .b-need, .me, .me::after, .dept::before, .checkout .till::before, .checkout .total { animation:none !important; transition:none !important; } }
+  @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow { display:none; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
   .board { margin:10px 10px 18px; }
@@ -1160,7 +1198,7 @@
   .narrow .search { flex:0 1 150px; }
 `, PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6 };
+      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0 };
     }
     static getConfigElement() {
       return document.createElement("picnic-market-card-editor");
@@ -1238,6 +1276,10 @@
     get _hidden() {
       return this._config.hidden || [];
     }
+    // Animations can be switched off for slow displays; the system setting "reduce motion" does the same.
+    get _live() {
+      return this._config.animations !== !1 && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
     _label(dept) {
       return dept.label[lang(this._hass)] || dept.label.en;
     }
@@ -1262,7 +1304,7 @@
         let d = departmentOf(p.name, this._hidden);
         d && (need[d] = (need[d] || 0) + 1);
       });
-      let place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box, look }, i) => {
+      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box, look }, i) => {
         if (id === "promo") {
           let nO = (st.offers || []).length, nS = (st.staples || []).length;
           return `<button class="dept promo" style="${place(box, i)}" data-dept="promo">
@@ -1275,24 +1317,27 @@
         let d = this._dept(id), tint = TINT[id] || (id === "fruit" ? ["#f0553f", "#f6d04d"] : id === "veg" ? ["#f0553f", "#bfe58a"] : []), badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`;
         return `<button class="dept ${d.kind} ${look}${offers[id] ? " offer" : ""}${this._flash === id ? " flash" : ""}" data-dept="${id}"
         style="${place(box, i)}${tint.map((c, k) => `;--c${k + 1}:${c}`).join("")}">
-        <span class="emo">${d.emoji}</span><span class="nm">${esc(this._label(d))}</span><span class="mini">${badges}</span></button>`;
-      }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door" style="left:${x}%;width:${w}%"><span>${esc(this.t(key))} ${key === "exit" ? "\u2B07" : "\u2B06"}</span></span>`).join(""), me = this._me || [plan.doors.entrance[0] + plan.doors.entrance[1] + 3, 95], intro = !this._seen;
-      this._seen = !0, this._flash = null, $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}"><div class="floor">${cells}${signs}${doors}
-      <span class="me" style="left:${me[0]}%;top:${me[1]}%">\u{1F6D2}</span></div></div>
+        <span class="emo">${d.emoji}</span><span class="nm">${esc(this._label(d))}</span><span class="mini">${badges}</span>${live && extras[d.kind] || ""}</button>`;
+      }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2B07" : "\u2B06"}</span></span>`).join(""), me = this._me || [plan.doors.entrance[0] + plan.doors.entrance[1] + 3, 95], intro = !this._seen;
+      this._seen = !0, this._flash = null;
+      let a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p, q, c, hair, t2, d]) => `<span class="walker" style="--x1:${p[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "";
+      $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}"><div class="floor">${cells}${signs}${doors}${walkers}
+      <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>\u{1F6D2}</span></span></div></div>
       <div class="hint">${esc(this.t("market_hint"))}</div>`;
     }
     // The cart drives to the department, then its shelves open.
     _walkTo(el) {
-      let id = el.dataset.dept, me = this.shadowRoot.querySelector(".me"), still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (this._view !== "market" || !me) return this._showDept(id);
+      let id = el.dataset.dept, me = this.shadowRoot.querySelector(".me");
+      if (this._view !== "market" || !me || !this._live) return this._showDept(id);
       let x = parseFloat(el.style.left) + parseFloat(el.style.width) / 2, y = Math.min(97, parseFloat(el.style.top) + parseFloat(el.style.height) + 2.5);
-      if (this._me = [x, y], still) return this._showDept(id);
-      if (this._walking) return;
-      this._walking = !0, el.classList.add("go"), me.style.left = `${x}%`, me.style.top = `${y}%`;
-      let token = this._token;
+      if (this._me = [x, y], this._walking) return;
+      this._walking = !0, el.classList.add("go"), me.classList.add("drive"), me.style.left = `${x}%`, me.style.top = `${y}%`;
+      let token = this._token, floor = this.shadowRoot.querySelector(".floor");
       setTimeout(() => {
+        token === this._token && floor && (floor.style.transformOrigin = `${x}% ${y}%`, floor.classList.add("zoom"));
+      }, 380), setTimeout(() => {
         this._walking = !1, token === this._token && this._showDept(id);
-      }, 400);
+      }, 620);
     }
     _showDept(id) {
       if (id === "promo") return this._showPromo();
