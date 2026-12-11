@@ -41,6 +41,10 @@ export const BASE_CSS = `
   .p .tag.promo b { color:#d0021b; }
   .p .flag { position:absolute; top:6px; left:-4px; background:#e2231a; color:#fff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0 6px 6px 0;
     max-width:100px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .p .fav { position:absolute; top:2px; right:2px; width:36px; height:36px; border:none; border-radius:50%; background:rgba(255,255,255,.85); color:#b9b9b9; font-size:19px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); padding:0; }
+  .p .fav.on { color:#e2231a; }
+  .p .fav.pop { animation:bounce .35s; }
   .p .star { position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); color:#ffd54a; font-size:12px; width:22px; height:22px; border-radius:50%;
     display:flex; align-items:center; justify-content:center; }
   .p .x { position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:none; background:rgba(0,0,0,.5); color:#fff; font-size:13px; cursor:pointer; }
@@ -105,7 +109,7 @@ export const BASE_CSS = `
 `;
 
 /** Product tile used by market and search card. */
-export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '' }) => {
+export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '', fav, favLabel = '' }) => {
   const promo = !!p.promo;
   const price = promo && p.promo_price != null
     ? `<span class="z"><b>${money(p.promo_price)}</b><s>${money(p.regular_price)}</s></span>`
@@ -114,7 +118,7 @@ export const tileHtml = ({ p, i, list, money, removable = false, staple = false,
   return `<div class="p${promo ? ' promo' : ''}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
     <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">🛍️</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || '%').slice(0, 18))}</span>` : ''}
-    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : staple ? '<span class="star">★</span>' : ''}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : fav !== undefined ? `<button class="fav${fav ? ' on' : ''}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? 'true' : 'false'}">♥</button>` : staple ? '<span class="star">★</span>' : ''}
     <div class="name">${e(p.name)}</div>
     <div class="tag${promo ? ' promo' : ''}">${price}<small>${e(p.unit || '')}</small></div></div>`;
 };

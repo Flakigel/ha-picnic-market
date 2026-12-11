@@ -3,7 +3,7 @@
 A shelf in the market only shows a handful of products. To browse everything, the card
 asks for a department's catalogue: all results of the shelf searches plus, where Picnic
 tells us the category of those products, the complete category pages. Building takes
-many slow, polite requests, so it runs once in the background and is refreshed weekly;
+many slow, polite requests, so it runs once in the background and is refreshed every two days;
 the card reads pages from the stored copy and never waits for Picnic.
 """
 
@@ -84,11 +84,30 @@ class Catalog:
             )
         return out
 
-    def page(self, key: str, section: int, offset: int, limit: int) -> list[dict[str, Any]]:
+    def page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> list[dict[str, Any]]:
         dept = self.depts.get(key)
-        if not dept or not 0 <= section < len(dept["sections"]):
+        if not dept:
+            return []
+        if promo:
+            return [dict(p) for p in self._promos(dept)[offset : offset + limit]]
+        if not 0 <= section < len(dept["sections"]):
             return []
         return [dict(p) for p in dept["sections"][section]["products"][offset : offset + limit]]
+
+    @staticmethod
+    def _promos(dept: dict[str, Any]) -> list[dict[str, Any]]:
+        return [p for s in dept["sections"] for p in s["products"] if p.get("promo")]
+
+    def offers(self) -> dict[str, Any]:
+        """How many products are on offer in every department collected so far."""
+        depts = [{"dept": key, "count": len(self._promos(dept))} for key, dept in self.depts.items()]
+        depts = [d for d in depts if d["count"]]
+        return {
+            "depts": depts,
+            "total": sum(d["count"] for d in depts),
+            "built": len(self.depts),
+            "building": bool(self._progress),
+        }
 
     def stale(self, key: str, shelves: list[dict[str, Any]]) -> bool:
         dept = self.depts.get(key)

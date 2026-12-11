@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- **Favourites:** every product has a heart. Tap it and the product waits on the "Favourites" shelf in
+  "For you" – one tap from there puts it into the cart. Favourites are pinned staples, so matching offers
+  are found for them too. No hearts in wish mode.
+- **All offers at Picnic:** "For you" has a button that lists every product on offer, department by
+  department, read from the stored catalogues.
+- The catalogues are refreshed every two days instead of weekly so prices and offers stay current.
+
 ## 0.4.0
 
 - **The whole assortment:** every department has a button "Browse the whole department". The integration

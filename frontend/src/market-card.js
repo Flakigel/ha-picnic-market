@@ -257,6 +257,9 @@ export class PicnicMarketCard extends PicnicBaseCard {
       const sec = e.target.closest('[data-sec]');
       if (sec && this._all) return this._allSection(+sec.dataset.sec);
       if (e.target.closest('[data-more]') && this._all) return this._allMore();
+      if (e.target.closest('[data-offers]')) return this._showOffers();
+      const f = e.target.closest('[data-fav]');
+      if (f) return this._toggleFav(f);
     });
     this._drag = new DragController(this._box, {
       items: '.p',
@@ -625,10 +628,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
   _showPromo() {
     const st = this._state || {};
     const boards = [];
+    const favs = (st.staples || []).filter((s) => s.pinned);
+    boards.push(favs.length ? { label: this.t('favourites'), items: favs, wrap: true, staple: true } : { label: this.t('favourites'), items: [], hint: this.t('favourites_empty') });
     if ((st.offers || []).length) boards.push({ label: this.t('offers_for_you'), items: st.offers.map((o) => ({ ...o, promo: true })), wrap: true });
     if ((st.staples || []).length) boards.push({ label: this.t('your_staples'), items: st.staples, wrap: true, staple: true });
-    if (!boards.length) boards.push({ label: this.t('nothing_yet'), items: [] });
-    this._showAisle(`🏷️ ${this.t('for_you')}`, boards, 'promo');
+    this._showAisle(`🏷️ ${this.t('for_you')}`, boards, 'promo', `<button class="jump all" data-offers="1">🏷️ ${esc(this.t('all_offers'))}</button>`);
   }
 
   _showSearch(q) {
@@ -682,6 +686,52 @@ export class PicnicMarketCard extends PicnicBaseCard {
     this._allSection(sections[0].i);
   }
 
+  // Every product Picnic has on offer, department by department (read from the catalogues).
+  async _showOffers(quiet = false) {
+    const $ = (i) => this.shadowRoot.getElementById(i);
+    let token = this._token;
+    if (!quiet) {
+      this._showAisle(`🏷️ ${this.t('all_offers')}`, [], 'promo', `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t('offers_loading'))}<i><b id="allprog"></b></i></div></div>`);
+      this._backTo = 'promo';
+      token = this._token;
+    }
+    let st;
+    try { st = await this._hub.call('catalog/offers'); } catch (e) { st = null; }
+    if (token !== this._token) return;
+    if (!st) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
+    const sections = st.depts.map((x, i) => { const d = this._dept(x.dept); return d && !this._hidden.includes(x.dept) ? { i, key: x.dept, count: x.count, label: `${d.emoji} ${this._label(d)}` } : null; }).filter(Boolean);
+    if (!sections.length) {
+      if (!quiet) this._prepareCatalog(true);
+      const bar = $('allprog'); if (bar) bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`;
+      if (!st.building && st.built && quiet) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('offers_none'))}</div>`; return; }
+      setTimeout(() => { if (token === this._token) this._showOffers(true); }, 4000);
+      return;
+    }
+    const total = sections.reduce((n, x) => n + x.count, 0);
+    this._all = { offers: true, sections, total, sec: -1, items: [] };
+    $('allbar').innerHTML = `<div class="allsum">${esc(this.t('offers_count', { n: total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join('')}</div>`;
+    this._allSection(sections[0].i);
+  }
+
+  _favs() {
+    return new Set((this._state?.staples || []).filter((s) => s.pinned).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
+  }
+
+  // The heart on a tile: remember this product for the next shopping trip.
+  _toggleFav(btn) {
+    const el = btn.closest('.p');
+    const p = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
+    if (!p) return undefined;
+    const on = !btn.classList.contains('on');
+    btn.classList.toggle('on', on); btn.classList.add('pop'); btn.setAttribute('aria-pressed', String(on));
+    const generic = String(p.id || '').startsWith('name:');
+    return this.run(this._hub.call('pin', {
+      name: p.name, product_id: generic ? (p.product_id || null) : p.id, image: p.image || null,
+      price: p.promo_price ?? p.price ?? null, unit: p.unit || null, pinned: on,
+    }), this.t(on ? 'favourite_added' : 'favourite_removed', { name: p.name })).catch(() => btn.classList.toggle('on', !on));
+  }
+
   _allSection(i) {
     const a = this._all;
     a.sec = i; a.items = [];
@@ -696,13 +746,14 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (a.busy) return;
     a.busy = true;
     let page = null;
-    try { page = await this._hub.call('catalog/page', { dept: a.id, section: sec, offset: a.items.length, limit: 60 }); } catch (e) { /* shown below */ }
+    const meta = a.sections.find((x) => x.i === sec);
+    const ask = a.offers ? { dept: meta.key, promo: true } : { dept: a.id, section: sec };
+    try { page = await this._hub.call('catalog/page', { ...ask, offset: a.items.length, limit: 60 }); } catch (e) { /* shown below */ }
     a.busy = false;
     if (token !== this._token || this._all !== a || a.sec !== sec) return;
     const body = this.shadowRoot.getElementById('allbody');
     if (!page) { body.innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
     a.items = a.items.concat(page.products);
-    const meta = a.sections.find((x) => x.i === sec);
     const left = Math.max(0, meta.count - a.items.length);
     const board = { label: meta.label || '', items: a.items.filter((p) => !p.excluded), wrap: true };
     this._boards = [board];
@@ -712,18 +763,18 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   // Once a day the card asks the integration to keep every department's catalogue fresh.
-  _prepareCatalog() {
-    if (this._prepared || !this._state || !this._hub) return;
+  _prepareCatalog(now = false) {
+    if ((this._prepared && !now) || !this._state || !this._hub) return;
     this._prepared = true;
     const key = 'picnic-market:catalog-prepared';
-    try { if (Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
+    try { if (!now && Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
     setTimeout(async () => {
       for (const id of Object.keys(DEPARTMENTS)) {
         const d = this._dept(id);
         if (!d || this._hidden.includes(id)) continue;
         try { await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d), prepare: true }); } catch (e) { return; }
       }
-    }, 6000);
+    }, now ? 0 : 6000);
   }
 
   _showAisle(title, boards, kind, extra = '') {
@@ -748,12 +799,15 @@ export class PicnicMarketCard extends PicnicBaseCard {
   _boardHtml(b, i) {
     const rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
     if (!b.items) return `${rail}<div class="shelfrow">${placeholderTiles()}</div>`;
-    if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t('picnic_silent') : this.t('shelf_empty'))}</div></div>`;
+    if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t('picnic_silent') : (b.hint || this.t('shelf_empty')))}</div></div>`;
     const key = `b${i}`;
     this._lists[key] = b.items;
     const staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
+    const favs = this._favs();
+    const hearts = !this._config.wish_mode && !b.plain;
     const tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
       p, i: from + k, list: key, money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
+      fav: hearts ? !!(p.pinned || favs.has(p.id)) : undefined, favLabel: this.t('favourite'),
     })).join('');
     if (!b.wrap) return `${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`;
     // Many products: several shelves below each other so nothing hides off-screen.

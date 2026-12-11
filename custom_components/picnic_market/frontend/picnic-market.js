@@ -385,6 +385,15 @@
       recipe_add: "{n} ingredients into the cart",
       recipe_done: "\u{1F6D2} {n} ingredients are in the cart",
       recipe_partly: "\u{1F6D2} {n} in the cart \xB7 not found: {failed}",
+      favourites: "\u2764\uFE0F Favourites",
+      favourites_empty: "Tap the heart on a product and it waits for you here.",
+      favourite: "Favourite",
+      favourite_added: "{name} is a favourite now",
+      favourite_removed: "{name} is no favourite any more",
+      all_offers: "All offers at Picnic",
+      offers_loading: "Collecting the offers of all departments \u2013 this takes a few minutes the first time \u2026",
+      offers_count: "{n} offers",
+      offers_none: "No offers found right now.",
       browse_all: "Browse the whole department",
       all_loading: "Fetching the whole assortment from Picnic \u2013 this takes a moment the first time \u2026",
       all_count: "{n} products",
@@ -509,6 +518,15 @@
       recipe_add: "{n} Zutaten in den Wagen",
       recipe_done: "\u{1F6D2} {n} Zutaten sind im Wagen",
       recipe_partly: "\u{1F6D2} {n} im Wagen \xB7 nicht gefunden: {failed}",
+      favourites: "\u2764\uFE0F Favoriten",
+      favourites_empty: "Tippt bei einem Artikel aufs Herz, dann wartet er hier auf euch.",
+      favourite: "Favorit",
+      favourite_added: "{name} ist jetzt Favorit",
+      favourite_removed: "{name} ist kein Favorit mehr",
+      all_offers: "Alle Angebote von Picnic",
+      offers_loading: "Die Angebote aller Abteilungen werden gesammelt \u2013 beim ersten Mal dauert das ein paar Minuten \u2026",
+      offers_count: "{n} Angebote",
+      offers_none: "Gerade keine Angebote gefunden.",
       browse_all: "Ganze Abteilung durchst\xF6bern",
       all_loading: "Das ganze Sortiment wird von Picnic geholt \u2013 beim ersten Mal dauert das einen Moment \u2026",
       all_count: "{n} Artikel",
@@ -1061,6 +1079,10 @@
   .p .tag.promo b { color:#d0021b; }
   .p .flag { position:absolute; top:6px; left:-4px; background:#e2231a; color:#fff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0 6px 6px 0;
     max-width:100px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .p .fav { position:absolute; top:2px; right:2px; width:36px; height:36px; border:none; border-radius:50%; background:rgba(255,255,255,.85); color:#b9b9b9; font-size:19px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); padding:0; }
+  .p .fav.on { color:#e2231a; }
+  .p .fav.pop { animation:bounce .35s; }
   .p .star { position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); color:#ffd54a; font-size:12px; width:22px; height:22px; border-radius:50%;
     display:flex; align-items:center; justify-content:center; }
   .p .x { position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:none; background:rgba(0,0,0,.5); color:#fff; font-size:13px; cursor:pointer; }
@@ -1122,12 +1144,12 @@
   @keyframes pulse { 0%,100%{opacity:.55} 50%{opacity:1} }
   @keyframes slidein { from{opacity:0; transform:translate(-50%, 8px)} to{opacity:1; transform:translate(-50%, 0)} }
   @media (prefers-reduced-motion: reduce) { .bounce, .p.ok::after, .p.placeholder .img, .toast.in { animation:none; } .ghost.fly { transition:none; } }
-`, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "" }) => {
+`, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
     let promo = !!p.promo, price = promo && p.promo_price != null ? `<span class="z"><b>${money2(p.promo_price)}</b><s>${money2(p.regular_price)}</s></span>` : `<span class="z"><b>${money2(p.price) || "&nbsp;"}</b></span>`, e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     return `<div class="p${promo ? " promo" : ""}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
     <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || "%").slice(0, 18))}</span>` : ""}
-    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">\u2715</button>` : staple ? '<span class="star">\u2605</span>' : ""}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
     <div class="name">${e(p.name)}</div>
     <div class="tag${promo ? " promo" : ""}">${price}<small>${e(p.unit || "")}</small></div></div>`;
   }, placeholderTiles = (n = 5) => Array.from({ length: n }, () => '<div class="p placeholder"><div class="img"></div><div class="name">&nbsp;</div><div class="tag"><b>&nbsp;</b></div></div>').join("");
@@ -1395,6 +1417,9 @@
         let sec = e.target.closest("[data-sec]");
         if (sec && this._all) return this._allSection(+sec.dataset.sec);
         if (e.target.closest("[data-more]") && this._all) return this._allMore();
+        if (e.target.closest("[data-offers]")) return this._showOffers();
+        let f = e.target.closest("[data-fav]");
+        if (f) return this._toggleFav(f);
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
@@ -1715,8 +1740,8 @@
       } else r && (this._route = null);
     }
     _showPromo() {
-      let st = this._state || {}, boards = [];
-      (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), boards.length || boards.push({ label: this.t("nothing_yet"), items: [] }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, boards, "promo");
+      let st = this._state || {}, boards = [], favs = (st.staples || []).filter((s) => s.pinned);
+      boards.push(favs.length ? { label: this.t("favourites"), items: favs, wrap: !0, staple: !0 } : { label: this.t("favourites"), items: [], hint: this.t("favourites_empty") }), (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, boards, "promo", `<button class="jump all" data-offers="1">\u{1F3F7}\uFE0F ${esc(this.t("all_offers"))}</button>`);
     }
     _showSearch(q) {
       let id = departmentOf(q, this._hidden), jump = "";
@@ -1766,6 +1791,60 @@
       this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
       <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i);
     }
+    // Every product Picnic has on offer, department by department (read from the catalogues).
+    async _showOffers(quiet = !1) {
+      let $ = (i) => this.shadowRoot.getElementById(i), token = this._token;
+      quiet || (this._showAisle(`\u{1F3F7}\uFE0F ${this.t("all_offers")}`, [], "promo", `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t("offers_loading"))}<i><b id="allprog"></b></i></div></div>`), this._backTo = "promo", token = this._token);
+      let st;
+      try {
+        st = await this._hub.call("catalog/offers");
+      } catch {
+        st = null;
+      }
+      if (token !== this._token) return;
+      if (!st) {
+        $("allbody").innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
+        return;
+      }
+      let sections = st.depts.map((x, i) => {
+        let d = this._dept(x.dept);
+        return d && !this._hidden.includes(x.dept) ? { i, key: x.dept, count: x.count, label: `${d.emoji} ${this._label(d)}` } : null;
+      }).filter(Boolean);
+      if (!sections.length) {
+        quiet || this._prepareCatalog(!0);
+        let bar = $("allprog");
+        if (bar && (bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`), !st.building && st.built && quiet) {
+          $("allbody").innerHTML = `<div class="empty">${esc(this.t("offers_none"))}</div>`;
+          return;
+        }
+        setTimeout(() => {
+          token === this._token && this._showOffers(!0);
+        }, 4e3);
+        return;
+      }
+      let total = sections.reduce((n, x) => n + x.count, 0);
+      this._all = { offers: !0, sections, total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("offers_count", { n: total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i);
+    }
+    _favs() {
+      return new Set((this._state?.staples || []).filter((s) => s.pinned).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
+    }
+    // The heart on a tile: remember this product for the next shopping trip.
+    _toggleFav(btn) {
+      let el = btn.closest(".p"), p = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
+      if (!p) return;
+      let on = !btn.classList.contains("on");
+      btn.classList.toggle("on", on), btn.classList.add("pop"), btn.setAttribute("aria-pressed", String(on));
+      let generic = String(p.id || "").startsWith("name:");
+      return this.run(this._hub.call("pin", {
+        name: p.name,
+        product_id: generic ? p.product_id || null : p.id,
+        image: p.image || null,
+        price: p.promo_price ?? p.price ?? null,
+        unit: p.unit || null,
+        pinned: on
+      }), this.t(on ? "favourite_added" : "favourite_removed", { name: p.name })).catch(() => btn.classList.toggle("on", !on));
+    }
     _allSection(i) {
       let a = this._all;
       return a.sec = i, a.items = [], this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.sec === i)), this.shadowRoot.querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "center" }), this.shadowRoot.getElementById("body").scrollTop = 0, this._allMore();
@@ -1774,9 +1853,9 @@
       let a = this._all, token = this._token, sec = a.sec;
       if (a.busy) return;
       a.busy = !0;
-      let page = null;
+      let page = null, meta = a.sections.find((x) => x.i === sec), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: sec };
       try {
-        page = await this._hub.call("catalog/page", { dept: a.id, section: sec, offset: a.items.length, limit: 60 });
+        page = await this._hub.call("catalog/page", { ...ask, offset: a.items.length, limit: 60 });
       } catch {
       }
       if (a.busy = !1, token !== this._token || this._all !== a || a.sec !== sec) return;
@@ -1786,18 +1865,18 @@
         return;
       }
       a.items = a.items.concat(page.products);
-      let meta = a.sections.find((x) => x.i === sec), left = Math.max(0, meta.count - a.items.length), board = { label: meta.label || "", items: a.items.filter((p) => !p.excluded), wrap: !0 };
+      let left = Math.max(0, meta.count - a.items.length), board = { label: meta.label || "", items: a.items.filter((p) => !p.excluded), wrap: !0 };
       this._boards = [board];
       let y = this.shadowRoot.getElementById("body").scrollTop;
       body.innerHTML = `<section class="board" data-board="0">${this._boardHtml(board, 0)}</section>${left && page.products.length ? `<button class="jump more" data-more="1">${esc(this.t("all_more", { n: Math.min(60, left), left }))}</button>` : ""}`, this.shadowRoot.getElementById("body").scrollTop = y;
     }
     // Once a day the card asks the integration to keep every department's catalogue fresh.
-    _prepareCatalog() {
-      if (this._prepared || !this._state || !this._hub) return;
+    _prepareCatalog(now = !1) {
+      if (this._prepared && !now || !this._state || !this._hub) return;
       this._prepared = !0;
       let key = "picnic-market:catalog-prepared";
       try {
-        if (Date.now() - +(localStorage.getItem(key) || 0) < 20 * 36e5) return;
+        if (!now && Date.now() - +(localStorage.getItem(key) || 0) < 20 * 36e5) return;
         localStorage.setItem(key, String(Date.now()));
       } catch {
       }
@@ -1811,7 +1890,7 @@
               return;
             }
         }
-      }, 6e3);
+      }, now ? 0 : 6e3);
     }
     _showAisle(title, boards, kind, extra = "") {
       this._view = "aisle", this._backTo = null, this._all = null;
@@ -1824,15 +1903,17 @@
     _boardHtml(b, i) {
       let rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
       if (!b.items) return `${rail}<div class="shelfrow">${placeholderTiles()}</div>`;
-      if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : this.t("shelf_empty"))}</div></div>`;
+      if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`;
       let key = `b${i}`;
       this._lists[key] = b.items;
-      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
+      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
         p,
         i: from + k,
         list: key,
         money: (v) => this.money(v),
-        staple: b.staple || staples.has(p.id)
+        staple: b.staple || staples.has(p.id),
+        fav: hearts ? !!(p.pinned || favs.has(p.id)) : void 0,
+        favLabel: this.t("favourite")
       })).join("");
       if (!b.wrap) return `${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`;
       let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), html = rail;

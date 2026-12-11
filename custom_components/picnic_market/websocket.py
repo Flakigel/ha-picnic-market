@@ -65,6 +65,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_search,
         ws_catalog_status,
         ws_catalog_page,
+        ws_catalog_offers,
         ws_cart_add,
         ws_cart_remove,
         ws_exclude,
@@ -230,13 +231,23 @@ async def ws_catalog_status(
         vol.Required("type"): f"{DOMAIN}/catalog/page",
         **_ENTRY,
         vol.Required("dept"): vol.Match(r"^[a-z0-9_-]{1,40}$"),
-        vol.Required("section"): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
+        vol.Optional("section", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
+        vol.Optional("promo", default=False): bool,
         vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
         vol.Optional("limit", default=CATALOG_PAGE): vol.All(vol.Coerce(int), vol.Range(min=1, max=120)),
     }
 )
 async def ws_catalog_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
-    return get_market(hass, msg.get("entry_id")).catalog_page(msg["dept"], msg["section"], msg["offset"], msg["limit"])
+    return get_market(hass, msg.get("entry_id")).catalog_page(
+        msg["dept"], msg["section"], msg["offset"], msg["limit"], msg["promo"]
+    )
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/catalog/offers", **_ENTRY})
+async def ws_catalog_offers(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return get_market(hass, msg.get("entry_id")).catalog.offers()
 
 
 @_command(
@@ -292,11 +303,13 @@ async def ws_exclude(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         vol.Optional("product_id"): vol.Any(None, cv.string),
         vol.Optional("image"): vol.Any(None, cv.string),
         vol.Optional("pinned", default=True): bool,
+        vol.Optional("price"): vol.Any(None, vol.Coerce(float)),
+        vol.Optional("unit"): vol.Any(None, cv.string),
     }
 )
 async def ws_pin(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
     get_market(hass, msg.get("entry_id")).pin_staple(
-        msg.get("product_id"), msg["name"], msg.get("image"), msg["pinned"]
+        msg.get("product_id"), msg["name"], msg.get("image"), msg["pinned"], msg.get("price"), msg.get("unit")
     )
     return None
 

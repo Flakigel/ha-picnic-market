@@ -53,7 +53,7 @@ PANTRY_STATUS_ORDERED: Final = "ordered"
 PANTRY_STATUSES: Final = (PANTRY_STATUS_OK, PANTRY_STATUS_LOW, PANTRY_STATUS_EMPTY, PANTRY_STATUS_ORDERED)
 
 # Catalogue of a whole department (see catalog.py)
-CATALOG_MAX_AGE: Final = 7 * 24 * 3600
+CATALOG_MAX_AGE: Final = 2 * 24 * 3600  # offers change, so the catalogue is rebuilt every two days
 CATALOG_PAUSE: Final = 0.6  # seconds between two requests to Picnic
 CATALOG_PROBES_PER_SHELF: Final = 2
 CATALOG_MAX_CATEGORIES: Final = 12

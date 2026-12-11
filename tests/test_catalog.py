@@ -97,3 +97,33 @@ async def test_catalog_falls_back_to_the_searches(
     again = market.catalog_status("drinks", [{"label": "Wasser", "terms": ["Wasser"]}])
     assert again["state"] == "ready" and again["building"]
     await market.catalog._task
+
+
+async def test_offers_of_all_departments_and_favourites(
+    hass: HomeAssistant, market_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    market.catalog.pause = 0
+    picnic_client._get.side_effect = ValueError("gone")
+    market.catalog_status("dairy", SHELVES)
+    await market.catalog._task
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "picnic_market/catalog/offers"})
+    offers = await _result(client)
+    assert offers["depts"] == [{"dept": "dairy", "count": 1}] and offers["total"] == 1 and offers["built"] == 1
+    await client.send_json_auto_id({"type": "picnic_market/catalog/page", "dept": "dairy", "promo": True})
+    products = (await _result(client))["products"]
+    assert [p["id"] for p in products] == ["s100002"] and products[0]["promo"] is True
+
+    await client.send_json_auto_id(
+        {"type": "picnic_market/pin", "name": "Bio Vollmilch", "product_id": "s100002", "price": 1.27, "unit": "1 l"}
+    )
+    await _result(client)
+    favourite = market.data["staples"][0]
+    assert favourite["pinned"] and favourite["product_id"] == "s100002"
+    assert favourite["price"] == 1.27 and favourite["unit"] == "1 l"
+    await client.send_json_auto_id(
+        {"type": "picnic_market/pin", "name": "Bio Vollmilch", "product_id": "s100002", "pinned": False}
+    )
+    await _result(client)
+    assert not [s for s in market.data["staples"] if s.get("pinned")]

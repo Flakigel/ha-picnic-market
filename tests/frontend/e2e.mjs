@@ -154,6 +154,35 @@ const mouseDrag = async (page, from, to) => {
   await am.locator('#back').click(); await all.waitForTimeout(400);
   ok((await am.locator('[data-all="drinks"]').count()) === 2, 'all: back leads to the shelves of the department');
   await all.close();
+  // Favourites and all offers.
+  const fav = await open('?cards=market&h=800px&fav', { width: 900, height: 800 });
+  const fm = fav.locator('#market');
+  await fm.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await fav.waitForTimeout(100);
+  await fm.locator('[data-dept="dairy"]').click(); await fav.waitForTimeout(600);
+  await fm.locator('.board[data-board="2"] .p:not(.placeholder) .fav').first().click(); await fav.waitForTimeout(300);
+  const pin = (await calls(fav, 'picnic_market/pin'))[0];
+  ok(pin && pin.pinned === true && /^s\d+/.test(pin.product_id) && (await calls(fav, 'picnic_market/cart/add')).length === 0, 'favourites: the heart remembers the product and buys nothing');
+  ok((await fm.locator('.fav.on').count()) >= 1, 'favourites: the heart is filled');
+  await fm.locator('#back').click(); await fav.waitForTimeout(300);
+  await fm.locator('[data-dept="promo"]').click(); await fav.waitForTimeout(500);
+  ok((await fm.locator('.board[data-board="0"] .p .fav.on').count()) === 1, 'favourites: the product waits on the favourites shelf');
+  if (shots) await fav.locator('#market').screenshot({ path: `${root}/docs/images/market-favourites.png` });
+  await fm.locator('.board[data-board="0"] .p').first().click({ position: { x: 40, y: 150 } }); await fav.waitForTimeout(300);
+  ok((await calls(fav, 'picnic_market/cart/add')).length === 1, 'favourites: one tap puts a favourite into the cart');
+  await fm.locator('[data-offers]').click(); await fav.waitForTimeout(500);
+  ok((await fm.locator('.chip').count()) === 2 && (await fm.locator('#allbody .p.promo').count()) === 60, 'offers: all offers by department, unknown departments are left out');
+  if (shots) await fav.locator('#market').screenshot({ path: `${root}/docs/images/market-offers.png` });
+  await fm.locator('[data-more]').click(); await fav.waitForTimeout(300);
+  ok((await fm.locator('#allbody .p').count()) === 70, 'offers: "more" loads the rest of the department');
+  await fm.locator('#back').click(); await fav.waitForTimeout(300);
+  ok((await fm.locator('[data-offers]').count()) === 1, 'offers: back leads to "for you"');
+  await fav.close();
+  const kid2 = await open('?cards=market&h=700px&wish2');
+  const k2 = kid2.locator('#market');
+  await k2.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid2.waitForTimeout(100);
+  await k2.locator('[data-dept="sweets"]').click(); await kid2.waitForTimeout(600);
+  ok((await k2.locator('.fav').count()) === 0, 'favourites: no hearts in wish mode');
+  await kid2.close();
 }
 
 // ---------------------------------------------------------------- search

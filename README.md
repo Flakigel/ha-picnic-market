@@ -37,7 +37,7 @@ Ideas, issues and pull requests are very welcome.
 | | |
 |---|---|
 | 🏪 **Market card** | The store from above as a real floor plan: walls, numbered aisles, cooling counters, checkouts. A yellow mark shows where your pantry is running low. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
-| 📦 **Whole assortment** | "Browse the whole department" lists everything Picnic sells there, by category, 60 products per step. Collected once in the background and refreshed weekly. |
+| 📦 **Whole assortment** | "Browse the whole department" lists everything Picnic sells there, by category, 60 products per step. Collected once in the background and refreshed every two days. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
 | 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. **Swipe → one less, swipe ← empty and into the cart.** Low and empty items are highlighted. |
 | 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
