@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 – 2026-12-11
+
+- The market is a real floor plan now: walls with entrance and exit, cooling counters along the back wall, dairy and drinks along the side, rows of shelves with numbered aisles, freezers in front of three checkouts with running belts.
+- Shelves, counters and crates have depth and shadows. A small cart drives to the department you tap and the floor zooms into it.
+- Life in the market: customers stroll through the aisles, the doors slide, the bakery steams, the freezers sparkle. `animations: false` (or the system setting "reduce motion") gives a calm market for slow displays.
+- "Sweets & snacks" is split into "Sweets" and "Crisps & snacks" (new department id `snacks`).
+- A yellow mark shows where something from your pantry is running low or used up. The department lists these items first; a tap reorders them.
+- Shopping route: one tap and the cart drives to every department where something is missing, in walking order, and ends at the checkout.
+- Budget bar at the checkout (`budget:` a number or a helper such as `input_number.grocery_budget`); it turns orange at the budget.
+- The checkout shows the chosen delivery slot with a countdown to the order deadline (red in the last three hours) and what is left to the minimum order. The slot comes from the sensors of the Picnic integration.
+- Products from the cart ride the checkout belt; in the evening the light in the market turns warm.
+- A shelf with an offer for you gets a red head.
+- The search names the aisle ("Aisle 3, at Pasta"); back in the market that department lights up.
+
 ## 0.1.10 – 2026-12-06
 
 - Product badges such as "Fettreduziert" no longer count as an offer.

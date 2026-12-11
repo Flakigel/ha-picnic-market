@@ -28,7 +28,7 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 
 ## Was es kann
 
-- 🏪 **Markt-Karte** – der Laden von oben, aufgeteilt wie ein typischer deutscher Supermarkt. Abteilung antippen,
+- 🏪 **Markt-Karte** – der Laden von oben als echter Grundriss mit Wänden, nummerierten Gängen, Kühltheken und Kassen. Eine gelbe Marke zeigt, wo im Vorrat etwas zur Neige geht. Abteilung antippen,
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
 - 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
