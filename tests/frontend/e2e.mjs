@@ -35,11 +35,17 @@ const mouseDrag = async (page, from, to) => {
 {
   const page = await open('?cards=market&h=700px');
   const market = page.locator('#market');
-  ok(await market.locator('.dept').count() >= 16, 'market: floor plan with all departments');
+  ok(await market.locator('.dept').count() === 18, 'market: floor plan with all departments');
+  ok(await market.locator('.sign').count() === 5 && await market.locator('.door').count() === 2, 'market: numbered aisles, entrance and exit');
+  ok((await market.locator('[data-dept="dairy"] .b-need').textContent()) === 'fehlt 1', 'market: pantry items running low mark their department');
+  ok(await market.locator('.dept.shelf.offer').count() >= 1, 'market: a shelf with an offer gets a red head');
+  const overlap = await market.evaluate((el) => { const r = [...el.shadowRoot.querySelectorAll('.dept, .checkout')].map((d) => d.getBoundingClientRect());
+    return r.some((a, i) => r.some((b, k) => k > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); });
+  ok(!overlap, 'market: nothing on the floor overlaps');
   ok((await market.locator('.checkout .n').textContent()) === '4', 'market: checkout shows the cart count');
   if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market.png` });
   await market.locator('[data-dept="dairy"]').click();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1000);
   ok(await market.locator('.board').count() >= 4, 'market: dairy aisle has shelves');
   ok(await market.locator('.board .p:not(.placeholder)').count() > 2, 'market: shelves are filled from the search');
   if (shots) await page.locator('#market').screenshot({ path: `${root}/docs/images/market-aisle.png` });
@@ -59,6 +65,10 @@ const mouseDrag = async (page, from, to) => {
   await market.locator('#q').fill('Spaghetti'); await market.locator('#q').press('Enter');
   await page.waitForTimeout(400);
   ok(await market.locator('[data-jump="pasta"]').count() === 1, 'market: search shows where the product lies');
+  ok((await market.locator('[data-jump="pasta"]').textContent()).includes('Gang 3'), 'market: search names the aisle');
+  await market.locator('#back').click();
+  await page.waitForTimeout(150);
+  ok(await market.locator('[data-dept="pasta"].flash').count() === 1, 'market: back in the market the department lights up');
   await page.close();
 }
 

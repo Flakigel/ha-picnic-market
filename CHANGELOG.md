@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 – 2026-12-11
+
+- The market is a real floor plan now: walls with entrance and exit, cooling counters along the back wall, dairy and drinks along the side, rows of shelves with numbered aisles, freezers in front of three checkouts with running belts.
+- Shelves, counters and crates have depth and shadows. A small cart drives to the department you tap.
+- "Sweets & snacks" is split into "Sweets" and "Crisps & snacks" (new department id `snacks`).
+- A yellow mark shows where something from your pantry is running low or used up.
+- A shelf with an offer for you gets a red head.
+- The search names the aisle ("Aisle 3, at Pasta"); back in the market that department lights up.
+
 ## 0.1.10 – 2026-12-06
 
 - Product badges such as "Fettreduziert" no longer count as an offer.

@@ -36,7 +36,7 @@ Ideas, issues and pull requests are very welcome.
 
 | | |
 |---|---|
-| 🏪 **Market card** | The store from above, laid out like a typical supermarket. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
+| 🏪 **Market card** | The store from above as a real floor plan: walls, numbered aisles, cooling counters, checkouts. A yellow mark shows where your pantry is running low. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
 | 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. **Swipe → one less, swipe ← empty and into the cart.** Low and empty items are highlighted. |
 | 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
@@ -127,7 +127,7 @@ departments:
 
 <details><summary>Department ids</summary>
 
-`fruit` `veg` `bread` `dairy` `cheese` `meat` `fish` `frozen` `pasta` `cans` `breakfast` `baking` `sweets` `drinks` `household` `pets`
+`fruit` `veg` `bread` `dairy` `cheese` `meat` `fish` `frozen` `pasta` `cans` `breakfast` `baking` `sweets` `snacks` `drinks` `household` `pets`
 </details>
 
 ## Actions

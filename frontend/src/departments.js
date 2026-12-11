@@ -95,13 +95,20 @@ export const DEPARTMENTS = {
       S('Spices', 'Gewürze', { de: ['Salz', 'Pfeffer', 'Paprikapulver'], nl: ['Zout', 'Peper', 'Paprikapoeder'], fr: ['Sel', 'Poivre', 'Paprika'] }),
       S('Ketchup, mustard & mayo', 'Ketchup, Senf & Mayo', { de: ['Ketchup', 'Senf', 'Mayonnaise'], nl: ['Ketchup', 'Mosterd', 'Mayonaise'], fr: ['Ketchup', 'Moutarde', 'Mayonnaise'] }),
     ] },
-  sweets: { label: { en: 'Sweets & snacks', de: 'Süßes & Salziges' }, emoji: '🍫', kind: 'shelf',
-    re: /(schoko|chocola|chocolat|keks|koek|biscuit|cookie|gummi|snoep|bonbon|chips|nüsse|noten|noix|nuts|nuss|riegel|reep|haribo|snack|popcorn|salzstangen|praline|lakritz|drop\b|waffel|wafel|gaufre|kaugummi)/i,
+  sweets: { label: { en: 'Sweets', de: 'Süßes' }, emoji: '🍫', kind: 'shelf',
+    re: /(schoko|chocola|chocolat|keks|koek|biscuit|cookie|gummi|snoep|bonbon|riegel|reep|haribo|praline|lakritz|drop\b|waffel|wafel|gaufre|kaugummi)/i,
     shelves: [
-      S('Chocolate', 'Schokolade', { de: ['Schokolade', 'Schokoriegel'], nl: ['Chocolade', 'Chocoladerepen'], fr: ['Chocolat', 'Barres chocolatées'] }),
+      S('Chocolate', 'Schokolade', { de: ['Schokolade', 'Pralinen'], nl: ['Chocolade', 'Bonbons chocolade'], fr: ['Chocolat', 'Pralines'] }),
+      S('Bars', 'Riegel', { de: ['Schokoriegel', 'Müsliriegel'], nl: ['Chocoladerepen', 'Mueslirepen'], fr: ['Barres chocolatées', 'Barres de céréales'] }),
       S('Biscuits', 'Kekse & Gebäck', { de: ['Kekse', 'Butterkekse'], nl: ['Koekjes', 'Stroopwafels'], fr: ['Biscuits', 'Petit beurre'] }),
       S('Gummies & sweets', 'Fruchtgummi & Bonbons', { de: ['Gummibärchen', 'Bonbons'], nl: ['Snoep', 'Drop'], fr: ['Bonbons', 'Oursons'] }),
-      S('Crisps & nuts', 'Chips & Nüsse', { de: ['Chips', 'Erdnüsse', 'Salzstangen'], nl: ['Chips', 'Pinda\'s', 'Zoutjes'], fr: ['Chips', 'Cacahuètes', 'Bretzels'] }),
+    ] },
+  snacks: { label: { en: 'Crisps & snacks', de: 'Chips & Knabbern' }, emoji: '🥨', kind: 'shelf',
+    re: /(chips|nüsse|noten|noix|nuts|nuss|pinda|cacahu|cashew|pistazie|studentenfutter|snack|popcorn|salzstangen|salzbrezel|zoutjes|bretzels|flips|nachos)/i,
+    shelves: [
+      S('Crisps', 'Chips', { de: ['Chips', 'Tortilla Chips'], nl: ['Chips', 'Tortillachips'], fr: ['Chips', 'Chips tortilla'] }),
+      S('Nuts', 'Nüsse', { de: ['Erdnüsse', 'Cashewkerne', 'Studentenfutter'], nl: ['Pinda\'s', 'Cashewnoten', 'Studentenhaver'], fr: ['Cacahuètes', 'Noix de cajou', 'Mélange de noix'] }),
+      S('Pretzel sticks & flips', 'Salzstangen & Flips', { de: ['Salzstangen', 'Erdnussflips', 'Popcorn'], nl: ['Zoutjes', 'Pindarotsjes', 'Popcorn'], fr: ['Bretzels', 'Soufflés cacahuète', 'Popcorn'] }),
     ] },
   drinks: { label: { en: 'Drinks', de: 'Getränke' }, emoji: '🥤', kind: 'drinks',
     re: /(wasser|water|eau\b|saft|sap\b|jus\b|juice|cola|limo|limonade|bier|bière|beer|wein|wijn|vin\b|wine|sprudel|spa\b|schorle|eistee|ice tea|smoothie|sekt|energy|spezi|mineral)/i,
@@ -129,40 +136,60 @@ export const DEPARTMENTS = {
 };
 
 // Special departments first (tuna → tins, not fish; ice tea → drinks, not breakfast).
-export const MATCH_ORDER = ['household', 'pets', 'drinks', 'breakfast', 'sweets', 'cans', 'pasta', 'baking', 'frozen',
+export const MATCH_ORDER = ['household', 'pets', 'drinks', 'breakfast', 'sweets', 'snacks', 'cans', 'pasta', 'baking', 'frozen',
   'cheese', 'meat', 'fish', 'dairy', 'bread', 'veg', 'fruit'];
 
 export const departmentOf = (name, hidden = []) =>
   MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ''))) || null;
 
-// Floor plan seen from above: drinks/frozen/meat counter at the back, aisles in the middle,
-// fruit & vegetables at the entrance – like most German supermarkets.
+// Floor plan seen from above, as a real supermarket: walls with entrance and exit, fresh
+// produce and bakery at the entrance, cooling counters along the back wall, dairy and drinks
+// along the side wall, rows of shelves with numbered aisles in the middle, freezers in front
+// of the checkouts. Every entry: [x, y, width, height] in percent of the floor, then the
+// look (`back` = counter with its glass front downwards, `side` = towards the left; `top` /
+// `end` = rounded head of a row of shelves) and the aisle it stands at.
+const P = (id, box, look = '', aisle = 0) => ({ id, box, look, aisle });
+
 export const FLOOR = {
-  wide: { cols: 6, rows: 5, areas: [
-    'drinks drinks frozen frozen meat fish',
-    'bread pasta breakfast sweets household dairy',
-    'bread cans baking sweets pets cheese',
-    'fruit fruit veg veg veg cheese',
-    'promo promo checkout checkout checkout checkout',
-  ] },
-  narrow: { cols: 3, rows: 8, areas: [
-    'drinks frozen frozen',
-    'meat fish dairy',
-    'pasta breakfast cheese',
-    'cans baking cheese',
-    'sweets household pets',
-    'bread veg veg',
-    'bread fruit fruit',
-    'promo promo checkout',
-  ] },
+  wide: {
+    items: [
+      P('bread', [0.6, 0.8, 15, 17]), P('meat', [17, 0.8, 21, 11.5], 'back'), P('fish', [38.6, 0.8, 19, 11.5], 'back'),
+      P('cheese', [58.2, 0.8, 25, 11.5], 'back'), P('dairy', [84.6, 0.8, 14.8, 40], 'side', 5), P('drinks', [84.6, 42.5, 14.8, 29.5], '', 5),
+      P('veg', [1.6, 21.5, 12.5, 24], '', 1), P('fruit', [1.6, 47.5, 12.5, 24], '', 1),
+      P('breakfast', [19.5, 17, 11, 24], 'top', 2), P('baking', [19.5, 47, 11, 24], 'end', 2),
+      P('pasta', [35.6, 17, 11, 24], 'top', 3), P('cans', [35.6, 47, 11, 24], 'end', 3),
+      P('sweets', [51.7, 17, 11, 24], 'top', 4), P('snacks', [51.7, 47, 11, 24], 'end', 4),
+      P('household', [67.8, 17, 11, 24], 'top', 5), P('pets', [67.8, 47, 11, 24], 'end', 5),
+      P('frozen', [19.5, 75.5, 59.3, 8.5]), P('promo', [2.5, 74.5, 13, 16.5]), P('checkout', [30, 87.5, 50, 11.5]),
+    ],
+    aisles: [[16.8, 44], [33, 44], [49.2, 44], [65.3, 44], [81.7, 44]],
+    doors: { entrance: [3, 12], exit: [85, 12] },
+  },
+  narrow: {
+    items: [
+      P('meat', [0.8, 0.6, 32, 8.5], 'back'), P('fish', [34, 0.6, 32, 8.5], 'back'), P('cheese', [67.2, 0.6, 32, 8.5], 'back'),
+      P('bread', [0.8, 10.5, 22, 13], '', 1), P('veg', [2, 26, 20.5, 17], '', 1), P('fruit', [2, 44.5, 20.5, 17], '', 1),
+      P('dairy', [77.2, 10.5, 22, 25], 'side', 3), P('drinks', [77.2, 37, 22, 24.5], '', 3),
+      P('breakfast', [28, 12, 20, 11.5], 'top', 2), P('baking', [28, 24, 20, 11.5], 'end', 2),
+      P('pasta', [28, 39.5, 20, 11.5], 'top', 2), P('cans', [28, 51.5, 20, 11.5], 'end', 2),
+      P('sweets', [53, 12, 20, 11.5], 'top', 3), P('snacks', [53, 24, 20, 11.5], 'end', 3),
+      P('household', [53, 39.5, 20, 11.5], 'top', 3), P('pets', [53, 51.5, 20, 11.5], 'end', 3),
+      P('frozen', [6, 66.5, 88, 7.5]), P('promo', [4, 77.5, 30, 15.5]), P('checkout', [40, 80.5, 56, 17]),
+    ],
+    aisles: [[25.2, 37.5], [50.5, 37.5], [75, 37.5]],
+    doors: { entrance: [8, 24], exit: [70, 24] },
+  },
 };
 
-/** Floor plan without hidden departments – their cells stay empty floor. */
+/** Floor plan without hidden departments – their place stays empty floor. */
 export const floorPlan = (narrow, hidden = []) => {
   const plan = narrow ? FLOOR.narrow : FLOOR.wide;
   if (!hidden.length) return plan;
-  return { ...plan, areas: plan.areas.map((row) => row.split(' ').map((id) => (hidden.includes(id) ? '.' : id)).join(' ')) };
+  return { ...plan, items: plan.items.filter((it) => !hidden.includes(it.id)) };
 };
+
+/** Number of the aisle a department stands at (0 = at a wall without aisle number). */
+export const aisleOf = (id, narrow) => ((narrow ? FLOOR.narrow : FLOOR.wide).items.find((it) => it.id === id) || {}).aisle || 0;
 
 // Emoji for pantry items without a picture.
 export const EMOJI = [

@@ -1,45 +1,111 @@
 // Market card: the supermarket seen from above. Tap a department, then tap a product or
 // hold it and drag it into the cart.
-import { DEPARTMENTS, departmentOf, floorPlan } from './departments.js';
+import { DEPARTMENTS, aisleOf, departmentOf, floorPlan } from './departments.js';
 import { DragController, flyTo } from './drag.js';
 import { PicnicBaseCard, esc, lang } from './shared.js';
 import { BASE_CSS, placeholderTiles, tileHtml } from './styles.js';
 
+// Colours of the products on the shelves of each department, seen from above.
+const TINT = {
+  breakfast: ['#8d5a3b', '#f2c94c', '#e8e1d3'], baking: ['#f3efe6', '#e2b23c', '#9bbf5d'], pasta: ['#f2c94c', '#d9482b', '#f6e7b4'],
+  cans: ['#c0392b', '#7fa650', '#d9d9d9'], sweets: ['#7b4a2d', '#e84f8a', '#f4c430'], snacks: ['#e8a33d', '#d9482b', '#3f7fbf'],
+  household: ['#6fc3df', '#ffffff', '#b58be0'], pets: ['#e07a3f', '#5b8fd9', '#f1e2c4'],
+};
+
 const CSS = `
-  .plan { display:grid; gap:10px; padding:12px; height:calc(100% - 40px); min-height:430px; box-sizing:border-box;
-    background-image:linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size:36px 36px; }
-  .dept { position:relative; border:none; border-radius:10px; cursor:pointer; color:#fff; padding:6px; display:flex; flex-direction:column; align-items:center;
-    justify-content:center; gap:2px; overflow:hidden; box-shadow:0 3px 0 rgba(0,0,0,.18), 0 6px 14px rgba(0,0,0,.14); text-shadow:0 1px 2px rgba(0,0,0,.45);
-    transition:transform .12s ease; }
-  .dept:active { transform:scale(.97); }
-  .dept .emo { font-size:clamp(20px, 3.6vw, 34px); line-height:1; text-shadow:none; }
-  .dept .nm { font-weight:700; font-size:clamp(11px, 1.35vw, 15px); line-height:1.15; text-align:center; }
-  .dept .mini { display:flex; gap:4px; flex-wrap:wrap; justify-content:center; }
-  .mini b { font-size:11px; padding:1px 6px; border-radius:8px; text-shadow:none; }
-  .b-light { background:rgba(255,255,255,.9); color:#333; }
+  .plan { padding:10px 12px 14px; height:calc(100% - 34px); min-height:440px; box-sizing:border-box; }
+  .floor { position:relative; height:100%; box-sizing:border-box; border:8px solid #40454d; border-radius:14px;
+    background-color:#efeae0; background-image:radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+      linear-gradient(rgba(0,0,0,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.045) 1px, transparent 1px);
+    background-size:auto, 32px 32px, 32px 32px; box-shadow:inset 0 10px 14px -6px rgba(0,0,0,.35), inset 0 0 0 2px rgba(0,0,0,.12), 0 8px 20px rgba(0,0,0,.22); }
+  .box.dark .floor { background-color:#34373c; border-color:#17191c; background-image:radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.1), rgba(255,255,255,0) 70%),
+      linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); }
+  .dept, .checkout { position:absolute; box-sizing:border-box; margin:0; padding:0; border:none; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .dept { --h:7px; --side:#7d6645; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:7px; color:#2b2b2b;
+    box-shadow:0 var(--h) 0 var(--side), 0 calc(var(--h) + 9px) 14px rgba(0,0,0,.3); transition:transform .13s ease, box-shadow .13s ease, filter .13s ease; }
+  .dept:hover { filter:brightness(1.06); }
+  .dept:active, .dept.go { transform:translateY(calc(var(--h) - 2px)); box-shadow:0 2px 0 var(--side), 0 4px 6px rgba(0,0,0,.3); }
+  .plan.intro .dept, .plan.intro .checkout { animation:rise .45s cubic-bezier(.2,.9,.3,1.25) backwards; animation-delay:calc(var(--i) * 28ms); }
+  @keyframes rise { from { opacity:0; transform:translateY(-16px) scale(.92); } }
+  .dept .emo { display:flex; align-items:center; justify-content:center; width:1.75em; height:1.75em; border-radius:50%; background:rgba(255,255,255,.95);
+    font-size:clamp(15px, 2.1vw, 24px); line-height:1; box-shadow:0 2px 0 rgba(0,0,0,.18), 0 4px 8px rgba(0,0,0,.25); }
+  .dept .nm { font-weight:700; font-size:clamp(10.5px, 1.2vw, 13.5px); line-height:1.13; text-align:center; max-width:calc(100% - 8px); box-sizing:border-box;
+    background:rgba(255,255,255,.93); border-radius:9px; padding:2px 8px; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .dept .mini { position:absolute; top:-8px; right:-5px; display:flex; gap:3px; z-index:2; }
+  .mini b { font-size:11px; line-height:1; padding:3px 7px; border-radius:999px; box-shadow:0 1px 3px rgba(0,0,0,.35); white-space:nowrap; }
+  .b-light { background:#fff; color:#333; }
   .b-red { background:#e2231a; color:#fff; }
-  .dept.shelf { color:#3a2e22; text-shadow:none; background:linear-gradient(90deg, #e9dcc6 0 46%, #b79b77 46% 54%, #e9dcc6 54% 100%); }
-  .dept.shelf::before, .dept.shelf::after { content:''; position:absolute; left:6%; right:6%; height:2px; background:rgba(0,0,0,.08); }
-  .dept.shelf::before { top:30%; } .dept.shelf::after { bottom:30%; }
-  .dept.shelf .nm, .dept.shelf .emo, .dept.shelf .mini { position:relative; z-index:1; }
-  .dept.shelf .nm { background:rgba(255,255,255,.78); border-radius:6px; padding:1px 6px; }
-  .dept.cool { background:linear-gradient(160deg, #7cc2ea, #2d86c0); border-top:5px solid #1d5f8c; }
-  .dept.cool::after { content:'❄'; position:absolute; top:4px; right:7px; font-size:12px; opacity:.7; }
-  .dept.frozen { background:linear-gradient(160deg, #a7d8f0, #3b7fb0 60%, #285e86); border-top:5px solid #1a4566; }
-  .dept.frozen::after { content:'❄❄'; position:absolute; top:4px; right:7px; font-size:12px; opacity:.8; }
-  .dept.fresh { background-color:#4f9a54; background-image:linear-gradient(rgba(0,0,0,.12) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,.12) 2px, transparent 2px);
-    background-size:33.4% 50%; border:3px solid #8a6a43; }
-  .dept.bakery { background:repeating-linear-gradient(135deg, #c98a4b 0 14px, #bd7f41 14px 28px); border:3px solid #7a4e24; }
-  .dept.drinks { background-color:#6a5ba5; background-image:linear-gradient(rgba(255,255,255,.12) 2px, transparent 2px),
-    linear-gradient(90deg, rgba(255,255,255,.12) 2px, transparent 2px); background-size:25% 33.4%; }
-  .dept.promo { background:linear-gradient(135deg, #f0482f, #c41d12); border:3px dashed rgba(255,255,255,.6); padding-bottom:20px; }
-  .dept.promo .door { position:absolute; left:0; right:0; bottom:0; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; background:rgba(0,0,0,.25); padding:1px 0; }
-  .checkout { position:relative; border-radius:10px; background:#5b6168; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:3px; cursor:pointer; overflow:hidden; box-shadow:0 3px 0 rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.15); }
-  .checkout .belts { position:absolute; inset:0; display:flex; justify-content:space-around; padding:8px 10%; opacity:.35; pointer-events:none; }
-  .checkout .belts i { width:12%; border-radius:4px; background:repeating-linear-gradient(0deg, #222 0 4px, #444 4px 8px); }
-  .checkout .total { position:relative; font-size:clamp(15px, 1.9vw, 20px); font-weight:800; background:rgba(0,0,0,.35); padding:4px 12px; border-radius:12px; }
-  .checkout .txt { position:relative; font-size:11px; opacity:.85; }
+  .b-need { background:#ffcf24; color:#2b2b2b; animation:need 1.8s ease-in-out infinite; }
+  @keyframes need { 50% { transform:scale(1.12); box-shadow:0 0 0 5px rgba(255,207,36,.35), 0 1px 3px rgba(0,0,0,.35); } }
+  .dept.flash { animation:flash .5s ease-in-out 4; z-index:3; }
+  @keyframes flash { 50% { filter:brightness(1.25); box-shadow:0 var(--h) 0 var(--side), 0 0 0 7px rgba(255,207,36,.85), 0 calc(var(--h) + 9px) 14px rgba(0,0,0,.3); } }
+  /* Rows of shelves: two shelf sides back to back, products seen from above */
+  .dept.shelf { --side:#8a7150; border-radius:4px; background:
+    linear-gradient(90deg, #d7c4a2 0 6%, transparent 6% 44%, #a38661 44% 56%, transparent 56% 94%, #d7c4a2 94%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.38) 0 9px, rgba(255,255,255,.1) 9px 10px),
+    repeating-linear-gradient(0deg, var(--c1) 0 10px, var(--c2) 10px 20px, var(--c3) 20px 30px, #efe4cf 30px 33px); }
+  .dept.shelf.top { border-radius:16px 16px 4px 4px; border-top:8px solid #d7c4a2; }
+  .dept.shelf.end { border-radius:4px 4px 16px 16px; border-bottom:8px solid #d7c4a2; }
+  .dept.shelf.offer.top { border-top-color:#e2231a; } .dept.shelf.offer.end { border-bottom-color:#e2231a; }
+  /* Cooling counters at the wall with their glass front towards the aisle */
+  .dept.cool, .dept.frozen { --side:#1d5f8c; }
+  .dept.cool { border-radius:4px; background:linear-gradient(160deg, #9bd6f5, #3f97d0); 
+    box-shadow:0 var(--h) 0 var(--side), 0 calc(var(--h) + 9px) 14px rgba(0,0,0,.3), 0 0 22px rgba(120,205,255,.55); }
+  .dept.cool.back { border-bottom:6px solid rgba(255,255,255,.8); } .dept.cool.side { border-left:6px solid rgba(255,255,255,.8); }
+  .dept.cool::before, .dept.frozen::before { content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.42) 45%, transparent 60%); background-size:260% 100%; animation:shine 6s linear infinite; }
+  @keyframes shine { from { background-position:130% 0; } to { background-position:-130% 0; } }
+  .dept.frozen { --side:#1a4566; flex-direction:row; gap:8px; border:4px solid #2f6f9c; border-radius:9px;
+    background:repeating-linear-gradient(90deg, #bfe4f6 0 11.9%, #6fb3d9 11.9% 12.5%); }
+  .dept.frozen .nm { background:rgba(26,69,102,.88); color:#fff; }
+  /* Market stalls: crates with fruit and vegetables */
+  .dept.fresh { --h:5px; --side:#5f4526; border:4px solid #8a6a43; border-radius:8px; background-color:#4a9451; background-size:18px 18px, 18px 18px, 50% 50%, 50% 50%;
+    background-image:radial-gradient(circle at 30% 30%, var(--c1) 0 3px, transparent 4px), radial-gradient(circle at 78% 74%, var(--c2) 0 3px, transparent 4px),
+      linear-gradient(rgba(0,0,0,.22) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,.22) 2px, transparent 2px); }
+  .dept.bakery { --side:#6d4420; border:4px solid #7a4e24; border-radius:5px; background-size:30px 22px, auto;
+    background-image:radial-gradient(ellipse at 50% 50%, #e9bd7c 0 7px, transparent 8px), repeating-linear-gradient(135deg, #c98a4b 0 12px, #bd7f41 12px 24px);
+    box-shadow:0 var(--h) 0 var(--side), 0 calc(var(--h) + 9px) 14px rgba(0,0,0,.3), 0 0 20px rgba(255,190,90,.45); }
+  .dept.drinks { --side:#40366e; border-radius:4px; background-color:#6a5ba5; background-size:20px 20px, 33.4% 20%, 33.4% 20%;
+    background-image:radial-gradient(circle at 50% 50%, rgba(255,255,255,.5) 0 3px, transparent 4px),
+      linear-gradient(rgba(0,0,0,.22) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,.22) 2px, transparent 2px); }
+  .dept.promo { --side:#8f140c; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ff7a5c, #d42a1c 60%, #b81a10); color:#fff; }
+  .dept.promo::before { content:''; position:absolute; inset:5px; border-radius:50%; border:2px dashed rgba(255,255,255,.7); animation:spin 28s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .dept.promo .nm { background:none; box-shadow:none; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.45); font-size:clamp(12px, 1.4vw, 15px); padding:0; }
+  .dept.promo .emo { background:none; box-shadow:none; width:auto; height:auto; font-size:clamp(18px, 2.6vw, 28px); }
+  .dept.promo .mini { position:static; flex-wrap:wrap; justify-content:center; }
+  /* Checkouts with running belts */
+  .checkout { display:flex; align-items:stretch; gap:5%; }
+  .checkout .till { flex:1; position:relative; border-radius:6px; background:linear-gradient(180deg, #6a7078, #555b62); box-shadow:0 6px 0 #33373c, 0 14px 14px rgba(0,0,0,.28); }
+  .checkout .till::before { content:''; position:absolute; left:14%; width:34%; top:8%; bottom:8%; border-radius:3px;
+    background:repeating-linear-gradient(0deg, #1d1f22 0 5px, #3d4146 5px 10px); background-size:100% 10px; animation:belt .7s linear infinite; }
+  @keyframes belt { to { background-position:0 10px; } }
+  .checkout .till::after { content:''; position:absolute; right:12%; width:26%; top:28%; height:38%; border-radius:3px; background:#9aa1a9; box-shadow:inset 0 -3px 0 rgba(0,0,0,.2); }
+  .checkout .total { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); white-space:nowrap; z-index:2; font-size:clamp(14px, 1.7vw, 19px); font-weight:800;
+    color:#fff; background:rgba(18,20,23,.86); padding:5px 13px; border-radius:999px; box-shadow:0 3px 10px rgba(0,0,0,.4); }
+  .checkout .total small { font-weight:600; }
+  .checkout.bounce { animation:none; } .checkout.bounce .total { animation:pop .5s ease; }
+  @keyframes pop { 40% { transform:translate(-50%, -50%) scale(1.22); } }
+  /* Aisle signs, doors and the cart that drives to the department you tap */
+  .sign { position:absolute; transform:translate(-50%, -50%); min-width:22px; height:22px; box-sizing:border-box; padding:0 4px; border-radius:11px; background:#ffcf24; color:#2b2b2b;
+    font-size:11.5px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 0 #b8900a, 0 4px 6px rgba(0,0,0,.3); pointer-events:none; }
+  .door { position:absolute; bottom:-8px; height:8px; background:linear-gradient(90deg, #8fd3ff, #d9f1ff, #8fd3ff); pointer-events:none; }
+  .door::before { content:''; position:absolute; left:8%; right:8%; bottom:8px; height:16px; border-radius:3px 3px 0 0; opacity:.5;
+    background:repeating-linear-gradient(90deg, #5a6068 0 3px, #747a82 3px 6px); }
+  .door span { position:absolute; bottom:26px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; opacity:.6; }
+  .me { position:absolute; z-index:4; transform:translate(-50%, -50%); width:30px; height:30px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:17px; box-shadow:0 0 0 3px var(--accent), 0 5px 10px rgba(0,0,0,.4); pointer-events:none; transition:left .42s cubic-bezier(.5,0,.2,1), top .42s cubic-bezier(.5,0,.2,1); }
+  .me::after { content:''; position:absolute; inset:-3px; border-radius:50%; border:3px solid var(--accent); animation:ping 2.2s ease-out infinite; }
+  @keyframes ping { from { transform:scale(1); opacity:.7; } to { transform:scale(2); opacity:0; } }
+  .aisle { animation:enter .28s ease-out; }
+  @keyframes enter { from { opacity:0; transform:scale(.96); } }
+  .narrow .plan { padding:8px 8px 12px; }
+  .narrow .dept .emo { font-size:15px; } .narrow .dept .nm { font-size:10px; padding:1px 5px; border-radius:7px; }
+  .narrow .mini .b-light { display:none; } .narrow .dept.promo .mini .b-light { display:inline; }
+  .narrow .mini b { font-size:10px; padding:2px 5px; }
+  .narrow .sign { min-width:18px; height:18px; font-size:10px; }
+  .narrow .me { width:24px; height:24px; font-size:14px; }
+  @media (prefers-reduced-motion: reduce) { .dept, .checkout, .aisle, .b-need, .me, .me::after, .dept::before, .checkout .till::before, .checkout .total { animation:none !important; transition:none !important; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
   .board { margin:10px 10px 18px; }
@@ -55,8 +121,6 @@ const CSS = `
   .spacer { height:110px; }
   .narrow.in-aisle .search { display:none; }
   .narrow .search { flex:0 1 150px; }
-  .narrow .checkout .txt { display:none; }
-  .narrow .checkout .total { font-size:15px; padding:4px 8px; }
 `;
 
 export class PicnicMarketCard extends PicnicBaseCard {
@@ -87,7 +151,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     $('cart').addEventListener('click', () => this.showCart());
     $('body').addEventListener('click', (e) => {
       const d = e.target.closest('[data-dept]');
-      if (d) return this._showDept(d.dataset.dept);
+      if (d) return this._walkTo(d);
       if (e.target.closest('.checkout')) return this.showCart();
       const j = e.target.closest('[data-jump]');
       if (j) this._showDept(j.dataset.jump);
@@ -127,7 +191,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (prev && prev.cart?.count !== cart.count) [$('cart'), this.shadowRoot.querySelector('.checkout')].forEach((e) => {
       if (e) { e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); }
     });
-    const listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country;
+    const listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry;
     if (this._view === 'market' && listsChanged) this._showMarket();
     if (!this._view) this._render();
   }
@@ -151,29 +215,56 @@ export class PicnicMarketCard extends PicnicBaseCard {
     $('title').textContent = `🛒 ${this._config.title || this.t('market')}`;
     const plan = floorPlan(this._narrow, this._hidden);
     const st = this._state || {};
-    const staples = {}; const offers = {};
+    const staples = {}; const offers = {}; const need = {};
     (st.staples || []).forEach((s) => { const d = departmentOf(s.name, this._hidden); if (d) staples[d] = (staples[d] || 0) + 1; });
     (st.offers || []).forEach((o) => { const d = departmentOf(o.name, this._hidden) || departmentOf(o.matches, this._hidden); if (d) offers[d] = (offers[d] || 0) + 1; });
-    const ids = [...new Set(plan.areas.join(' ').split(/\s+/))].filter((id) => id !== '.');
-    const cells = ids.map((id) => {
+    // What runs low or is used up in the pantry shows where you have to go.
+    (st.pantry || []).forEach((p) => { if (p.status !== 'low' && p.status !== 'empty') return; const d = departmentOf(p.name, this._hidden); if (d) need[d] = (need[d] || 0) + 1; });
+    const place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`;
+    const cells = plan.items.map(({ id, box, look }, i) => {
       if (id === 'promo') {
         const nO = (st.offers || []).length; const nS = (st.staples || []).length;
-        return `<button class="dept promo" style="grid-area:promo" data-dept="promo">
-          <span class="door">${esc(this.t('entrance'))} ⬆</span><span class="emo">🏷️</span><span class="nm">${esc(this.t('for_you'))}</span>
+        return `<button class="dept promo" style="${place(box, i)}" data-dept="promo">
+          <span class="emo">🏷️</span><span class="nm">${esc(this.t('for_you'))}</span>
           <span class="mini">${nO ? `<b class="b-red">% ${esc(this.t('offers_n', { n: nO }))}</b>` : ''}${nS ? `<b class="b-light">★ ${nS}</b>` : ''}</span></button>`;
       }
       if (id === 'checkout') {
-        return `<div class="checkout" style="grid-area:checkout" role="button"><span class="belts"><i></i><i></i><i></i></span>
-          <span class="total">🛒 <b class="n">${esc(st.cart?.count ?? '–')}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>
-          <span class="txt">${esc(this.t('checkout'))}</span></div>`;
+        return `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t('checkout'))}"><i class="till"></i><i class="till"></i><i class="till"></i>
+          <span class="total">🛒 <b class="n">${esc(st.cart?.count ?? '–')}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span></div>`;
       }
       const d = this._dept(id);
-      const badges = `${staples[id] ? `<b class="b-light">★ ${staples[id]}</b>` : ''}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ''}`;
-      return `<button class="dept ${d.kind}" style="grid-area:${id}" data-dept="${id}">
+      const tint = TINT[id] || (id === 'fruit' ? ['#f0553f', '#f6d04d'] : id === 'veg' ? ['#f0553f', '#bfe58a'] : []);
+      const badges = `${need[id] ? `<b class="b-need">${esc(this.t('missing_n', { n: need[id] }))}</b>` : ''}${staples[id] ? `<b class="b-light">★ ${staples[id]}</b>` : ''}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ''}`;
+      return `<button class="dept ${d.kind} ${look}${offers[id] ? ' offer' : ''}${this._flash === id ? ' flash' : ''}" data-dept="${id}"
+        style="${place(box, i)}${tint.map((c, k) => `;--c${k + 1}:${c}`).join('')}">
         <span class="emo">${d.emoji}</span><span class="nm">${esc(this._label(d))}</span><span class="mini">${badges}</span></button>`;
     }).join('');
-    $('body').innerHTML = `<div class="plan" style="grid-template-columns:repeat(${plan.cols},1fr);grid-template-rows:repeat(${plan.rows},1fr);grid-template-areas:${plan.areas.map((r) => `'${r}'`).join(' ')}">${cells}</div>
+    const signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t('aisle', { n: i + 1 }))}">${i + 1}</span>`).join('');
+    const doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door" style="left:${x}%;width:${w}%"><span>${esc(this.t(key))} ${key === 'exit' ? '⬇' : '⬆'}</span></span>`).join('');
+    const me = this._me || [plan.doors.entrance[0] + plan.doors.entrance[1] + 3, 95];
+    const intro = !this._seen; this._seen = true; this._flash = null;
+    $('body').innerHTML = `<div class="plan${intro ? ' intro' : ''}"><div class="floor">${cells}${signs}${doors}
+      <span class="me" style="left:${me[0]}%;top:${me[1]}%">🛒</span></div></div>
       <div class="hint">${esc(this.t('market_hint'))}</div>`;
+  }
+
+  // The cart drives to the department, then its shelves open.
+  _walkTo(el) {
+    const id = el.dataset.dept;
+    const me = this.shadowRoot.querySelector('.me');
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this._view !== 'market' || !me) return this._showDept(id);
+    const x = parseFloat(el.style.left) + parseFloat(el.style.width) / 2;
+    const y = Math.min(97, parseFloat(el.style.top) + parseFloat(el.style.height) + 2.5);
+    this._me = [x, y];
+    if (still) return this._showDept(id);
+    if (this._walking) return undefined;
+    this._walking = true;
+    el.classList.add('go');
+    me.style.left = `${x}%`; me.style.top = `${y}%`;
+    const token = this._token;
+    setTimeout(() => { this._walking = false; if (token === this._token) this._showDept(id); }, 400);
+    return undefined;
   }
 
   _showDept(id) {
@@ -202,7 +293,13 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   _showSearch(q) {
     const id = departmentOf(q, this._hidden);
-    const jump = id ? `<button class="jump" data-jump="${id}">${esc(this.t('lies_in', { dept: `${DEPARTMENTS[id].emoji} ${this._label(DEPARTMENTS[id])}` }))}</button>` : '';
+    let jump = '';
+    if (id) {
+      const d = this._dept(id); const n = aisleOf(id, this._narrow);
+      const dept = `${d.emoji} ${this._label(d)}`;
+      jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t('lies_in_aisle', { n, dept }) : this.t('lies_in', { dept }))}</button>`;
+      this._flash = id; // back in the market this department lights up
+    }
     this._showAisle(`🔍 „${q}“`, [{ label: this.t('results_for', { q }), terms: [q], limit: 24, wrap: true }], 'shelf', jump);
   }
 

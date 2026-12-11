@@ -51,7 +51,8 @@ await record('demo-market', '?cards=market&h=700px', { width: 420, height: 700 }
   await shot(8);
   await glide(await center('#market >> [data-dept="dairy"]'), 10);
   await page.mouse.down(); await shot(2); await page.mouse.up();
-  await page.waitForTimeout(600); await shot(8);
+  for (let i = 0; i < 6; i++) { await page.waitForTimeout(50); await shot(); } // the cart drives to the fridge
+  await page.waitForTimeout(500); await shot(8);
   const tile = '#market >> .board:nth-of-type(2) .p:not(.placeholder)';
   await glide(await center(tile), 8);
   await page.mouse.down(); await shot(4);
