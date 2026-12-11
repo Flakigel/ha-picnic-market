@@ -132,6 +132,28 @@ const mouseDrag = async (page, from, to) => {
   await km.locator('.board .p:not(.placeholder)').first().click(); await kid.waitForTimeout(300);
   ok((await calls(kid, 'picnic_market/wish/add')).length === 1 && (await calls(kid, 'picnic_market/cart/add')).length === 0, 'wishes: in wish mode a tap is a wish, not a purchase');
   await kid.close();
+  // The whole assortment of a department.
+  const all = await open('?cards=market&h=800px&all', { width: 900, height: 800 });
+  const am = all.locator('#market');
+  await am.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await all.waitForTimeout(100);
+  await am.locator('[data-dept="drinks"]').click(); await all.waitForTimeout(500);
+  ok((await am.locator('.board').count()) >= 6, 'drinks: water, juice, soft drinks, beer and wine have their own shelves');
+  await am.locator('[data-all="drinks"]').first().click(); await all.waitForTimeout(300);
+  ok(await am.locator('.allwait').isVisible(), 'all: the first visit shows that the assortment is being fetched');
+  await all.waitForTimeout(2900);
+  ok((await am.locator('.chip').count()) === 8 && (await am.locator('.chip.on').count()) === 1, 'all: one chip per category, the first is open');
+  ok((await am.locator('#allbody .p').count()) === 60, 'all: the first 60 products of the category are on the shelves');
+  if (shots) await all.locator('#market').screenshot({ path: `${root}/docs/images/market-all.png` });
+  await am.locator('[data-more]').click(); await all.waitForTimeout(300);
+  await am.locator('[data-more]').click(); await all.waitForTimeout(300);
+  ok((await am.locator('#allbody .p').count()) === 130 && (await am.locator('[data-more]').count()) === 0, 'all: "more" loads the rest, then the button is gone');
+  await am.locator('#allbody .p').nth(100).click(); await all.waitForTimeout(300);
+  ok((await calls(all, 'picnic_market/cart/add')).length === 1, 'all: a tap puts the product into the cart');
+  await am.locator('.chip').nth(1).click(); await all.waitForTimeout(300);
+  ok((await am.locator('#allbody .p').count()) === 20, 'all: another chip shows that category');
+  await am.locator('#back').click(); await all.waitForTimeout(400);
+  ok((await am.locator('[data-all="drinks"]').count()) === 2, 'all: back leads to the shelves of the department');
+  await all.close();
 }
 
 // ---------------------------------------------------------------- search

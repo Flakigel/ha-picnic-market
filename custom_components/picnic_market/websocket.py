@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
-from .const import DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
+from .const import CATALOG_PAGE, DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
 from .services import get_market
 
 _ENTRY = {vol.Optional("entry_id"): str}
@@ -63,6 +63,8 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     for command in (
         ws_subscribe,
         ws_search,
+        ws_catalog_status,
+        ws_catalog_page,
         ws_cart_add,
         ws_cart_remove,
         ws_exclude,
@@ -198,6 +200,43 @@ class DeltaTracker:
 )
 async def ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
     return {"products": await get_market(hass, msg.get("entry_id")).async_search(msg["term"], msg["limit"])}
+
+
+_SHELVES = [
+    {
+        vol.Required("label"): vol.All(cv.string, vol.Length(max=80)),
+        vol.Required("terms"): vol.All([vol.All(cv.string, vol.Length(min=1, max=60))], vol.Length(min=1, max=8)),
+    }
+]
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/catalog/status",
+        **_ENTRY,
+        vol.Required("dept"): vol.Match(r"^[a-z0-9_-]{1,40}$"),
+        vol.Optional("shelves"): vol.All(_SHELVES, vol.Length(max=12)),
+        vol.Optional("prepare", default=False): bool,
+    }
+)
+async def ws_catalog_status(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return get_market(hass, msg.get("entry_id")).catalog_status(msg["dept"], msg.get("shelves"), msg["prepare"])
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/catalog/page",
+        **_ENTRY,
+        vol.Required("dept"): vol.Match(r"^[a-z0-9_-]{1,40}$"),
+        vol.Required("section"): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
+        vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
+        vol.Optional("limit", default=CATALOG_PAGE): vol.All(vol.Coerce(int), vol.Range(min=1, max=120)),
+    }
+)
+async def ws_catalog_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return get_market(hass, msg.get("entry_id")).catalog_page(msg["dept"], msg["section"], msg["offset"], msg["limit"])
 
 
 @_command(

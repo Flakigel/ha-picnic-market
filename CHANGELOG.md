@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- **The whole assortment:** every department has a button "Browse the whole department". The integration
+  collects everything Picnic sells there – all results of the shelf searches and the complete category pages
+  of those products – once in the background, keeps it on disk and refreshes it weekly. The card shows one
+  category at a time (chips at the top) and loads 60 products per step, so slow wall displays stay fast.
+- **Drinks** got six shelves: water, juice & spritzers, cola & lemonade, iced tea & energy, beer, wine & sparkling.
+- Search shows up to 40 results instead of 24.
+
 ## 0.3.0 – 2026-12-11
 
 - Recipes: tap the recipe stand, name a dish, and the AI lists the ingredients. They are compared with the pantry; what is missing goes into the cart with one tap. Dishes are remembered, so the next time needs no AI. The stand appears when an AI is chosen in the settings.

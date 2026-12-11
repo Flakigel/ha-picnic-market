@@ -301,6 +301,34 @@ def parse_products(data: Any, country: str = "de") -> list[dict[str, Any]]:
     return result
 
 
+RE_SECTION_ID = re.compile(r"sub-header|section-header|category-header", re.IGNORECASE)
+
+
+def parse_category(data: Any, country: str = "de") -> list[dict[str, Any]]:
+    """Products of a category page, grouped by the sub-headers Picnic draws between them."""
+    plain = to_plain(data)
+    section_of: dict[str, int] = {}
+    labels: list[str] = [""]
+    for node in _walk(plain):
+        if not isinstance(node, dict):
+            continue
+        node_id = node.get("id")
+        if isinstance(node_id, str) and RE_SECTION_ID.search(node_id):
+            texts = _strings(node, ("accessibilityLabel", "text", "markdown", "title", "label"), limit=1)
+            label = re.sub(r"[#*_]+", "", texts[0]).strip() if texts else ""
+            if label and label != labels[-1]:
+                labels.append(label)
+            continue
+        for key in ("id", "selling_unit_id", "sellingUnitId", "product_id"):
+            pid = node.get(key)
+            if isinstance(pid, str) and RE_PRODUCT_ID.match(pid):
+                section_of.setdefault(pid, len(labels) - 1)
+    groups: list[dict[str, Any]] = [{"label": label, "products": []} for label in labels]
+    for product in parse_products(plain, country):
+        groups[section_of.get(product["id"], 0)]["products"].append(product)
+    return [group for group in groups if group["products"]]
+
+
 def cart_summary(cart: Any, country: str = "de") -> dict[str, Any]:
     """Compact view of a Picnic cart (``Cart`` model or raw dict)."""
     plain = to_plain(cart) or {}

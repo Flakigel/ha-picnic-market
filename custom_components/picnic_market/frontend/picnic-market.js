@@ -169,10 +169,12 @@
       kind: "drinks",
       re: /(wasser|water|eau\b|saft|sap\b|jus\b|juice|cola|limo|limonade|bier|bière|beer|wein|wijn|vin\b|wine|sprudel|spa\b|schorle|eistee|ice tea|smoothie|sekt|energy|spezi|mineral)/i,
       shelves: [
-        S("Water", "Wasser", { de: ["Mineralwasser", "Wasser still"], nl: ["Mineraalwater", "Spa blauw"], fr: ["Eau min\xE9rale", "Eau gazeuse"] }),
-        S("Juice", "Saft & Schorle", { de: ["Apfelsaft", "Orangensaft", "Apfelschorle"], nl: ["Appelsap", "Sinaasappelsap", "Smoothie"], fr: ["Jus de pomme", "Jus d'orange", "Smoothie"] }),
-        S("Soft drinks", "Softdrinks", { de: ["Cola", "Limonade", "Eistee"], nl: ["Cola", "Frisdrank", "Ice tea"], fr: ["Cola", "Limonade", "Th\xE9 glac\xE9"] }),
-        S("Beer & wine", "Bier & Wein", { de: ["Bier", "Wei\xDFwein", "Rotwein"], nl: ["Bier", "Witte wijn", "Rode wijn"], fr: ["Bi\xE8re", "Vin blanc", "Vin rouge"] })
+        S("Water", "Wasser", { de: ["Mineralwasser", "Wasser still", "Wasser medium"], nl: ["Mineraalwater", "Spa blauw", "Bruiswater"], fr: ["Eau min\xE9rale", "Eau gazeuse", "Eau plate"] }),
+        S("Juice & spritzers", "Saft & Schorle", { de: ["Apfelsaft", "Orangensaft", "Apfelschorle", "Multivitaminsaft", "Smoothie"], nl: ["Appelsap", "Sinaasappelsap", "Smoothie", "Multivruchtensap"], fr: ["Jus de pomme", "Jus d'orange", "Smoothie", "Jus multifruits"] }),
+        S("Cola & lemonade", "Cola & Limo", { de: ["Cola", "Limonade", "Fanta", "Sprite", "Spezi"], nl: ["Cola", "Frisdrank", "Sinas", "7up"], fr: ["Cola", "Limonade", "Soda orange", "Tonic"] }),
+        S("Iced tea, energy & syrup", "Eistee, Energy & Sirup", { de: ["Eistee", "Energy Drink", "Sirup", "Malzbier"], nl: ["Ice tea", "Energiedrank", "Limonadesiroop"], fr: ["Th\xE9 glac\xE9", "Boisson \xE9nergisante", "Sirop"] }),
+        S("Beer", "Bier", { de: ["Bier", "Pils", "Weizenbier", "Radler", "Alkoholfreies Bier"], nl: ["Bier", "Pils", "Witbier", "Radler", "Alcoholvrij bier"], fr: ["Bi\xE8re", "Bi\xE8re blonde", "Bi\xE8re blanche", "Bi\xE8re sans alcool"] }),
+        S("Wine & sparkling", "Wein & Sekt", { de: ["Wei\xDFwein", "Rotwein", "Ros\xE9", "Sekt", "Prosecco"], nl: ["Witte wijn", "Rode wijn", "Ros\xE9", "Prosecco"], fr: ["Vin blanc", "Vin rouge", "Ros\xE9", "Cr\xE9mant"] })
       ]
     },
     household: {
@@ -383,6 +385,11 @@
       recipe_add: "{n} ingredients into the cart",
       recipe_done: "\u{1F6D2} {n} ingredients are in the cart",
       recipe_partly: "\u{1F6D2} {n} in the cart \xB7 not found: {failed}",
+      browse_all: "Browse the whole department",
+      all_loading: "Fetching the whole assortment from Picnic \u2013 this takes a moment the first time \u2026",
+      all_count: "{n} products",
+      all_refreshing: "being refreshed",
+      all_more: "Show {n} more ({left} left)",
       shelf_empty: "Nothing on this shelf right now.",
       picnic_silent: "Picnic is not answering \u2013 try again later.",
       cart: "In the cart",
@@ -502,6 +509,11 @@
       recipe_add: "{n} Zutaten in den Wagen",
       recipe_done: "\u{1F6D2} {n} Zutaten sind im Wagen",
       recipe_partly: "\u{1F6D2} {n} im Wagen \xB7 nicht gefunden: {failed}",
+      browse_all: "Ganze Abteilung durchst\xF6bern",
+      all_loading: "Das ganze Sortiment wird von Picnic geholt \u2013 beim ersten Mal dauert das einen Moment \u2026",
+      all_count: "{n} Artikel",
+      all_refreshing: "wird gerade aufgefrischt",
+      all_more: "{n} weitere anzeigen (noch {left})",
       shelf_empty: "Hier ist gerade nichts im Regal.",
       picnic_silent: "Picnic antwortet gerade nicht \u2013 sp\xE4ter nochmal versuchen.",
       cart: "Im Wagen",
@@ -1305,6 +1317,19 @@
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
+  .jump.all, .jump.more { background:#2e7d32; color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .jump.more { margin:0 auto 18px; }
+  .allbar { position:sticky; top:0; z-index:3; background:var(--card-background-color,#fff); padding:6px 10px 8px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .allbar:empty { display:none; }
+  .allsum { font-size:12px; opacity:.7; margin-bottom:6px; }
+  .chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .allbar .chips { flex-wrap:nowrap; }
+  .chip { flex:none; border:none; border-radius:999px; padding:8px 12px; font-weight:600; font-size:13px; background:rgba(0,0,0,.08); color:inherit; cursor:pointer; }
+  .chip small { opacity:.6; font-weight:500; }
+  .chip.on { background:#f4c430; color:#2b2b2b; }
+  .allwait { margin:40px 24px; text-align:center; font-weight:600; }
+  .allwait i { display:block; height:8px; margin:14px auto 0; max-width:320px; border-radius:8px; background:rgba(0,0,0,.12); overflow:hidden; }
+  .allwait b { display:block; height:100%; width:4%; background:#2e7d32; border-radius:8px; transition:width .6s; }
   .board { margin:10px 10px 18px; }
   .rail { display:flex; }
   .rail span { font-size:13px; font-weight:700; background:#f4c430; color:#2b2b2b; padding:3px 10px; border-radius:6px 6px 0 0; }
@@ -1350,7 +1375,8 @@
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
       this._box = $("box"), this._lists = {}, $("back").addEventListener("click", () => {
-        this._route = null, this._showMarket();
+        let b = this._backTo;
+        return this._backTo = null, b ? this._showDept(b) : (this._route = null, this._showMarket());
       }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
         e.preventDefault();
         let q = $("q").value.trim();
@@ -1363,7 +1389,12 @@
         let k = e.target.closest("[data-kiosk]");
         if (k) return k.dataset.kiosk === "recipes" ? this._showRecipes() : this._showWishes();
         let j = e.target.closest("[data-jump]");
-        j && this._showDept(j.dataset.jump);
+        if (j) return this._showDept(j.dataset.jump);
+        let a = e.target.closest("[data-all]");
+        if (a) return this._showAll(a.dataset.all);
+        let sec = e.target.closest("[data-sec]");
+        if (sec && this._all) return this._allSection(+sec.dataset.sec);
+        if (e.target.closest("[data-more]") && this._all) return this._allMore();
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
@@ -1390,6 +1421,7 @@
       this._view || this._showMarket();
     }
     _stateChanged(prev, state) {
+      this._prepareCatalog();
       let $ = (id) => this.shadowRoot.getElementById(id), cart = state.cart || {};
       this.shadowRoot.querySelectorAll(".n").forEach((e) => {
         e.textContent = cart.count ?? "\u2013";
@@ -1673,7 +1705,9 @@
       missing.length && boards.push({ label: this.t("missing_here"), items: missing }), staples.length && boards.push({ label: this.t("always_here"), items: staples, staple: !0 }), d.shelves.forEach((s) => boards.push({
         label: s.label[lang(this._hass)] || s.label.en || s.label,
         terms: Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de
-      })), this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind);
+      }));
+      let all = `<button class="jump all" data-all="${id}">\u{1F4E6} ${esc(this.t("browse_all"))}</button>`;
+      this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind, all), this.shadowRoot.querySelector(".aisle .spacer")?.insertAdjacentHTML("beforebegin", all);
       let r = this._route;
       if (r && r.stops[r.i] === id) {
         let next = r.stops[r.i + 1], nd = next && this._dept(next), btn = this.shadowRoot.getElementById("next");
@@ -1690,10 +1724,97 @@
         let d = this._dept(id), n = aisleOf(id, this._narrow), dept = `${d.emoji} ${this._label(d)}`;
         jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t("lies_in_aisle", { n, dept }) : this.t("lies_in", { dept }))}</button>`, this._flash = id;
       }
-      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, [{ label: this.t("results_for", { q }), terms: [q], limit: 24, wrap: !0 }], "shelf", jump);
+      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, [{ label: this.t("results_for", { q }), terms: [q], limit: 40, wrap: !0 }], "shelf", jump);
+    }
+    // Shelves of a department as the catalogue needs them: search terms of the Picnic country.
+    _shelves(d) {
+      let country = (this._state?.country || "de").toLowerCase();
+      return d.shelves.map((s) => ({
+        label: String(s.label[lang(this._hass)] || s.label.en || s.label).slice(0, 80),
+        terms: (Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de).slice(0, 8)
+      }));
+    }
+    // The whole assortment of a department: one category at a time, more on request.
+    async _showAll(id, quiet = !1) {
+      let d = this._dept(id);
+      if (!d) return;
+      let $ = (i) => this.shadowRoot.getElementById(i), token = this._token;
+      quiet || (this._showAisle(`${d.emoji} ${this._label(d)}`, [], d.kind, `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t("all_loading"))}<i><b id="allprog"></b></i></div></div>`), this._backTo = id, this._all = null, token = this._token);
+      let st;
+      try {
+        st = await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d) });
+      } catch {
+        st = null;
+      }
+      if (token !== this._token) return;
+      if (!st) {
+        $("allbody").innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
+        return;
+      }
+      if (!st.sections) {
+        let pr = st.progress || { done: 0, total: 1 }, bar = $("allprog");
+        bar && (bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`), setTimeout(() => {
+          token === this._token && this._showAll(id, !0);
+        }, 2500);
+        return;
+      }
+      let sections = st.sections.map((x, i) => ({ ...x, i })).filter((x) => x.count);
+      if (!sections.length) {
+        $("allbody").innerHTML = `<div class="empty">${esc(this.t("shelf_empty"))}</div>`;
+        return;
+      }
+      this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i);
+    }
+    _allSection(i) {
+      let a = this._all;
+      return a.sec = i, a.items = [], this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.sec === i)), this.shadowRoot.querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "center" }), this.shadowRoot.getElementById("body").scrollTop = 0, this._allMore();
+    }
+    async _allMore() {
+      let a = this._all, token = this._token, sec = a.sec;
+      if (a.busy) return;
+      a.busy = !0;
+      let page = null;
+      try {
+        page = await this._hub.call("catalog/page", { dept: a.id, section: sec, offset: a.items.length, limit: 60 });
+      } catch {
+      }
+      if (a.busy = !1, token !== this._token || this._all !== a || a.sec !== sec) return;
+      let body = this.shadowRoot.getElementById("allbody");
+      if (!page) {
+        body.innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
+        return;
+      }
+      a.items = a.items.concat(page.products);
+      let meta = a.sections.find((x) => x.i === sec), left = Math.max(0, meta.count - a.items.length), board = { label: meta.label || "", items: a.items.filter((p) => !p.excluded), wrap: !0 };
+      this._boards = [board];
+      let y = this.shadowRoot.getElementById("body").scrollTop;
+      body.innerHTML = `<section class="board" data-board="0">${this._boardHtml(board, 0)}</section>${left && page.products.length ? `<button class="jump more" data-more="1">${esc(this.t("all_more", { n: Math.min(60, left), left }))}</button>` : ""}`, this.shadowRoot.getElementById("body").scrollTop = y;
+    }
+    // Once a day the card asks the integration to keep every department's catalogue fresh.
+    _prepareCatalog() {
+      if (this._prepared || !this._state || !this._hub) return;
+      this._prepared = !0;
+      let key = "picnic-market:catalog-prepared";
+      try {
+        if (Date.now() - +(localStorage.getItem(key) || 0) < 20 * 36e5) return;
+        localStorage.setItem(key, String(Date.now()));
+      } catch {
+      }
+      setTimeout(async () => {
+        for (let id of Object.keys(DEPARTMENTS)) {
+          let d = this._dept(id);
+          if (!(!d || this._hidden.includes(id)))
+            try {
+              await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d), prepare: !0 });
+            } catch {
+              return;
+            }
+        }
+      }, 6e3);
     }
     _showAisle(title, boards, kind, extra = "") {
-      this._view = "aisle";
+      this._view = "aisle", this._backTo = null, this._all = null;
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
       this._box.classList.add("in-aisle"), $("back").hidden = !1, $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t("shelf_hint"))}</div>${extra}
       ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {

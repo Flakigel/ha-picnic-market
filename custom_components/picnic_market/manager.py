@@ -17,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .catalog import Catalog
 from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_DELIVERIES,
@@ -71,9 +72,11 @@ class PicnicMarket:
         self._lock = asyncio.Lock()
         self.last_search_raw: Any = None
         self._listeners: set[Callable[[], None]] = set()
+        self.catalog = Catalog(hass, entry.entry_id, self._client, lambda: self.country)
 
     # ------------------------------------------------------------------ setup
     async def async_load(self) -> None:
+        await self.catalog.async_load()
         stored = await self._store.async_load() or {}
         self.data = {
             "staples": stored.get("staples", []),
@@ -135,6 +138,7 @@ class PicnicMarket:
             listener()
 
     async def async_flush(self) -> None:
+        self.catalog.async_stop()
         await self._store.async_save(self.data)
 
     async def _run(self, func: Callable[..., Any], *args: Any) -> Any:
@@ -163,6 +167,25 @@ class PicnicMarket:
             product["excluded"] = product["id"] in excluded
             product["staple"] = product["id"] in staple_ids
         return products
+
+    # --------------------------------------------------------------- catalog
+    def _flag(self, products: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        excluded = set(self.data["excluded"])
+        staple_ids = {s.get("product_id") or s["id"] for s in self.data["staples"]}
+        for product in products:
+            product["excluded"] = product["id"] in excluded
+            product["staple"] = product["id"] in staple_ids
+        return products
+
+    def catalog_status(self, key: str, shelves: list[dict[str, Any]] | None, prepare: bool = False) -> dict[str, Any]:
+        """Overview of a department's catalogue; starts or refreshes it when the card sends its shelves."""
+        if shelves and self.catalog.stale(key, shelves):
+            self._client()  # raises a readable error while Picnic is not ready
+            self.catalog.async_request(key, shelves, first=not prepare)
+        return self.catalog.status(key)
+
+    def catalog_page(self, key: str, section: int, offset: int, limit: int) -> dict[str, Any]:
+        return {"products": self._flag(self.catalog.page(key, section, offset, limit))}
 
     # ------------------------------------------------------------------ cart
     def cart(self) -> dict[str, Any]:
