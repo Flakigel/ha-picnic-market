@@ -58,7 +58,7 @@ export const BASE_CSS = `
   .p.placeholder .tag { opacity:.3; }
 
   /* cart button, ghost, toast, sheet */
-  .cartbtn { position:absolute; right:14px; bottom:14px; z-index:5; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
+  .cartbtn { position:absolute; right:14px; bottom:calc(14px + var(--lift, 0px)); z-index:5; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
     background:radial-gradient(circle at 35% 30%, #4caf50, #2e7d32); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
     box-shadow:0 6px 18px rgba(0,0,0,.35); transition:transform .15s ease, box-shadow .15s ease; }
   .cartbtn .ico { font-size:28px; line-height:1; }
@@ -71,13 +71,13 @@ export const BASE_CSS = `
     pointer-events:none; box-shadow:0 10px 24px rgba(0,0,0,.35); font-size:40px; will-change:transform; }
   .ghost img { max-width:88%; max-height:88%; object-fit:contain; }
   .ghost.fly { transition:transform .42s cubic-bezier(.4,0,.2,1), opacity .42s ease; }
-  .toast { position:absolute; left:50%; bottom:116px; transform:translateX(-50%); z-index:30; background:rgba(30,30,30,.94); color:#fff; padding:9px 10px 9px 16px;
+  .toast { position:absolute; left:50%; bottom:calc(116px + var(--lift, 0px)); transform:translateX(-50%); z-index:30; background:rgba(30,30,30,.94); color:#fff; padding:9px 10px 9px 16px;
     border-radius:999px; font-size:14px; max-width:86%; display:flex; align-items:center; gap:10px; box-shadow:0 4px 14px rgba(0,0,0,.3); }
   .toast span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .toast button { border:none; background:#ffd54a; color:#222; font-weight:700; border-radius:999px; padding:5px 12px; cursor:pointer; flex:0 0 auto; }
   .toast.error { background:#c62828; }
   .toast.in { animation:slidein .25s ease; }
-  .sheet { position:absolute; inset:0; z-index:40; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
+  .sheet { position:absolute; inset:0; bottom:var(--lift, 0px); z-index:40; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
   .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
     color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
   .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }

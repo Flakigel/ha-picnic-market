@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3
+
+- **The cart stays in sight:** when the card is taller than the screen and the page scrolls, the cart,
+  the round back button, messages and the cart/recipe/wish sheets now follow the visible lower edge
+  instead of slipping below it. The default height uses the visible screen height (`dvh`).
+
 ## 0.5.2
 
 - **Shelves and counters look like the store:** every department has its own furniture when you stand in

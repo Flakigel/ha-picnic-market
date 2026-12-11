@@ -1094,7 +1094,7 @@
   .p.placeholder .tag { opacity:.3; }
 
   /* cart button, ghost, toast, sheet */
-  .cartbtn { position:absolute; right:14px; bottom:14px; z-index:5; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
+  .cartbtn { position:absolute; right:14px; bottom:calc(14px + var(--lift, 0px)); z-index:5; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
     background:radial-gradient(circle at 35% 30%, #4caf50, #2e7d32); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
     box-shadow:0 6px 18px rgba(0,0,0,.35); transition:transform .15s ease, box-shadow .15s ease; }
   .cartbtn .ico { font-size:28px; line-height:1; }
@@ -1107,13 +1107,13 @@
     pointer-events:none; box-shadow:0 10px 24px rgba(0,0,0,.35); font-size:40px; will-change:transform; }
   .ghost img { max-width:88%; max-height:88%; object-fit:contain; }
   .ghost.fly { transition:transform .42s cubic-bezier(.4,0,.2,1), opacity .42s ease; }
-  .toast { position:absolute; left:50%; bottom:116px; transform:translateX(-50%); z-index:30; background:rgba(30,30,30,.94); color:#fff; padding:9px 10px 9px 16px;
+  .toast { position:absolute; left:50%; bottom:calc(116px + var(--lift, 0px)); transform:translateX(-50%); z-index:30; background:rgba(30,30,30,.94); color:#fff; padding:9px 10px 9px 16px;
     border-radius:999px; font-size:14px; max-width:86%; display:flex; align-items:center; gap:10px; box-shadow:0 4px 14px rgba(0,0,0,.3); }
   .toast span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .toast button { border:none; background:#ffd54a; color:#222; font-weight:700; border-radius:999px; padding:5px 12px; cursor:pointer; flex:0 0 auto; }
   .toast.error { background:#c62828; }
   .toast.in { animation:slidein .25s ease; }
-  .sheet { position:absolute; inset:0; z-index:40; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
+  .sheet { position:absolute; inset:0; bottom:var(--lift, 0px); z-index:40; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
   .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
     color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
   .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }
@@ -1338,7 +1338,7 @@
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
   .pill.back { min-height:46px; padding:10px 18px 10px 14px; font-size:16px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
-  .backbtn { position:absolute; left:14px; bottom:14px; z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
+  .backbtn { position:absolute; left:14px; bottom:calc(14px + var(--lift, 0px)); z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
     background:var(--primary-color,#03a9f4); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.35); }
   .scrolled .backbtn { opacity:.94; pointer-events:auto; }
   .backbtn:active, .pill.back:active { transform:scale(.94); }
@@ -1400,7 +1400,7 @@
   .narrow .search { flex:0 1 150px; }
 `, COUNTERS = ["meat", "fish", "cheese"], PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
+      return { title: "", height: "calc(100dvh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
     }
     static getConfigElement() {
       return document.createElement("picnic-market-card-editor");
@@ -1489,10 +1489,20 @@
       this._view === "market" && listsChanged && !this._walking && !this._routing && this._showMarket(), this._view || this._render(), this._sheetKind === "wishes" && (!prev || prev.wishes !== state.wishes) && this._drawWishes();
     }
     connectedCallback() {
-      super.connectedCallback(), this._pop = this._pop || (() => this._onPop()), window.addEventListener("popstate", this._pop);
+      super.connectedCallback(), this._pop = this._pop || (() => this._onPop()), window.addEventListener("popstate", this._pop), this._pin = this._pin || (() => {
+        this._pinRaf || (this._pinRaf = requestAnimationFrame(() => {
+          this._pinRaf = 0, this._pinNow();
+        }));
+      }), window.addEventListener("scroll", this._pin, { capture: !0, passive: !0 }), window.addEventListener("resize", this._pin, { passive: !0 }), window.visualViewport?.addEventListener("resize", this._pin), window.visualViewport?.addEventListener("scroll", this._pin), this._pin();
+    }
+    _pinNow() {
+      let box = this._box;
+      if (!box || !this.isConnected) return;
+      let r = box.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, lift = Math.max(0, Math.min(Math.round(r.bottom - bottom), r.height - 150));
+      lift !== this._lift && (this._lift = lift, box.style.setProperty("--lift", `${lift}px`));
     }
     disconnectedCallback() {
-      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1;
+      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1, window.removeEventListener("scroll", this._pin, { capture: !0 }), window.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("scroll", this._pin);
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
     _take(p, el) {

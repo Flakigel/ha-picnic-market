@@ -169,6 +169,22 @@ const mouseDrag = async (page, from, to) => {
   ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130, 'favourites: the whole assortment follows below');
   if (shots) await all.locator('#market').screenshot({ path: `${root}/docs/images/market-all.png` });
   await all.close();
+  {
+    // A card taller than the screen: the page scrolls, the cart stays in sight.
+    const tall = await open('?cards=market&h=1500px&catalog', { width: 900, height: 700 });
+    const tm = tall.locator('#market');
+    await tm.evaluate((c) => { c.setConfig({ height: '1500px', animations: false }); c.hass = window.__hass; });
+    await tm.locator('[data-dept="drinks"]').click(); await tall.waitForTimeout(600);
+    const seen = async () => { const b = await tm.locator('#cart').boundingBox(); return b.y >= 0 && b.y + b.height <= 700; };
+    ok(await seen(), 'cart: stays on screen when the card is taller than the screen');
+    await tall.evaluate(() => window.scrollTo(0, 400)); await tall.waitForTimeout(300);
+    ok(await seen(), 'cart: stays on screen while the page scrolls');
+    await tall.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await tall.waitForTimeout(300);
+    ok(await seen(), 'cart: still on screen at the end of the page');
+    const b = await tm.locator('#cart').boundingBox(); const box = await tm.locator('#box').boundingBox();
+    ok((box.y + box.height) - (b.y + b.height) >= 13, 'cart: never leaves the card');
+    await tall.close();
+  }
   const slow = await open('?cards=market&h=800px&catalog=slow', { width: 900, height: 800 });
   const sm = slow.locator('#market');
   await sm.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await slow.waitForTimeout(100);
