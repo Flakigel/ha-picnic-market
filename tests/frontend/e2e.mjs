@@ -35,7 +35,7 @@ const mouseDrag = async (page, from, to) => {
 {
   const page = await open('?cards=market&h=700px');
   const market = page.locator('#market');
-  ok(await market.locator('.dept').count() === 18, 'market: floor plan with all departments');
+  ok(await market.locator('.dept').count() === 20, 'market: floor plan with all departments and the two stands');
   ok(await market.locator('.sign').count() === 5 && await market.locator('.door').count() === 2, 'market: numbered aisles, entrance and exit');
   ok((await market.locator('[data-dept="dairy"] .b-need').textContent()) === 'fehlt 1', 'market: pantry items running low mark their department');
   ok(await market.locator('.dept.shelf.offer').count() >= 1, 'market: a shelf with an offer gets a red head');
@@ -102,6 +102,36 @@ const mouseDrag = async (page, from, to) => {
   await page.waitForTimeout(150);
   ok(await market.locator('[data-dept="pasta"].flash').count() === 1, 'market: back in the market the department lights up');
   await page.close();
+}
+
+// ---------------------------------------------------------------- wishes and recipes
+{
+  const page = await open('?cards=market&h=700px');
+  const market = page.locator('#market');
+  ok((await market.locator('[data-kiosk="wishes"] .b-red').textContent()) === '2', 'wishes: the stand counts the open wishes');
+  await market.locator('[data-kiosk="wishes"]').click(); await page.waitForTimeout(150);
+  ok(await market.locator('.wish-row').count() === 2 && (await market.locator('.wish-row .by').first().textContent()).includes('Maya'), 'wishes: listed with who wished');
+  await market.locator('[data-yes="w1"]').click(); await page.waitForTimeout(300);
+  ok((await calls(page, 'picnic_market/wish/accept')).length === 1 && await market.locator('.wish-row').count() === 1, 'wishes: ✓ puts a wish into the cart');
+  await market.locator('[data-no="w2"]').click(); await page.waitForTimeout(300);
+  ok((await calls(page, 'picnic_market/wish/remove')).length === 1 && await market.locator('.wish-row').count() === 0, 'wishes: ✕ removes a wish');
+  await market.locator('#w-name').fill('Eis'); await market.locator('#w-name').press('Enter'); await page.waitForTimeout(300);
+  ok((await calls(page, 'picnic_market/wish/add'))[0].name === 'Eis' && await market.locator('.wish-row').count() === 1, 'wishes: a wish can be typed in');
+  await market.locator('.sheet-x').click();
+  await market.locator('[data-kiosk="recipes"]').click(); await page.waitForTimeout(150);
+  await market.locator('[data-dish]').first().click(); await page.waitForTimeout(300);
+  ok(await market.locator('.ingr').count() === 4 && await market.locator('.ingr.have').count() === 1, 'recipes: ingredients compared with the pantry');
+  ok(await market.locator('.ingr input:checked').count() === 3 && (await market.locator('#r-add').textContent()).includes('3'), 'recipes: what is missing is preselected');
+  await market.locator('#r-add').click(); await page.waitForTimeout(300);
+  ok((await calls(page, 'picnic_market/recipe/add'))[0].names.length === 3, 'recipes: the missing ingredients go into the cart');
+  await page.close();
+  const kid = await open('?cards=market&h=700px&wish');
+  const km = kid.locator('#market');
+  await km.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid.waitForTimeout(100);
+  await km.locator('[data-dept="sweets"]').click(); await kid.waitForTimeout(600);
+  await km.locator('.board .p:not(.placeholder)').first().click(); await kid.waitForTimeout(300);
+  ok((await calls(kid, 'picnic_market/wish/add')).length === 1 && (await calls(kid, 'picnic_market/cart/add')).length === 0, 'wishes: in wish mode a tap is a wish, not a purchase');
+  await kid.close();
 }
 
 // ---------------------------------------------------------------- search

@@ -103,6 +103,8 @@ hidden: [pets, household]          # optional: departments you never need
 per_shelf: 6                       # optional: products per shelf
 animations: false                  # optional: calm market for slow wall displays
 budget: input_number.grocery_budget # optional: weekly budget, a number or a helper
+wish_mode: true                    # optional: a tap is a wish instead of a purchase (children's dashboards)
+persons: 4                         # optional: people the recipes are planned for
 ```
 
 ```yaml

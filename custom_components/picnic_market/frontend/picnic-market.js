@@ -237,10 +237,13 @@
         P("pets", [67.8, 47, 11, 24], "end", 5),
         P("frozen", [19.5, 75.5, 59.3, 8.5]),
         P("promo", [2.5, 74.5, 13, 16.5]),
-        P("checkout", [30, 87.5, 50, 11.5])
+        P("checkout", [30, 87.5, 50, 11.5]),
+        P("wishes", [17.5, 88, 10.5, 10.5]),
+        P("recipes", [84.6, 74.5, 14.8, 9.5])
       ],
       aisles: [[16.8, 44], [33, 44], [49.2, 44], [65.3, 44], [81.7, 44]],
       walk: [15, 44, 72.5],
+      start: [16.8, 80],
       route: ["fruit", "veg", "bread", "meat", "fish", "cheese", "breakfast", "baking", "cans", "pasta", "sweets", "snacks", "pets", "household", "dairy", "drinks", "frozen"],
       doors: { entrance: [3, 12], exit: [85, 12] }
     },
@@ -263,11 +266,14 @@
         P("household", [53, 39.5, 20, 11.5], "top", 3),
         P("pets", [53, 51.5, 20, 11.5], "end", 3),
         P("frozen", [6, 66.5, 88, 7.5]),
-        P("promo", [4, 77.5, 30, 15.5]),
-        P("checkout", [40, 80.5, 56, 17])
+        P("promo", [4, 77.5, 24, 15.5]),
+        P("checkout", [46, 80.5, 51, 17]),
+        P("recipes", [31, 78, 12, 7.5]),
+        P("wishes", [31, 87.5, 12, 7.5])
       ],
       aisles: [[25.2, 37.5], [50.5, 37.5], [75, 37.5]],
       walk: [10.5, 37.5, 64.5],
+      start: [3, 75.6],
       route: ["fruit", "veg", "bread", "meat", "fish", "cheese", "breakfast", "baking", "pasta", "cans", "pets", "household", "snacks", "sweets", "dairy", "drinks", "frozen"],
       doors: { entrance: [8, 24], exit: [70, 24] }
     }
@@ -356,6 +362,27 @@
       no_slot: "No delivery slot chosen yet",
       budget_of: "of {budget}",
       min_left: "{amount} to the minimum order",
+      wishes: "Wishes",
+      recipes: "Recipes",
+      wished: "\u{1F49D} Wish noted: {name}",
+      wish_by: "from {name}",
+      wish_accept: "Into the cart",
+      wish_decline: "Remove",
+      wishes_empty: "No wishes right now.",
+      wish_new: "I wish for \u2026",
+      wish_send: "Wish",
+      wish_all: "All into the cart",
+      recipe_title: "What do you want to cook?",
+      recipe_dish: "Dish",
+      recipe_persons: "People",
+      recipe_go: "Ingredients",
+      recipe_thinking: "The AI is looking up the ingredients",
+      recipe_missing: "{n} of {all} missing",
+      recipe_have: "in the pantry",
+      recipe_need: "missing",
+      recipe_add: "{n} ingredients into the cart",
+      recipe_done: "\u{1F6D2} {n} ingredients are in the cart",
+      recipe_partly: "\u{1F6D2} {n} in the cart \xB7 not found: {failed}",
       shelf_empty: "Nothing on this shelf right now.",
       picnic_silent: "Picnic is not answering \u2013 try again later.",
       cart: "In the cart",
@@ -418,6 +445,7 @@
       ed_per_shelf: "Products per shelf",
       ed_animations: "Animations (switch off on slow displays)",
       ed_budget: "Weekly budget (number or helper, e.g. input_number.grocery_budget)",
+      ed_wish_mode: "Wish mode: a tap is a wish instead of a purchase (for children)",
       ed_location: "Place (empty = all)",
       ed_tabs: "Show tabs",
       ed_entry: "Picnic Market entry (only with several accounts)"
@@ -453,6 +481,27 @@
       no_slot: "Noch kein Liefertermin gew\xE4hlt",
       budget_of: "von {budget}",
       min_left: "noch {amount} bis Mindestbestellwert",
+      wishes: "W\xFCnsche",
+      recipes: "Rezepte",
+      wished: "\u{1F49D} Wunsch gemerkt: {name}",
+      wish_by: "von {name}",
+      wish_accept: "In den Wagen",
+      wish_decline: "Entfernen",
+      wishes_empty: "Gerade keine W\xFCnsche.",
+      wish_new: "Ich w\xFCnsche mir \u2026",
+      wish_send: "W\xFCnschen",
+      wish_all: "Alle in den Wagen",
+      recipe_title: "Was wollt ihr kochen?",
+      recipe_dish: "Gericht",
+      recipe_persons: "Personen",
+      recipe_go: "Zutaten",
+      recipe_thinking: "Die KI sucht die Zutaten",
+      recipe_missing: "{n} von {all} fehlen",
+      recipe_have: "im Vorrat",
+      recipe_need: "fehlt",
+      recipe_add: "{n} Zutaten in den Wagen",
+      recipe_done: "\u{1F6D2} {n} Zutaten sind im Wagen",
+      recipe_partly: "\u{1F6D2} {n} im Wagen \xB7 nicht gefunden: {failed}",
       shelf_empty: "Hier ist gerade nichts im Regal.",
       picnic_silent: "Picnic antwortet gerade nicht \u2013 sp\xE4ter nochmal versuchen.",
       cart: "Im Wagen",
@@ -514,6 +563,7 @@
       ed_per_shelf: "Produkte pro Regalboden",
       ed_animations: "Animationen (auf langsamen Displays abschalten)",
       ed_budget: "Wochenbudget (Zahl oder Helfer, z. B. input_number.einkauf_budget)",
+      ed_wish_mode: "Wunsch-Modus: Antippen ist ein Wunsch statt ein Kauf (f\xFCr Kinder)",
       ed_location: "Ort (leer = alle)",
       ed_tabs: "Reiter zeigen",
       ed_entry: "Picnic-Markt-Eintrag (nur bei mehreren Konten)"
@@ -789,6 +839,7 @@
         { name: "per_shelf", label_key: "ed_per_shelf", selector: { number: { min: 2, max: 20, mode: "box" } } },
         { name: "animations", label_key: "ed_animations", selector: { boolean: {} } },
         { name: "budget", label_key: "ed_budget", selector: { text: {} } },
+        { name: "wish_mode", label_key: "ed_wish_mode", selector: { boolean: {} } },
         { name: "hidden", label_key: "ed_hidden", selector: { select: {
           multiple: !0,
           mode: "list",
@@ -1229,6 +1280,20 @@
   /* In the evening the light in the market turns warm */
   .floor.evening::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:5; border-radius:6px; mix-blend-mode:multiply;
     background:radial-gradient(ellipse at 50% 40%, rgba(255,214,150,.2), rgba(120,80,140,.34)); }
+  /* Stands: recipes and the wish box of the household */
+  .dept.kiosk { --h:6px; --side:#8a5a2b; border:3px solid #a8672c; border-radius:11px; background:repeating-linear-gradient(90deg, #fff7ea 0 12px, #f2a03d 12px 24px); }
+  .dept.kiosk.wishes { --side:#a13a63; border-color:#c2577f; background:repeating-linear-gradient(90deg, #fff4f8 0 12px, #f06292 12px 24px); }
+  .narrow .dept.kiosk .nm { display:none; }
+  .wish-row .by { display:block; opacity:.6; font-size:12px; }
+  .wish-row button { width:36px; height:36px; border-radius:50%; border:none; cursor:pointer; font-size:17px; flex:0 0 36px; }
+  .wish-row .yes { background:#2e9d5b; color:#fff; } .wish-row .no { background:rgba(0,0,0,.08); }
+  .inline { display:flex; gap:8px; align-items:flex-end; } .inline .field { flex:1; margin:8px 0 0; } .inline .btn { height:40px; }
+  .ingr { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:15px; cursor:pointer; }
+  .ingr input { width:20px; height:20px; flex:0 0 20px; }
+  .ingr small { margin-left:auto; opacity:.65; font-size:12px; white-space:nowrap; }
+  .ingr.have span { opacity:.6; }
+  .thinking { padding:18px 4px; opacity:.75; }
+  .live .thinking::after { content:'\u2026'; animation:need 1s ease-in-out infinite; display:inline-block; }
   .aisle { animation:enter .28s ease-out; }
   @keyframes enter { from { opacity:0; transform:scale(.96); } }
   .narrow .plan { padding:8px 8px 12px; }
@@ -1255,7 +1320,7 @@
   .narrow .search { flex:0 1 150px; }
 `, PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0, budget: "" };
+      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0, budget: "", wish_mode: !1, persons: 4 };
     }
     static getConfigElement() {
       return document.createElement("picnic-market-card-editor");
@@ -1295,6 +1360,8 @@
         if (d) return this._walkTo(d);
         if (e.target.closest(".checkout")) return this.showCart();
         if (e.target.closest(".routebtn")) return this._routeStart();
+        let k = e.target.closest("[data-kiosk]");
+        if (k) return k.dataset.kiosk === "recipes" ? this._showRecipes() : this._showWishes();
         let j = e.target.closest("[data-jump]");
         j && this._showDept(j.dataset.jump);
       }), this._drag = new DragController(this._box, {
@@ -1331,15 +1398,20 @@
       }), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e) => {
         e && (e.classList.remove("bounce"), e.offsetWidth, e.classList.add("bounce"));
       });
-      let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry;
-      this._view === "market" && listsChanged && !this._walking && !this._routing && this._showMarket(), this._view || this._render();
+      let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
+      this._view === "market" && listsChanged && !this._walking && !this._routing && this._showMarket(), this._view || this._render(), this._sheetKind === "wishes" && (!prev || prev.wishes !== state.wishes) && this._drawWishes();
     }
     disconnectedCallback() {
       super.disconnectedCallback(), clearInterval(this._tick), this._tick = null;
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
     _take(p, el) {
-      return p.uid ? (el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p.uid }), this.t("added", { name: p.name })).finally(() => {
+      return this._config.wish_mode ? (el && el.classList.add("busy"), this.run(
+        this._hub.call("wish/add", { name: p.name, product_id: p.uid || String(p.id || "").startsWith("name:") ? null : p.id, image: p.image || null, price: p.promo_price ?? p.price ?? null }),
+        this.t("wished", { name: p.name })
+      ).finally(() => {
+        el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
+      })) : p.uid ? (el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p.uid }), this.t("added", { name: p.name })).finally(() => {
         el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
       })) : this.addToCart(p, el);
     }
@@ -1372,6 +1444,102 @@
       }
       let next = date("next_delivery_eta_start") || date("next_delivery_slot_start");
       return next && next.getTime() > now ? { text: `\u{1F69A} ${this.t("delivery", { time: fmt(next) })}`, soon: !1, minimum: 0 } : state("selected_slot_start") !== void 0 ? { text: `\u{1F69A} ${this.t("no_slot")}`, soon: !1, minimum } : null;
+    }
+    // ------------------------------------------------------------------ wishes and recipes
+    closeSheet() {
+      super.closeSheet(), this._sheetKind = null;
+    }
+    _showWishes() {
+      this.sheet('<div id="wishes"></div>'), this._sheetKind = "wishes", this._drawWishes();
+    }
+    _drawWishes() {
+      let root = this.shadowRoot.getElementById("wishes");
+      if (!root) return;
+      let wishes = this._state?.wishes || [], mine = !!this._config.wish_mode, typed = root.querySelector("#w-name")?.value || "";
+      root.innerHTML = `<h3>\u{1F49D} ${esc(this.t("wishes"))} <span class="muted">${wishes.length || ""}</span></h3>
+      <div class="cart-list">${wishes.map((w) => `<div class="cart-row wish-row">
+        ${w.image ? `<img src="${esc(w.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F381}</span>'}
+        <div class="cart-name">${esc(w.name)}<span class="by">${esc(w.by ? this.t("wish_by", { name: w.by }) : "")}${w.price != null ? ` \xB7 ${this.money(w.price)}` : ""}</span></div>
+        ${mine ? "" : `<button class="yes" data-yes="${esc(w.uid)}" aria-label="${esc(this.t("wish_accept"))}">\u2713</button>`}
+        <button class="no" data-no="${esc(w.uid)}" aria-label="${esc(this.t("wish_decline"))}">\u2715</button></div>`).join("") || `<p class="muted">${esc(this.t("wishes_empty"))}</p>`}</div>
+      <form class="inline" id="w-form"><label class="field">${esc(this.t("wish_new"))}<input id="w-name" autocomplete="off" enterkeyhint="send"></label>
+        <button class="btn primary">\u{1F49D} ${esc(this.t("wish_send"))}</button></form>
+      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">\u{1F6D2} ${esc(this.t("wish_all"))}</button></div>` : ""}`, root.querySelector("#w-name").value = typed, root.querySelector("#w-form").onsubmit = (e) => {
+        e.preventDefault();
+        let input = root.querySelector("#w-name"), name = input.value.trim();
+        if (!name) {
+          input.focus();
+          return;
+        }
+        input.value = "", this.run(this._hub.call("wish/add", { name }), this.t("wished", { name })).catch(() => {
+        });
+      }, root.querySelectorAll("[data-yes]").forEach((b) => {
+        b.onclick = () => {
+          b.disabled = !0, this.run(this._hub.call("wish/accept", { uid: b.dataset.yes })).then((r) => this.toast(this.t("added", { name: r.name }))).catch(() => {
+            b.disabled = !1;
+          });
+        };
+      }), root.querySelectorAll("[data-no]").forEach((b) => {
+        b.onclick = () => this.run(this._hub.call("wish/remove", { uid: b.dataset.no })).catch(() => {
+        });
+      });
+      let all = root.querySelector("#w-all");
+      all && (all.onclick = async () => {
+        all.disabled = !0;
+        for (let w of wishes)
+          try {
+            await this._hub.call("wish/accept", { uid: w.uid });
+          } catch (err) {
+            this.toast(this.t("failed", { error: err?.message || err }), { error: !0 });
+            break;
+          }
+      });
+    }
+    _showRecipes() {
+      let recent = this._state?.recipes || [];
+      this.sheet(`<h3>\u{1F469}\u200D\u{1F373} ${esc(this.t("recipe_title"))}</h3>
+      <form class="inline" id="r-form"><label class="field">${esc(this.t("recipe_dish"))}<input id="r-dish" autocomplete="off" enterkeyhint="search"></label>
+        <label class="field" style="flex:0 0 76px">${esc(this.t("recipe_persons"))}<select id="r-persons">${[1, 2, 3, 4, 5, 6, 8].map((n) => `<option${n === (this._config.persons || 4) ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+        <button class="btn primary">${esc(this.t("recipe_go"))}</button></form>
+      <div class="chips" style="margin-top:10px">${recent.map((r) => `<button class="chip" data-dish="${esc(r.dish)}" data-persons="${r.persons || 4}">${esc(r.dish)}</button>`).join("")}</div>
+      <div id="r-out"></div>`, (root) => {
+        let out = root.querySelector("#r-out"), input = root.querySelector("#r-dish"), plan = async (dish, persons) => {
+          out.innerHTML = `<p class="thinking">${esc(this.t("recipe_thinking"))}</p>`;
+          let res;
+          try {
+            res = await this._hub.call("recipe/plan", { dish, persons });
+          } catch (err) {
+            out.innerHTML = `<p class="notice">${esc(err?.message || err)}</p>`;
+            return;
+          }
+          let missing = res.ingredients.filter((i) => !i.have).length;
+          out.innerHTML = `<h3 style="margin-top:14px">${esc(res.dish)} <span class="muted">${esc(this.t("recipe_missing", { n: missing, all: res.ingredients.length }))}</span></h3>
+          ${res.ingredients.map((i, k) => `<label class="ingr${i.have ? " have" : ""}"><input type="checkbox" data-k="${k}"${i.have ? "" : " checked"}><span>${esc(i.name)}</span>
+            <small>${i.have ? `\u2713 ${esc(this.t("recipe_have"))}` : `\u{1F7E1} ${esc(this.t("recipe_need"))}`}</small></label>`).join("")}
+          <div class="row"><button class="btn primary" id="r-add"></button></div>`;
+          let add = out.querySelector("#r-add"), picked = () => [...out.querySelectorAll("input:checked")].map((c) => res.ingredients[+c.dataset.k].name), label = () => {
+            add.textContent = `\u{1F6D2} ${this.t("recipe_add", { n: picked().length })}`, add.disabled = !picked().length;
+          };
+          out.onchange = label, label(), add.onclick = async () => {
+            add.disabled = !0, add.textContent = this.t("loading");
+            try {
+              let r = await this.run(this._hub.call("recipe/add", { names: picked() }));
+              this.closeSheet(), this.toast(r.failed.length ? this.t("recipe_partly", { n: r.added.length, failed: r.failed.join(", ") }) : this.t("recipe_done", { n: r.added.length }), { error: !r.added.length });
+            } catch {
+              label();
+            }
+          };
+        };
+        root.querySelector("#r-form").onsubmit = (e) => {
+          e.preventDefault();
+          let dish = input.value.trim();
+          dish ? (input.blur(), plan(dish, +root.querySelector("#r-persons").value)) : input.focus();
+        }, root.querySelectorAll("[data-dish]").forEach((b) => {
+          b.onclick = () => {
+            input.value = b.dataset.dish, root.querySelector("#r-persons").value = b.dataset.persons, plan(b.dataset.dish, +b.dataset.persons);
+          };
+        }), recent.length || setTimeout(() => input.focus(), 50);
+      });
     }
     // ------------------------------------------------------------------ shopping route
     _routeStops() {
@@ -1446,11 +1614,18 @@
           return slotAt = [box[0] + box[2] / 2, box[1] - 1.2], `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t("checkout"))}"><i class="till"></i><i class="till"></i><i class="till"></i>${ware}
           <span class="total"><span>\u{1F6D2} <b class="n">${esc(st.cart?.count ?? "\u2013")}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>${bar}</span></div>`;
         }
+        if (id === "recipes" || id === "wishes") {
+          if (id === "recipes" && !st.can_scan) return "";
+          let n = id === "wishes" ? (st.wishes || []).length : 0;
+          return `<button class="dept kiosk ${id}" style="${place(box, i)}" data-kiosk="${id}">
+          <span class="emo">${id === "recipes" ? "\u{1F469}\u200D\u{1F373}" : "\u{1F49D}"}</span><span class="nm">${esc(this.t(id))}</span>
+          <span class="mini">${n ? `<b class="b-red">${n}</b>` : ""}</span></button>`;
+        }
         let d = this._dept(id), tint = TINT[id] || (id === "fruit" ? ["#f0553f", "#f6d04d"] : id === "veg" ? ["#f0553f", "#bfe58a"] : []), badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`, stop = stopsNow.indexOf(id), stopCls = stop < 0 ? "" : stop < route.i ? " stop-done" : stop === route.i ? " stop-next" : "", stopNo = stop < 0 ? "" : `<span class="stopno">${stop < route.i ? "\u2713" : stop + 1}</span>`;
         return `<button class="dept ${d.kind} ${look}${offers[id] ? " offer" : ""}${this._flash === id ? " flash" : ""}${stopCls}" data-dept="${id}"
         style="${place(box, i)}${tint.map((c, k) => `;--c${k + 1}:${c}`).join("")}">
         <span class="emo">${d.emoji}</span><span class="nm">${esc(this._label(d))}</span><span class="mini">${badges}</span>${stopNo}${live && extras[d.kind] || ""}</button>`;
-      }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2B07" : "\u2B06"}</span></span>`).join(""), me = this._me || [plan.doors.entrance[0] + plan.doors.entrance[1] + 3, 95], intro = !this._seen;
+      }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2B07" : "\u2B06"}</span></span>`).join(""), me = this._me || plan.start, intro = !this._seen;
       this._seen = !0, this._flash = null;
       let a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p, q, c, hair, t2, d]) => `<span class="walker" style="--x1:${p[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path = "";
       if (route) {

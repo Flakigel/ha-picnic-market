@@ -97,6 +97,12 @@
     "name_missing": {
       "message": "Bitte einen Namen angeben."
     },
+    "wish_not_found": {
+      "message": "Diesen Wunsch gibt es nicht (mehr)."
+    },
+    "recipe_empty": {
+      "message": "Die KI hat keine Zutaten geliefert – versuch einen anderen Namen für das Gericht."
+    },
     "ai_task_missing": {
       "message": "Bitte zuerst in den Picnic-Markt-Einstellungen eine KI auswählen."
     },

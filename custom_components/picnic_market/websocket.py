@@ -72,6 +72,11 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_pantry_remove,
         ws_pantry_restore,
         ws_pantry_reorder,
+        ws_wish_add,
+        ws_wish_remove,
+        ws_wish_accept,
+        ws_recipe_plan,
+        ws_recipe_add,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -255,6 +260,49 @@ async def ws_pin(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         msg.get("product_id"), msg["name"], msg.get("image"), msg["pinned"]
     )
     return None
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/wish/add",
+        **_ENTRY,
+        vol.Required("name"): cv.string,
+        vol.Optional("product_id"): vol.Any(None, cv.string),
+        vol.Optional("image"): vol.Any(None, cv.string),
+        vol.Optional("price"): vol.Any(None, vol.Coerce(float)),
+    }
+)
+async def ws_wish_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    user = getattr(connection, "user", None)
+    return {"wish": get_market(hass, msg.get("entry_id")).wish_add(msg, getattr(user, "name", None))}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/wish/remove", **_ENTRY, vol.Required("uid"): str})
+async def ws_wish_remove(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return {"wish": get_market(hass, msg.get("entry_id")).wish_remove(msg["uid"])}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/wish/accept", **_ENTRY, vol.Required("uid"): str})
+async def ws_wish_accept(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_wish_accept(msg["uid"])
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/recipe/plan",
+        **_ENTRY,
+        vol.Required("dish"): cv.string,
+        vol.Optional("persons", default=4): vol.All(vol.Coerce(int), vol.Range(min=1, max=20)),
+        vol.Optional("fresh", default=False): bool,
+    }
+)
+async def ws_recipe_plan(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_plan_recipe(msg["dish"], msg["persons"], msg["fresh"])
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/recipe/add", **_ENTRY, vol.Required("names"): [cv.string]})
+async def ws_recipe_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_add_many(msg["names"])
 
 
 @_command({vol.Required("type"): f"{DOMAIN}/pantry/add", **_ENTRY, **_PANTRY_VALUES})
