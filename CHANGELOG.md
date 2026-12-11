@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.4
+
+- **Large departments no longer overwhelm small devices:** only the shelves around what you see are
+  drawn; a shelf that is far behind you is put aside again. Scrolling through a department with 900
+  products now keeps a few hundred tiles at most instead of all of them with their pictures.
+- **Better preloading:** while you look at the first shelves, the lists of all other shelves are fetched
+  from Home Assistant quietly (lists only), so each shelf is there the moment you reach it. A list is
+  asked once per visit.
+- Shelf pictures are requested in Picnic's small size (falls back to the usual size if there is none).
+- A sign above the shelves jumps to its shelf instead of riding past everything in between.
+
 ## 0.5.3
 
 - **The cart stays in sight:** when the card is taller than the screen and the page scrolls, the cart,

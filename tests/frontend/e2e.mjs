@@ -147,7 +147,14 @@ const mouseDrag = async (page, from, to) => {
   await am.locator('[data-dept="drinks"]').click(); await all.waitForTimeout(900);
   ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').count()) === 8, 'all: a department is shelf below shelf, one per category, with a sign for each');
   ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130, 'all: every product of a category is on its shelf, no "more" button');
-  ok((await am.locator('#allbody [data-lazy]').count()) > 0, 'all: shelves further down are only filled when you get there');
+  ok((await am.locator('#allbody .board').last().locator('.p.placeholder').count()) > 0, 'all: shelves further down are only filled when you get there');
+  ok((await am.locator('#allbody img').first().getAttribute('src')).length > 0 && (await calls(all, 'picnic_market/catalog/page')).length <= 3, 'all: at first only the shelves in reach are asked for');
+  await all.waitForTimeout(1800);
+  ok((await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: the lists of the other shelves are preloaded quietly, one call per shelf');
+  await am.locator('#body').evaluate((b) => { b.scrollTop = b.scrollHeight; }); await all.waitForTimeout(2200);
+  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 0 && (await am.locator('#allbody .board').last().locator('.p:not(.placeholder)').count()) === 7, 'all: a shelf far behind you is put aside again, the one in front of you is filled');
+  await am.locator('#body').evaluate((b) => { b.scrollTop = 0; }); await all.waitForTimeout(700);
+  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130 && (await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: back at the top the shelf is filled again without asking Home Assistant');
   ok((await calls(all, 'picnic_market/search')).length === 0, 'all: nothing is searched at Picnic, the shelves come from Home Assistant');
   await am.locator('#allbody .p').nth(100).click({ position: { x: 40, y: 150 } }); await all.waitForTimeout(300);
   ok((await calls(all, 'picnic_market/cart/add')).length === 1, 'all: a tap puts the product into the cart');
@@ -184,6 +191,26 @@ const mouseDrag = async (page, from, to) => {
     const b = await tm.locator('#cart').boundingBox(); const box = await tm.locator('#box').boundingBox();
     ok((box.y + box.height) - (b.y + b.height) >= 13, 'cart: never leaves the card');
     await tall.close();
+  }
+  {
+    // A department as large as the real drinks department must stay light on a small device.
+    const big = await open('?cards=market&h=700px&catalog=big', { width: 800, height: 720 });
+    const bm = big.locator('#market');
+    await bm.evaluate((c) => { c.setConfig({ height: '700px', animations: false }); c.hass = window.__hass; });
+    await bm.locator('[data-dept="drinks"]').click(); await big.waitForTimeout(800);
+    ok((await bm.locator('.chip').count()) === 69, 'big: a department with 69 categories opens');
+    let most = 0;
+    const height = await bm.locator('#body').evaluate((b) => b.scrollHeight);
+    for (let y = 0; y <= height + 4000; y += 1500) {
+      await bm.locator('#body').evaluate((b, top) => { b.scrollTop = top; }, y); await big.waitForTimeout(450);
+      most = Math.max(most, await bm.locator('#allbody .p:not(.placeholder)').count());
+    }
+    await big.waitForTimeout(1800);
+    const left = await bm.locator('#allbody .p:not(.placeholder)').count();
+    ok(most > 0 && most <= 320 && left <= 200, `big: scrolling through all of it never draws more than a few shelves (most ${most}, at the end ${left} of 1021 products)`);
+    await bm.locator('.chip').nth(60).click(); await big.waitForTimeout(700);
+    ok((await bm.locator('#allbody [data-board="160"] .p:not(.placeholder)').count()) === 13, 'big: a sign far down jumps straight to its filled shelf');
+    await big.close();
   }
   const slow = await open('?cards=market&h=800px&catalog=slow', { width: 900, height: 800 });
   const sm = slow.locator('#market');

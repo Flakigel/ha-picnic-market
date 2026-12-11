@@ -1142,10 +1142,12 @@
   @keyframes pulse { 0%,100%{opacity:.55} 50%{opacity:1} }
   @keyframes slidein { from{opacity:0; transform:translate(-50%, 8px)} to{opacity:1; transform:translate(-50%, 0)} }
   @media (prefers-reduced-motion: reduce) { .bounce, .p.ok::after, .p.placeholder .img, .toast.in { animation:none; } .ghost.fly { transition:none; } }
-`, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
+`, smallOk = !0, noSmallPictures = () => {
+    smallOk = !1;
+  }, small = (url) => smallOk ? String(url).replace(/\/medium\.png$/, "/small.png") : url, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
     let promo = !!p.promo, price = promo && p.promo_price != null ? `<span class="z"><b>${money2(p.promo_price)}</b><s>${money2(p.regular_price)}</s></span>` : `<span class="z"><b>${money2(p.price) || "&nbsp;"}</b></span>`, e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     return `<div class="p${promo ? " promo" : ""}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
-    <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
+    <div class="img">${p.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e(small(p.image))}" data-full="${e(p.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || "%").slice(0, 18))}</span>` : ""}
     ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
     <div class="name">${e(p.name)}</div>
@@ -1430,7 +1432,10 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
+      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e) => {
+        let img = e.target;
+        img && img.tagName === "IMG" && img.dataset.full && img.src !== img.dataset.full && (noSmallPictures(), img.src = img.dataset.full);
+      }, !0), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
         e.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e.stopPropagation(), this._back());
       }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
         e.preventDefault();
@@ -1912,41 +1917,61 @@
     // The old look: one shelf per category, shelf below shelf. A shelf is filled when it scrolls into reach.
     _allShelves() {
       let a = this._all, token = this._token, body = this.shadowRoot.getElementById("allbody");
-      body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-lazy="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px"><div class="rail"><span>${esc(x.label || "")}</span></div><div class="shelfrow">${placeholderTiles()}</div></section>`).join(""), this._io && this._io.disconnect();
-      let load = (el) => {
-        if (el.dataset.lazy !== void 0) {
-          let i = +el.dataset.lazy;
-          delete el.dataset.lazy, this._allFill(a, i, el, token);
-        }
-      };
+      a.data = {}, a.shown = /* @__PURE__ */ new Set(), a.wait = {};
+      let empty = (x) => `<div class="rail"><span>${esc(x.label || "")}</span></div><div class="shelfrow">${placeholderTiles()}</div>`;
+      a.empty = empty, body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-sec-i="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px">${empty(x)}</section>`).join(""), this._io && this._io.disconnect();
+      let boards = [...body.querySelectorAll("[data-sec-i]")];
       if (typeof IntersectionObserver > "u") {
-        body.querySelectorAll("[data-lazy]").forEach(load);
+        boards.slice(0, 6).forEach((el) => this._allFill(a, +el.dataset.secI, el, token));
         return;
       }
-      this._io = new IntersectionObserver(
-        (entries) => entries.forEach((e) => {
-          e.isIntersecting && (this._io.unobserve(e.target), load(e.target));
-        }),
-        { root: this.shadowRoot.getElementById("body"), rootMargin: "700px 0px" }
-      ), body.querySelectorAll("[data-lazy]").forEach((el) => this._io.observe(el));
+      this._io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        let el = e.target, i = +el.dataset.secI;
+        clearTimeout(a.wait[i]), e.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
+          token === this._token && this._all === a && this._allFill(a, i, el, token);
+        }, 120)) : a.shown.has(i) && (a.wait[i] = setTimeout(() => {
+          token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, el.innerHTML = empty(a.sections.find((x) => x.i === i)));
+        }, 1500));
+      }), { root: this.shadowRoot.getElementById("body"), rootMargin: "900px 0px" }), boards.forEach((el) => this._io.observe(el)), this._allPreload(a, token);
+    }
+    // The data of one shelf: asked once, then kept while the department is open.
+    _allData(a, i) {
+      if (!a.data[i]) {
+        let meta = a.sections.find((x) => x.i === i), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i };
+        a.data[i] = this._hub.call("catalog/page", { ...ask, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p) => !p.excluded), () => (delete a.data[i], null));
+      }
+      return a.data[i];
+    }
+    // While you look at the first shelves, the lists of the others are fetched from Home Assistant one by one
+    // (lists only, no pictures), so every shelf is there the moment you reach it.
+    async _allPreload(a, token) {
+      await new Promise((r) => setTimeout(r, 900));
+      for (let x of a.sections) {
+        if (token !== this._token || this._all !== a) return;
+        a.data[x.i] || (await this._allData(a, x.i), await new Promise((r) => setTimeout(r, 60)));
+      }
     }
     async _allFill(a, i, el, token) {
-      let meta = a.sections.find((x) => x.i === i), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, page = null;
-      try {
-        page = await this._hub.call("catalog/page", { ...ask, offset: 0, limit: 2e3 });
-      } catch {
-      }
-      if (token !== this._token || this._all !== a) return;
-      let board = page ? { label: meta.label || "", items: page.products.filter((p) => !p.excluded), wrap: !0 } : { label: meta.label || "", items: [], error: !0 }, rows = this._rowsHtml(board, 100 + i);
-      el.style.minHeight = "", el.innerHTML = rows.slice(0, 7).join("");
-      let k = 7, step = () => {
-        token !== this._token || this._all !== a || k >= rows.length || (el.insertAdjacentHTML("beforeend", rows.slice(k, k + 6).join("")), k += 6, setTimeout(step, 40));
+      if (a.shown.has(i)) return;
+      a.shown.add(i);
+      let meta = a.sections.find((x) => x.i === i), items = await this._allData(a, i);
+      if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
+      let board = items ? { label: meta.label || "", items, wrap: !0 } : { label: meta.label || "", items: [], error: !0 }, rows = this._rowsHtml(board, 100 + i);
+      el.innerHTML = rows.slice(0, 5).join(""), rows.length <= 5 && (el.style.minHeight = "");
+      let k = 5, step = () => {
+        if (!(token !== this._token || this._all !== a || !a.shown.has(i))) {
+          if (k >= rows.length) {
+            el.style.minHeight = "";
+            return;
+          }
+          el.insertAdjacentHTML("beforeend", rows.slice(k, k + 4).join("")), k += 4, setTimeout(step, 50);
+        }
       };
       setTimeout(step, 80);
     }
     // A sign above the shelves leads straight to its shelf.
     _allSection(i) {
-      this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: "start", behavior: this._live ? "smooth" : "auto" });
+      this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: "start" });
     }
     _backLabel(text) {
       this.shadowRoot.getElementById("back").textContent = `\u2039 ${text}`, this.shadowRoot.getElementById("back2").setAttribute("aria-label", text);

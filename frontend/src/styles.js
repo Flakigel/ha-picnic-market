@@ -109,6 +109,11 @@ export const BASE_CSS = `
 `;
 
 /** Product tile used by market and search card. */
+// Picnic serves every picture in several sizes; a shelf tile only needs the small one.
+let smallOk = true;
+export const noSmallPictures = () => { smallOk = false; };
+const small = (url) => (smallOk ? String(url).replace(/\/medium\.png$/, '/small.png') : url);
+
 export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '', fav, favLabel = '' }) => {
   const promo = !!p.promo;
   const price = promo && p.promo_price != null
@@ -116,7 +121,7 @@ export const tileHtml = ({ p, i, list, money, removable = false, staple = false,
     : `<span class="z"><b>${money(p.price) || '&nbsp;'}</b></span>`;
   const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   return `<div class="p${promo ? ' promo' : ''}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
-    <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">🛍️</span>'}</div>
+    <div class="img">${p.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e(small(p.image))}" data-full="${e(p.image)}" alt="">` : '<span class="emo">🛍️</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || '%').slice(0, 18))}</span>` : ''}
     ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : fav !== undefined ? `<button class="fav${fav ? ' on' : ''}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? 'true' : 'false'}">♥</button>` : staple ? '<span class="star">★</span>' : ''}
     <div class="name">${e(p.name)}</div>
