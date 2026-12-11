@@ -1,0 +1,239 @@
+"""The whole assortment of a department, collected in the background and kept on disk.
+
+A shelf in the market only shows a handful of products. To browse everything, the card
+asks for a department's catalogue: all results of the shelf searches plus, where Picnic
+tells us the category of those products, the complete category pages. Building takes
+many slow, polite requests, so it runs once in the background and is refreshed weekly;
+the card reads pages from the stored copy and never waits for Picnic.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import json
+import logging
+import re
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+
+from .const import (
+    CATALOG_MAX_AGE,
+    CATALOG_MAX_CATEGORIES,
+    CATALOG_PAUSE,
+    CATALOG_PROBES_PER_SHELF,
+    DOMAIN,
+    STORAGE_VERSION,
+)
+from .parsing import parse_category, parse_products, to_plain
+
+_LOGGER = logging.getLogger(__name__)
+
+# app.picnic://categories/1000/l2/2000/l3/3000
+RE_CATEGORY_LINK = re.compile(r"categories/(\d+)/l2/(\d+)/l3/(\d+)")
+RE_KEY = re.compile(r"^[a-z0-9_-]{1,40}$")
+
+
+class Catalog:
+    """Stored catalogue per department key, with a serial background builder."""
+
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, client: Callable[[], Any], country: Callable[[], str]
+    ) -> None:
+        self.hass = hass
+        self._client = client
+        self._country = country
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_catalog_{entry_id}")
+        self.depts: dict[str, dict[str, Any]] = {}
+        self._progress: dict[str, dict[str, int]] = {}
+        self._queue: list[tuple[str, list[dict[str, Any]]]] = []
+        self._task: asyncio.Task[None] | None = None
+        self.pause = CATALOG_PAUSE
+        self._running: str | None = None
+
+    async def async_load(self) -> None:
+        stored = await self._store.async_load() or {}
+        self.depts = stored.get("depts", {}) if isinstance(stored.get("depts"), dict) else {}
+
+    @callback
+    def async_stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+            self._task = None
+        self._queue.clear()
+
+    # ------------------------------------------------------------------ read
+    def status(self, key: str) -> dict[str, Any]:
+        """What the card needs to draw the overview of a department."""
+        dept = self.depts.get(key)
+        progress = self._progress.get(key)
+        out: dict[str, Any] = {"state": "ready" if dept else ("building" if progress else "missing")}
+        if progress:
+            out["building"] = True
+            out["progress"] = progress
+        if dept:
+            out.update(
+                updated=dept["t"],
+                source=dept["source"],
+                total=sum(len(s["products"]) for s in dept["sections"]),
+                sections=[{"label": s["label"], "count": len(s["products"])} for s in dept["sections"]],
+                info=dept.get("info", {}),
+            )
+        return out
+
+    def page(self, key: str, section: int, offset: int, limit: int) -> list[dict[str, Any]]:
+        dept = self.depts.get(key)
+        if not dept or not 0 <= section < len(dept["sections"]):
+            return []
+        return [dict(p) for p in dept["sections"][section]["products"][offset : offset + limit]]
+
+    def stale(self, key: str, shelves: list[dict[str, Any]]) -> bool:
+        dept = self.depts.get(key)
+        return not dept or time.time() - dept["t"] > CATALOG_MAX_AGE or dept.get("shelves") != _signature(shelves)
+
+    # ----------------------------------------------------------------- build
+    @callback
+    def async_request(self, key: str, shelves: list[dict[str, Any]], first: bool = False) -> None:
+        """Queue a department; the one a person is looking at goes first."""
+        if not RE_KEY.match(key) or not shelves:
+            return
+        if key == self._running:
+            return
+        if any(job[0] == key for job in self._queue) and not first:
+            return
+        self._queue = [job for job in self._queue if job[0] != key]
+        self._progress.setdefault(key, {"done": 0, "total": 1})
+        if first:
+            self._queue.insert(0, (key, shelves))
+        else:
+            self._queue.append((key, shelves))
+        if self._task is None or self._task.done():
+            self._task = self.hass.async_create_background_task(self._work(), f"{DOMAIN}_catalog")
+
+    async def _work(self) -> None:
+        while self._queue:
+            key, shelves = self._queue.pop(0)
+            self._running = key
+            try:
+                self.depts[key] = await self._build(key, shelves)
+                self._store.async_delay_save(lambda: {"depts": self.depts}, 5)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                _LOGGER.exception("Catalogue of %s failed", key)
+            finally:
+                self._progress.pop(key, None)
+                self._running = None
+
+    async def _get(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(self.pause)
+        return to_plain(await self.hass.async_add_executor_job(lambda: func(*args, **kwargs)))
+
+    async def _build(self, key: str, shelves: list[dict[str, Any]]) -> dict[str, Any]:
+        client = self._client()
+        country = self._country()
+        info: dict[str, Any] = {"searches": 0, "probes": 0, "categories_found": 0, "categories_ok": 0, "errors": []}
+        terms_total = sum(len(s["terms"]) for s in shelves)
+        progress = self._progress[key] = {"done": 0, "total": terms_total * 2 + 2}
+
+        def failed(what: str, err: Exception) -> None:
+            if len(info["errors"]) < 5:
+                info["errors"].append(f"{what}: {type(err).__name__}: {str(err)[:120]}")
+
+        # 1. Everything the shelf searches return, per shelf.
+        by_shelf: list[dict[str, Any]] = []
+        links: dict[str, tuple[str, int]] = {}  # l2 -> (l3, votes)
+        probes: list[str] = []
+        for shelf in shelves:
+            products: dict[str, dict[str, Any]] = {}
+            for term in shelf["terms"]:
+                try:
+                    raw = await self._get(client.search, term)
+                    info["searches"] += 1
+                    found = parse_products(raw, country)
+                    _collect_links(raw, links)
+                    for product in found:
+                        products.setdefault(product["id"], product)
+                    probes.extend(p["id"] for p in found[:CATALOG_PROBES_PER_SHELF])
+                except Exception as err:
+                    failed(f"search {term}", err)
+                progress["done"] += 1
+            by_shelf.append({"label": shelf["label"], "products": list(products.values())})
+
+        # 2. Which categories do those products live in? Ask the product pages.
+        getter = getattr(client, "_get", None)
+        if callable(getter):
+            for pid in dict.fromkeys(probes):
+                try:
+                    raw = await self._get(
+                        getter,
+                        f"/pages/product-details-page-root?id={pid}&show_category_action=true",
+                        add_picnic_headers=True,
+                    )
+                    info["probes"] += 1
+                    _collect_links(raw, links)
+                except Exception as err:
+                    failed(f"product {pid}", err)
+                progress["done"] = min(progress["done"] + 1, progress["total"] - 2)
+
+        # 3. The complete pages of the most common categories.
+        sections: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        labels: set[str] = set()
+        ranked = sorted(links.items(), key=lambda item: -item[1][1])[:CATALOG_MAX_CATEGORIES]
+        info["categories_found"] = len(links)
+        progress["total"] = progress["done"] + len(ranked) + 1
+        for l2, (l3, _votes) in ranked if callable(getter) else []:
+            try:
+                raw = await self._get(
+                    getter,
+                    f"/pages/L2-category-page-root?category_id={l2}&l3_category_id={l3}",
+                    add_picnic_headers=True,
+                )
+                groups = parse_category(raw, country)
+                if any(g["products"] for g in groups):
+                    info["categories_ok"] += 1
+                for group in groups:
+                    fresh = [p for p in group["products"] if p["id"] not in seen]
+                    seen.update(p["id"] for p in fresh)
+                    label = group["label"] or ""
+                    if fresh and label and label not in labels:
+                        labels.add(label)
+                        sections.append({"label": label, "products": fresh})
+                    elif fresh and sections:
+                        sections[-1]["products"].extend(fresh)
+                    elif fresh:
+                        sections.append({"label": label, "products": fresh})
+            except Exception as err:
+                failed(f"category {l2}", err)
+            progress["done"] += 1
+
+        # 4. Search results the categories did not cover stay on their shelf.
+        source = "category" if sections else "search"
+        for shelf in by_shelf:
+            rest = [p for p in shelf["products"] if p["id"] not in seen]
+            seen.update(p["id"] for p in rest)
+            if rest:
+                sections.append({"label": shelf["label"], "products": rest, "shelf": True})
+        if source == "category":
+            # Named categories first, leftovers of the shelves after them.
+            sections.sort(key=lambda s: bool(s.get("shelf")))
+        return {"t": time.time(), "source": source, "shelves": _signature(shelves), "sections": sections, "info": info}
+
+
+def _signature(shelves: list[dict[str, Any]]) -> str:
+    return json.dumps([s["terms"] for s in shelves], ensure_ascii=False)
+
+
+def _collect_links(raw: Any, links: dict[str, tuple[str, int]]) -> None:
+    """Count the category links (``categories/<l1>/l2/<l2>/l3/<l3>``) of a response."""
+    try:
+        text = json.dumps(raw, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        return
+    for _l1, l2, l3 in set(RE_CATEGORY_LINK.findall(text)):
+        first, votes = links.get(l2, (l3, 0))
+        links[l2] = (first, votes + 1)

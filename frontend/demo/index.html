@@ -77,6 +77,20 @@ const handlers = {
     if (!hits.length) hits = CATALOG.slice((term.length * 7) % 20, (term.length * 7) % 20 + 5);
     return { products: hits.slice(0, limit) };
   },
+  'picnic_market/catalog/status': (m) => {
+    window.__catalog = window.__catalog || {};
+    if (m.prepare) return { state: 'building', building: true, progress: { done: 0, total: 1 } };
+    const n = (window.__catalog[m.dept] = (window.__catalog[m.dept] || 0) + 1);
+    if (n < 2 && !/nowait/.test(location.search)) return { state: 'building', building: true, progress: { done: 6, total: 20 } };
+    return { state: 'ready', source: 'category', updated: Date.now() / 1000, total: 150 + (m.shelves || []).length * 7,
+      sections: [{ label: 'Frisch', count: 130 }, { label: 'Haltbar', count: 20 }, ...(m.shelves || []).map((x) => ({ label: x.label, count: 7 }))], info: {} };
+  },
+  'picnic_market/catalog/page': (m) => {
+    const count = m.section === 0 ? 130 : m.section === 1 ? 20 : 7;
+    const products = [];
+    for (let i = m.offset; i < Math.min(count, m.offset + m.limit); i++) { const p = CATALOG[(i + m.section * 5) % CATALOG.length]; products.push({ ...p, name: `${p.name} ${i + 1}` }); }
+    return { products };
+  },
   'picnic_market/cart/add': (m) => { const p = cartAdd(m.product_id, m.name); return { product_id: p.id, name: p.name, cart: state.cart }; },
   'picnic_market/cart/remove': (m) => {
     const line = state.cart.lines.find((l) => l.id === m.product_id);

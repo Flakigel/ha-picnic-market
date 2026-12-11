@@ -187,6 +187,19 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
+  .jump.all, .jump.more { background:#2e7d32; color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .jump.more { margin:0 auto 18px; }
+  .allbar { position:sticky; top:0; z-index:3; background:var(--card-background-color,#fff); padding:6px 10px 8px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .allbar:empty { display:none; }
+  .allsum { font-size:12px; opacity:.7; margin-bottom:6px; }
+  .chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .allbar .chips { flex-wrap:nowrap; }
+  .chip { flex:none; border:none; border-radius:999px; padding:8px 12px; font-weight:600; font-size:13px; background:rgba(0,0,0,.08); color:inherit; cursor:pointer; }
+  .chip small { opacity:.6; font-weight:500; }
+  .chip.on { background:#f4c430; color:#2b2b2b; }
+  .allwait { margin:40px 24px; text-align:center; font-weight:600; }
+  .allwait i { display:block; height:8px; margin:14px auto 0; max-width:320px; border-radius:8px; background:rgba(0,0,0,.12); overflow:hidden; }
+  .allwait b { display:block; height:100%; width:4%; background:#2e7d32; border-radius:8px; transition:width .6s; }
   .board { margin:10px 10px 18px; }
   .rail { display:flex; }
   .rail span { font-size:13px; font-weight:700; background:#f4c430; color:#2b2b2b; padding:3px 10px; border-radius:6px 6px 0 0; }
@@ -226,7 +239,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box = $('box');
     this._lists = {};
-    $('back').addEventListener('click', () => { this._route = null; this._showMarket(); });
+    $('back').addEventListener('click', () => { const b = this._backTo; this._backTo = null; if (b) return this._showDept(b); this._route = null; return this._showMarket(); });
     $('next').addEventListener('click', () => this._routeNext());
     $('form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) { $('q').blur(); this._showSearch(q); } });
     $('cart').addEventListener('click', () => this.showCart());
@@ -238,7 +251,12 @@ export class PicnicMarketCard extends PicnicBaseCard {
       const k = e.target.closest('[data-kiosk]');
       if (k) return k.dataset.kiosk === 'recipes' ? this._showRecipes() : this._showWishes();
       const j = e.target.closest('[data-jump]');
-      if (j) this._showDept(j.dataset.jump);
+      if (j) return this._showDept(j.dataset.jump);
+      const a = e.target.closest('[data-all]');
+      if (a) return this._showAll(a.dataset.all);
+      const sec = e.target.closest('[data-sec]');
+      if (sec && this._all) return this._allSection(+sec.dataset.sec);
+      if (e.target.closest('[data-more]') && this._all) return this._allMore();
     });
     this._drag = new DragController(this._box, {
       items: '.p',
@@ -268,6 +286,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   _stateChanged(prev, state) {
+    this._prepareCatalog();
     const $ = (id) => this.shadowRoot.getElementById(id);
     const cart = state.cart || {};
     this.shadowRoot.querySelectorAll('.n').forEach((e) => { e.textContent = cart.count ?? '–'; });
@@ -591,7 +610,9 @@ export class PicnicMarketCard extends PicnicBaseCard {
       label: s.label[lang(this._hass)] || s.label.en || s.label,
       terms: Array.isArray(s.terms) ? s.terms : (s.terms[country] || s.terms.de),
     }));
-    this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind);
+    const all = `<button class="jump all" data-all="${id}">📦 ${esc(this.t('browse_all'))}</button>`;
+    this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind, all);
+    this.shadowRoot.querySelector('.aisle .spacer')?.insertAdjacentHTML('beforebegin', all);
     const r = this._route;
     if (r && r.stops[r.i] === id) {
       const next = r.stops[r.i + 1]; const nd = next && this._dept(next);
@@ -619,11 +640,96 @@ export class PicnicMarketCard extends PicnicBaseCard {
       jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t('lies_in_aisle', { n, dept }) : this.t('lies_in', { dept }))}</button>`;
       this._flash = id; // back in the market this department lights up
     }
-    this._showAisle(`🔍 „${q}“`, [{ label: this.t('results_for', { q }), terms: [q], limit: 24, wrap: true }], 'shelf', jump);
+    this._showAisle(`🔍 „${q}“`, [{ label: this.t('results_for', { q }), terms: [q], limit: 40, wrap: true }], 'shelf', jump);
+  }
+
+  // Shelves of a department as the catalogue needs them: search terms of the Picnic country.
+  _shelves(d) {
+    const country = (this._state?.country || 'de').toLowerCase();
+    return d.shelves.map((s) => ({
+      label: String(s.label[lang(this._hass)] || s.label.en || s.label).slice(0, 80),
+      terms: (Array.isArray(s.terms) ? s.terms : (s.terms[country] || s.terms.de)).slice(0, 8),
+    }));
+  }
+
+  // The whole assortment of a department: one category at a time, more on request.
+  async _showAll(id, quiet = false) {
+    const d = this._dept(id);
+    if (!d) return;
+    const $ = (i) => this.shadowRoot.getElementById(i);
+    let token = this._token;
+    if (!quiet) {
+      this._showAisle(`${d.emoji} ${this._label(d)}`, [], d.kind, `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t('all_loading'))}<i><b id="allprog"></b></i></div></div>`);
+      this._backTo = id;
+      this._all = null;
+      token = this._token;
+    }
+    let st;
+    try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d) }); } catch (e) { st = null; }
+    if (token !== this._token) return;
+    if (!st) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
+    if (!st.sections) {
+      const pr = st.progress || { done: 0, total: 1 };
+      const bar = $('allprog'); if (bar) bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`;
+      setTimeout(() => { if (token === this._token) this._showAll(id, true); }, 2500);
+      return;
+    }
+    const sections = st.sections.map((x, i) => ({ ...x, i })).filter((x) => x.count);
+    if (!sections.length) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('shelf_empty'))}</div>`; return; }
+    this._all = { id, sections, total: st.total, sec: -1, items: [] };
+    $('allbar').innerHTML = `<div class="allsum">${esc(this.t('all_count', { n: st.total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join('')}</div>`;
+    this._allSection(sections[0].i);
+  }
+
+  _allSection(i) {
+    const a = this._all;
+    a.sec = i; a.items = [];
+    this.shadowRoot.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', +c.dataset.sec === i));
+    this.shadowRoot.querySelector('.chip.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    this.shadowRoot.getElementById('body').scrollTop = 0;
+    return this._allMore();
+  }
+
+  async _allMore() {
+    const a = this._all; const token = this._token; const sec = a.sec;
+    if (a.busy) return;
+    a.busy = true;
+    let page = null;
+    try { page = await this._hub.call('catalog/page', { dept: a.id, section: sec, offset: a.items.length, limit: 60 }); } catch (e) { /* shown below */ }
+    a.busy = false;
+    if (token !== this._token || this._all !== a || a.sec !== sec) return;
+    const body = this.shadowRoot.getElementById('allbody');
+    if (!page) { body.innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
+    a.items = a.items.concat(page.products);
+    const meta = a.sections.find((x) => x.i === sec);
+    const left = Math.max(0, meta.count - a.items.length);
+    const board = { label: meta.label || '', items: a.items.filter((p) => !p.excluded), wrap: true };
+    this._boards = [board];
+    const y = this.shadowRoot.getElementById('body').scrollTop;
+    body.innerHTML = `<section class="board" data-board="0">${this._boardHtml(board, 0)}</section>${left && page.products.length ? `<button class="jump more" data-more="1">${esc(this.t('all_more', { n: Math.min(60, left), left }))}</button>` : ''}`;
+    this.shadowRoot.getElementById('body').scrollTop = y;
+  }
+
+  // Once a day the card asks the integration to keep every department's catalogue fresh.
+  _prepareCatalog() {
+    if (this._prepared || !this._state || !this._hub) return;
+    this._prepared = true;
+    const key = 'picnic-market:catalog-prepared';
+    try { if (Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
+    setTimeout(async () => {
+      for (const id of Object.keys(DEPARTMENTS)) {
+        const d = this._dept(id);
+        if (!d || this._hidden.includes(id)) continue;
+        try { await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d), prepare: true }); } catch (e) { return; }
+      }
+    }, 6000);
   }
 
   _showAisle(title, boards, kind, extra = '') {
     this._view = 'aisle';
+    this._backTo = null;
+    this._all = null;
     const token = (this._token = (this._token || 0) + 1);
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.classList.add('in-aisle');
