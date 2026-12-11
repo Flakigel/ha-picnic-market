@@ -182,10 +182,14 @@ class PicnicMarket:
         if shelves and self.catalog.stale(key, shelves):
             self._client()  # raises a readable error while Picnic is not ready
             self.catalog.async_request(key, shelves, first=not prepare)
-        return self.catalog.status(key)
+        status = self.catalog.status(key)
+        # Favourites that stand in this department, so the card can put them on top there.
+        pinned = {s.get("product_id") for s in self.data["staples"] if s.get("pinned")} - {None}
+        status["favourites"] = sorted(pinned & self.catalog.ids(key)) if pinned else []
+        return status
 
-    def catalog_page(self, key: str, section: int, offset: int, limit: int) -> dict[str, Any]:
-        return {"products": self._flag(self.catalog.page(key, section, offset, limit))}
+    def catalog_page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> dict[str, Any]:
+        return {"products": self._flag(self.catalog.page(key, section, offset, limit, promo))}
 
     # ------------------------------------------------------------------ cart
     def cart(self) -> dict[str, Any]:
@@ -343,7 +347,15 @@ class PicnicMarket:
             self.async_changed()
         return {"deliveries": read, "count": len(self.data["staples"]), "staples": self.data["staples"]}
 
-    def pin_staple(self, product_id: str | None, name: str, image: str | None = None, pinned: bool = True) -> None:
+    def pin_staple(
+        self,
+        product_id: str | None,
+        name: str,
+        image: str | None = None,
+        pinned: bool = True,
+        price: float | None = None,
+        unit: str | None = None,
+    ) -> None:
         """Mark something as a staple even without purchase history.
 
         Pinned staples are generic ("name:Milch"): offers on similar products count too,
@@ -357,6 +369,10 @@ class PicnicMarket:
             item = {"id": key, "name": name, "image": image, "pinned": True, "source": "pinned", "count": 0}
             if product_id:
                 item["product_id"] = product_id
+            if price is not None:
+                item["price"] = price
+            if unit:
+                item["unit"] = unit
             self.data["pinned"].append(item)
             self.data["staples"].insert(0, dict(item))
         self.async_changed()

@@ -41,6 +41,10 @@ export const BASE_CSS = `
   .p .tag.promo b { color:#d0021b; }
   .p .flag { position:absolute; top:6px; left:-4px; background:#e2231a; color:#fff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0 6px 6px 0;
     max-width:100px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .p .fav { position:absolute; top:2px; right:2px; width:36px; height:36px; border:none; border-radius:50%; background:rgba(255,255,255,.85); color:#b9b9b9; font-size:19px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.25); padding:0; }
+  .p .fav.on { color:#e2231a; }
+  .p .fav.pop { animation:bounce .35s; }
   .p .star { position:absolute; top:6px; right:6px; background:rgba(0,0,0,.55); color:#ffd54a; font-size:12px; width:22px; height:22px; border-radius:50%;
     display:flex; align-items:center; justify-content:center; }
   .p .x { position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:none; background:rgba(0,0,0,.5); color:#fff; font-size:13px; cursor:pointer; }
@@ -77,7 +81,7 @@ export const BASE_CSS = `
   .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
     color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
   .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }
-  .sheet-x { position:absolute; top:10px; right:10px; border:none; background:none; font-size:18px; cursor:pointer; padding:4px 8px; }
+  .sheet-x { position:sticky; float:right; top:0; margin:-6px -6px 0 8px; z-index:2; width:44px; height:44px; border:none; border-radius:50%; background:rgba(0,0,0,.08); color:inherit; font-size:20px; cursor:pointer; }
   .cart-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:14px; }
   .cart-row img, .cart-ph { width:40px; height:40px; object-fit:contain; flex:0 0 40px; display:flex; align-items:center; justify-content:center; font-size:24px; }
   .cart-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -105,7 +109,7 @@ export const BASE_CSS = `
 `;
 
 /** Product tile used by market and search card. */
-export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '' }) => {
+export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '', fav, favLabel = '' }) => {
   const promo = !!p.promo;
   const price = promo && p.promo_price != null
     ? `<span class="z"><b>${money(p.promo_price)}</b><s>${money(p.regular_price)}</s></span>`
@@ -114,7 +118,7 @@ export const tileHtml = ({ p, i, list, money, removable = false, staple = false,
   return `<div class="p${promo ? ' promo' : ''}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
     <div class="img">${p.image ? `<img draggable="false" loading="lazy" src="${e(p.image)}" alt="">` : '<span class="emo">🛍️</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || '%').slice(0, 18))}</span>` : ''}
-    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : staple ? '<span class="star">★</span>' : ''}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : fav !== undefined ? `<button class="fav${fav ? ' on' : ''}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? 'true' : 'false'}">♥</button>` : staple ? '<span class="star">★</span>' : ''}
     <div class="name">${e(p.name)}</div>
     <div class="tag${promo ? ' promo' : ''}">${price}<small>${e(p.unit || '')}</small></div></div>`;
 };

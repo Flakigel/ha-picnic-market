@@ -154,7 +154,7 @@ const CSS = `
   .slot { position:absolute; z-index:2; transform:translate(-50%, -100%); white-space:nowrap; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px;
     background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 2px 6px rgba(0,0,0,.25); pointer-events:none; }
   .slot.soon { background:#e2231a; color:#fff; } .live .slot.soon { animation:need 1.4s ease-in-out infinite; }
-  .narrow .slot { font-size:10px; padding:2px 7px; }
+  .narrow .slot { font-size:10px; padding:3px 8px; white-space:normal; max-width:80%; width:max-content; text-align:center; line-height:1.25; border-radius:12px; }
   /* Products ride the belt of the first checkout */
   .ware { position:absolute; left:4.2%; width:10.2%; top:8%; bottom:8%; overflow:hidden; pointer-events:none; }
   .ware img { position:absolute; left:15%; width:70%; aspect-ratio:1; object-fit:contain; border-radius:3px; background:#fff; animation:ride 4.5s linear infinite; animation-delay:calc(var(--k) * -1.5s); }
@@ -187,6 +187,12 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
+  .pill.back { min-height:46px; padding:10px 18px 10px 14px; font-size:16px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .backbtn { position:absolute; left:14px; bottom:14px; z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
+    background:var(--primary-color,#03a9f4); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.35); }
+  .scrolled .backbtn { opacity:.94; pointer-events:auto; }
+  .backbtn:active, .pill.back:active { transform:scale(.94); }
+  .allwait.small { margin:10px 16px 0; font-size:13px; font-weight:500; opacity:.8; }
   .jump.all, .jump.more { background:#2e7d32; color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
   .jump.more { margin:0 auto 18px; }
   .allbar { position:sticky; top:0; z-index:3; background:var(--card-background-color,#fff); padding:6px 10px 8px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
@@ -216,7 +222,7 @@ const CSS = `
 `;
 
 export class PicnicMarketCard extends PicnicBaseCard {
-  static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, budget: '', wish_mode: false, persons: 4 }; }
+  static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
   static getConfigElement() { return document.createElement('picnic-market-card-editor'); }
   static getStubConfig() { return { title: '' }; }
   getCardSize() { return 12; }
@@ -226,12 +232,13 @@ export class PicnicMarketCard extends PicnicBaseCard {
     this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
-          <button class="pill" id="back" hidden></button>
+          <button class="pill back" id="back" hidden></button>
           <button class="pill" id="next" hidden></button>
           <span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
         <div class="body" id="body"></div>
+        <button class="backbtn" id="back2" hidden>‹</button>
         <button class="cartbtn" id="cart" hidden><span class="ico">🛒</span><b class="n">–</b><small class="sum"></small></button>
         <div class="toast" id="toast" hidden></div>
         <div class="sheet" id="sheet" hidden></div>
@@ -239,7 +246,12 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box = $('box');
     this._lists = {};
-    $('back').addEventListener('click', () => { const b = this._backTo; this._backTo = null; if (b) return this._showDept(b); this._route = null; return this._showMarket(); });
+    this._nav = this._nav || [];
+    $('back').addEventListener('click', () => this._back());
+    $('back2').addEventListener('click', () => this._back());
+    this.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this._nav.length || this._sheetOpen())) { e.stopPropagation(); this._back(); } });
+    // The round button only appears once the header is far from the thumb: after scrolling down.
+    $('body').addEventListener('scroll', () => this._box.classList.toggle('scrolled', $('body').scrollTop > 160), { passive: true });
     $('next').addEventListener('click', () => this._routeNext());
     $('form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) { $('q').blur(); this._showSearch(q); } });
     $('cart').addEventListener('click', () => this.showCart());
@@ -252,11 +264,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
       if (k) return k.dataset.kiosk === 'recipes' ? this._showRecipes() : this._showWishes();
       const j = e.target.closest('[data-jump]');
       if (j) return this._showDept(j.dataset.jump);
-      const a = e.target.closest('[data-all]');
-      if (a) return this._showAll(a.dataset.all);
       const sec = e.target.closest('[data-sec]');
       if (sec && this._all) return this._allSection(+sec.dataset.sec);
-      if (e.target.closest('[data-more]') && this._all) return this._allMore();
+      if (e.target.closest('[data-offers]')) return this._showOffers();
+      const f = e.target.closest('[data-fav]');
+      if (f) return this._toggleFav(f);
     });
     this._drag = new DragController(this._box, {
       items: '.p',
@@ -280,7 +292,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.style.height = this._config.height;
     $('q').placeholder = this.t('search_placeholder');
-    $('back').textContent = `‹ ${this.t('back')}`;
+    this._backLabel(this._nav[this._nav.length - 2]?.title || this.t('back'));
     if (this._missing) { $('body').innerHTML = `<div class="notice">${esc(this.t('setup_missing'))}</div>`; return; }
     if (!this._view) this._showMarket();
   }
@@ -301,7 +313,13 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (this._sheetKind === 'wishes' && (!prev || prev.wishes !== state.wishes)) this._drawWishes();
   }
 
-  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; }
+  connectedCallback() {
+    super.connectedCallback();
+    this._pop = this._pop || (() => this._onPop());
+    window.addEventListener('popstate', this._pop);
+  }
+
+  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; window.removeEventListener('popstate', this._pop); this._hist = false; }
 
   // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
   _take(p, el) {
@@ -362,7 +380,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   // ------------------------------------------------------------------ wishes and recipes
-  closeSheet() { super.closeSheet(); this._sheetKind = null; }
+  closeSheet() { super.closeSheet(); this._sheetKind = null; this._histSync(); }
+  sheet(html, onReady) { super.sheet(html, onReady); this._histSync(); }
 
   _showWishes() { this.sheet('<div id="wishes"></div>'); this._sheetKind = 'wishes'; this._drawWishes(); }
 
@@ -483,10 +502,13 @@ export class PicnicMarketCard extends PicnicBaseCard {
   // ------------------------------------------------------------------ views
   _showMarket() {
     this._view = 'market';
+    this._nav = [];
+    this._histSync();
     this._token = (this._token || 0) + 1;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.classList.remove('in-aisle');
     $('back').hidden = true;
+    $('back2').hidden = true;
     $('next').hidden = true;
     $('cart').hidden = true;
     $('title').textContent = `🛒 ${this._config.title || this.t('market')}`;
@@ -605,14 +627,21 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const boards = [];
     const missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.location || '' }));
     if (missing.length) boards.push({ label: this.t('missing_here'), items: missing });
-    if (staples.length) boards.push({ label: this.t('always_here'), items: staples, staple: true });
+    // Our favourites of this department come first, the whole assortment follows below.
+    const mine = new Set((this._favIds || {})[id] || []);
+    const favs = (this._state?.staples || []).filter((s) => s.pinned && (staples.includes(s) || mine.has(s.product_id)));
+    if (favs.length) boards.push({ label: this.t('favourites_here'), items: favs, staple: true, wrap: true });
+    const usual = staples.filter((s) => !favs.includes(s));
+    if (usual.length) boards.push({ label: this.t('always_here'), items: usual, staple: true });
     d.shelves.forEach((s) => boards.push({
       label: s.label[lang(this._hass)] || s.label.en || s.label,
       terms: Array.isArray(s.terms) ? s.terms : (s.terms[country] || s.terms.de),
     }));
-    const all = `<button class="jump all" data-all="${id}">📦 ${esc(this.t('browse_all'))}</button>`;
-    this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind, all);
-    this.shadowRoot.querySelector('.aisle .spacer')?.insertAdjacentHTML('beforebegin', all);
+    const top = boards.filter((b) => b.items);
+    const shelves = boards.filter((b) => !b.items);
+    this._showAisle(`${d.emoji} ${this._label(d)}`, { kind: 'dept', id }, top, d.kind, '',
+      `<div class="allbar" id="allbar"></div><div id="allbody"><section class="board"><div class="rail"><span>&nbsp;</span></div><div class="shelfrow">${placeholderTiles()}</div></section></div>`);
+    this._deptCatalog(id, d, top, shelves, this._token);
     const r = this._route;
     if (r && r.stops[r.i] === id) {
       const next = r.stops[r.i + 1]; const nd = next && this._dept(next);
@@ -625,10 +654,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
   _showPromo() {
     const st = this._state || {};
     const boards = [];
+    const favs = (st.staples || []).filter((s) => s.pinned);
+    boards.push(favs.length ? { label: this.t('favourites'), items: favs, wrap: true, staple: true } : { label: this.t('favourites'), items: [], hint: this.t('favourites_empty') });
     if ((st.offers || []).length) boards.push({ label: this.t('offers_for_you'), items: st.offers.map((o) => ({ ...o, promo: true })), wrap: true });
     if ((st.staples || []).length) boards.push({ label: this.t('your_staples'), items: st.staples, wrap: true, staple: true });
-    if (!boards.length) boards.push({ label: this.t('nothing_yet'), items: [] });
-    this._showAisle(`🏷️ ${this.t('for_you')}`, boards, 'promo');
+    this._showAisle(`🏷️ ${this.t('for_you')}`, { kind: 'dept', id: 'promo' }, boards, 'promo', `<button class="jump all" data-offers="1">🏷️ ${esc(this.t('all_offers'))}</button>`);
   }
 
   _showSearch(q) {
@@ -640,7 +670,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
       jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t('lies_in_aisle', { n, dept }) : this.t('lies_in', { dept }))}</button>`;
       this._flash = id; // back in the market this department lights up
     }
-    this._showAisle(`🔍 „${q}“`, [{ label: this.t('results_for', { q }), terms: [q], limit: 40, wrap: true }], 'shelf', jump);
+    this._showAisle(`🔍 „${q}“`, { kind: 'search', id: q }, [{ label: this.t('results_for', { q }), terms: [q], limit: 40, wrap: true }], 'shelf', jump);
   }
 
   // Shelves of a department as the catalogue needs them: search terms of the Picnic country.
@@ -652,116 +682,221 @@ export class PicnicMarketCard extends PicnicBaseCard {
     }));
   }
 
-  // The whole assortment of a department: one category at a time, more on request.
-  async _showAll(id, quiet = false) {
-    const d = this._dept(id);
-    if (!d) return;
+  // A department shows everything Picnic sells there, straight from the copy Home Assistant keeps.
+  // Only while that copy is still being collected the old shelves (a few search hits each) stand in.
+  async _deptCatalog(id, d, top, shelves, token, quiet = false) {
+    const $ = (i) => this.shadowRoot.getElementById(i);
+    let st = null;
+    if (!this._noCatalog) {
+      try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d) }); } catch (e) { this._noCatalog = true; }
+      if (token !== this._token) return;
+    }
+    if (st && Array.isArray(st.favourites)) {
+      // Home Assistant knows which favourites stand in this department, whatever they are called.
+      this._favIds = this._favIds || {};
+      const before = (this._favIds[id] || []).join();
+      this._favIds[id] = st.favourites;
+      if (before !== st.favourites.join() && !quiet) { this._showDept(id); return; }
+    }
+    const sections = ((st && st.sections) || []).map((x, i) => ({ ...x, i })).filter((x) => x.count);
+    if (sections.length) {
+      this._all = { id, sections, total: st.total, sec: -1, items: [] };
+      $('allbar').innerHTML = `<div class="allsum">${esc(this.t('all_count', { n: st.total }))}</div>
+        <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join('')}</div>`;
+      this._allSection(sections[0].i, true);
+      return;
+    }
+    if (!quiet) {
+      const boards = top.concat(shelves);
+      this._boards = boards;
+      $('allbody').innerHTML = `${st ? `<div class="allwait small">${esc(this.t('all_loading'))}<i><b id="allprog"></b></i></div>` : ''}
+        ${shelves.map((b, k) => `<section class="board" data-board="${top.length + k}">${this._boardHtml(b, top.length + k)}</section>`).join('')}`;
+      shelves.forEach((b, k) => this._fill(b, top.length + k, token));
+    }
+    if (!st) return;
+    const pr = st.progress || { done: 0, total: 1 };
+    const bar = $('allprog'); if (bar) bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`;
+    setTimeout(() => { if (token === this._token) this._deptCatalog(id, d, top, shelves, token, true); }, 4000);
+  }
+
+  // Every product Picnic has on offer, department by department (read from the catalogues).
+  async _showOffers(quiet = false) {
     const $ = (i) => this.shadowRoot.getElementById(i);
     let token = this._token;
     if (!quiet) {
-      this._showAisle(`${d.emoji} ${this._label(d)}`, [], d.kind, `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t('all_loading'))}<i><b id="allprog"></b></i></div></div>`);
-      this._backTo = id;
-      this._all = null;
+      this._showAisle(`🏷️ ${this.t('all_offers')}`, { kind: 'offers', id: '' }, [], 'promo', `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t('offers_loading'))}<i><b id="allprog"></b></i></div></div>`);
       token = this._token;
     }
     let st;
-    try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d) }); } catch (e) { st = null; }
+    try { st = await this._hub.call('catalog/offers'); } catch (e) { st = null; }
     if (token !== this._token) return;
     if (!st) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
-    if (!st.sections) {
-      const pr = st.progress || { done: 0, total: 1 };
-      const bar = $('allprog'); if (bar) bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`;
-      setTimeout(() => { if (token === this._token) this._showAll(id, true); }, 2500);
+    const sections = st.depts.map((x, i) => { const d = this._dept(x.dept); return d && !this._hidden.includes(x.dept) ? { i, key: x.dept, count: x.count, label: `${d.emoji} ${this._label(d)}` } : null; }).filter(Boolean);
+    if (!sections.length) {
+      if (!quiet) this._prepareCatalog(true);
+      const bar = $('allprog'); if (bar) bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`;
+      if (!st.building && st.built && quiet) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('offers_none'))}</div>`; return; }
+      setTimeout(() => { if (token === this._token) this._showOffers(true); }, 4000);
       return;
     }
-    const sections = st.sections.map((x, i) => ({ ...x, i })).filter((x) => x.count);
-    if (!sections.length) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('shelf_empty'))}</div>`; return; }
-    this._all = { id, sections, total: st.total, sec: -1, items: [] };
-    $('allbar').innerHTML = `<div class="allsum">${esc(this.t('all_count', { n: st.total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
-      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join('')}</div>`;
+    const total = sections.reduce((n, x) => n + x.count, 0);
+    this._all = { offers: true, sections, total, sec: -1, items: [] };
+    $('allbar').innerHTML = `<div class="allsum">${esc(this.t('offers_count', { n: total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join('')}</div>`;
     this._allSection(sections[0].i);
   }
 
-  _allSection(i) {
-    const a = this._all;
-    a.sec = i; a.items = [];
-    this.shadowRoot.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', +c.dataset.sec === i));
-    this.shadowRoot.querySelector('.chip.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-    this.shadowRoot.getElementById('body').scrollTop = 0;
-    return this._allMore();
+  _favs() {
+    return new Set((this._state?.staples || []).filter((s) => s.pinned).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
   }
 
-  async _allMore() {
-    const a = this._all; const token = this._token; const sec = a.sec;
-    if (a.busy) return;
-    a.busy = true;
+  // The heart on a tile: remember this product for the next shopping trip.
+  _toggleFav(btn) {
+    const el = btn.closest('.p');
+    const p = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
+    if (!p) return undefined;
+    const on = !btn.classList.contains('on');
+    btn.classList.toggle('on', on); btn.classList.add('pop'); btn.setAttribute('aria-pressed', String(on));
+    const generic = String(p.id || '').startsWith('name:');
+    return this.run(this._hub.call('pin', {
+      name: p.name, product_id: generic ? (p.product_id || null) : p.id, image: p.image || null,
+      price: p.promo_price ?? p.price ?? null, unit: p.unit || null, pinned: on,
+    }), this.t(on ? 'favourite_added' : 'favourite_removed', { name: p.name })).catch(() => btn.classList.toggle('on', !on));
+  }
+
+  // One category (or the offers of one department): everything at once, drawn shelf by shelf
+  // in small steps so a slow display stays responsive.
+  async _allSection(i, keepScroll = false) {
+    const a = this._all; const token = this._token;
+    a.sec = i;
+    this.shadowRoot.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', +c.dataset.sec === i));
+    this.shadowRoot.querySelector('.chip.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const meta = a.sections.find((x) => x.i === i);
+    const ask = a.offers ? { dept: meta.key, promo: true } : { dept: a.id, section: i };
     let page = null;
-    try { page = await this._hub.call('catalog/page', { dept: a.id, section: sec, offset: a.items.length, limit: 60 }); } catch (e) { /* shown below */ }
-    a.busy = false;
-    if (token !== this._token || this._all !== a || a.sec !== sec) return;
+    try { page = await this._hub.call('catalog/page', { ...ask, offset: 0, limit: 2000 }); } catch (e) { /* shown below */ }
+    if (token !== this._token || this._all !== a || a.sec !== i) return;
     const body = this.shadowRoot.getElementById('allbody');
     if (!page) { body.innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
-    a.items = a.items.concat(page.products);
-    const meta = a.sections.find((x) => x.i === sec);
-    const left = Math.max(0, meta.count - a.items.length);
-    const board = { label: meta.label || '', items: a.items.filter((p) => !p.excluded), wrap: true };
-    this._boards = [board];
-    const y = this.shadowRoot.getElementById('body').scrollTop;
-    body.innerHTML = `<section class="board" data-board="0">${this._boardHtml(board, 0)}</section>${left && page.products.length ? `<button class="jump more" data-more="1">${esc(this.t('all_more', { n: Math.min(60, left), left }))}</button>` : ''}`;
-    this.shadowRoot.getElementById('body').scrollTop = y;
+    const board = { label: meta.label || '', items: page.products.filter((p) => !p.excluded), wrap: true };
+    a.items = board.items;
+    const rows = this._rowsHtml(board, 90);
+    body.innerHTML = `<section class="board" data-board="90">${rows.slice(0, 7).join('')}</section>`;
+    if (!keepScroll) { const bar = this.shadowRoot.getElementById('allbar'); const sc = this.shadowRoot.getElementById('body'); if (bar && sc.scrollTop > bar.offsetTop) sc.scrollTop = bar.offsetTop; }
+    const section = body.firstElementChild;
+    let k = 7;
+    const step = () => {
+      if (token !== this._token || this._all !== a || a.sec !== i || k >= rows.length) return;
+      section.insertAdjacentHTML('beforeend', rows.slice(k, k + 6).join(''));
+      k += 6;
+      setTimeout(step, 40);
+    };
+    setTimeout(step, 80);
+  }
+
+  _backLabel(text) {
+    this.shadowRoot.getElementById('back').textContent = `‹ ${text}`;
+    this.shadowRoot.getElementById('back2').setAttribute('aria-label', text);
   }
 
   // Once a day the card asks the integration to keep every department's catalogue fresh.
-  _prepareCatalog() {
-    if (this._prepared || !this._state || !this._hub) return;
+  _prepareCatalog(now = false) {
+    if ((this._prepared && !now) || !this._state || !this._hub) return;
     this._prepared = true;
     const key = 'picnic-market:catalog-prepared';
-    try { if (Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
+    try { if (!now && Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
     setTimeout(async () => {
       for (const id of Object.keys(DEPARTMENTS)) {
         const d = this._dept(id);
         if (!d || this._hidden.includes(id)) continue;
         try { await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d), prepare: true }); } catch (e) { return; }
       }
-    }, 6000);
+    }, now ? 0 : 6000);
   }
 
-  _showAisle(title, boards, kind, extra = '') {
+  // One step back, from wherever you are: a sheet closes, a view returns to the one you came from.
+  _back() {
+    if (this._sheetOpen()) return this.closeSheet();
+    if (!this._nav.length) return undefined;
+    this._nav.pop();
+    const prev = this._nav.pop(); // shown again below, which puts it back on the path
+    if (!prev) { this._route = null; this.shadowRoot.getElementById('q').value = ''; return this._showMarket(); }
+    if (prev.kind === 'search') return this._showSearch(prev.id);
+    if (prev.kind === 'offers') return this._showOffers();
+    return this._showDept(prev.id);
+  }
+
+  _sheetOpen() { const el = this.shadowRoot?.getElementById('sheet'); return !!el && !el.hidden; }
+
+  // The back key of the phone or browser does the same as the back button, instead of leaving the dashboard.
+  _histSync() {
+    if (this._config.history_back === false) return;
+    const deep = this.isConnected && (this._nav.length > 0 || this._sheetOpen());
+    try {
+      if (deep && !this._hist) { this._hist = true; history.pushState({ ...(history.state || {}), picnicMarket: true }, ''); }
+      else if (!deep && this._hist) {
+        this._hist = false;
+        if (history.state?.picnicMarket) { this._skipPop = true; history.back(); }
+      }
+    } catch (e) { /* no history here (preview, kiosk): the buttons still work */ }
+  }
+
+  _onPop() {
+    if (this._skipPop) { this._skipPop = false; return; }
+    if (!this._hist) return;
+    this._hist = false;
+    this._back();
+    this._histSync();
+  }
+
+  _showAisle(title, nav, boards, kind, extra = '', after = '') {
     this._view = 'aisle';
-    this._backTo = null;
+    const top = this._nav[this._nav.length - 1];
+    if (!top || top.kind !== nav.kind || top.id !== nav.id) this._nav.push({ ...nav, title });
+    if (this._nav.length > 12) this._nav.shift();
+    this._histSync();
     this._all = null;
     const token = (this._token = (this._token || 0) + 1);
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.classList.add('in-aisle');
     $('back').hidden = false;
+    $('back2').hidden = false;
+    const from = this._nav[this._nav.length - 2];
+    this._backLabel(from ? from.title : this.t('back'));
     $('next').hidden = true;
     $('cart').hidden = false;
     $('title').textContent = title;
     this._lists = {};
     this._boards = boards;
     $('body').innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t('shelf_hint'))}</div>${extra}
-      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join('')}<div class="spacer"></div></div>`;
+      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join('')}${after}<div class="spacer"></div></div>`;
     $('body').scrollTop = 0;
     boards.forEach((b, i) => { if (!b.items) this._fill(b, i, token); });
   }
 
-  _boardHtml(b, i) {
+  _boardHtml(b, i) { return this._rowsHtml(b, i).join(''); }
+
+  // A board as its parts: the rail with the name, then one piece of HTML per shelf.
+  _rowsHtml(b, i) {
     const rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
-    if (!b.items) return `${rail}<div class="shelfrow">${placeholderTiles()}</div>`;
-    if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t('picnic_silent') : this.t('shelf_empty'))}</div></div>`;
+    if (!b.items) return [`${rail}<div class="shelfrow">${placeholderTiles()}</div>`];
+    if (!b.items.length) return [`${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t('picnic_silent') : (b.hint || this.t('shelf_empty')))}</div></div>`];
     const key = `b${i}`;
     this._lists[key] = b.items;
     const staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
+    const favs = this._favs();
+    const hearts = !this._config.wish_mode && !b.plain;
     const tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
       p, i: from + k, list: key, money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
+      fav: hearts ? !!(p.pinned || favs.has(p.id)) : undefined, favLabel: this.t('favourite'),
     })).join('');
-    if (!b.wrap) return `${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`;
+    if (!b.wrap) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
     // Many products: several shelves below each other so nothing hides off-screen.
     const width = (this.shadowRoot.getElementById('body').clientWidth || 360) - 20;
     const per = Math.max(2, Math.floor((width - 10) / 122));
-    let html = rail;
-    for (let s = 0; s < b.items.length; s += per) html += `<div class="shelfrow${s ? ' next' : ''}">${tiles(s, s + per)}</div>`;
-    return html;
+    const rows = [rail];
+    for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? ' next' : ''}">${tiles(s, s + per)}</div>`);
+    return rows;
   }
 
   async _fill(b, i, token) {

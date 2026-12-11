@@ -55,6 +55,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: PicnicMarketConfigEntry) -> bool:
     market = PicnicMarket(hass, entry)
     await market.async_load()
+    market.catalog.async_start()
     entry.runtime_data = market
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))

@@ -30,7 +30,7 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 
 - 🏪 **Markt-Karte** – der Laden von oben als echter Grundriss mit Wänden, nummerierten Gängen, Kühltheken und Kassen. Eine gelbe Marke zeigt, wo im Vorrat etwas zur Neige geht. Abteilung antippen,
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
-- 📦 **Ganzes Sortiment** – „Ganze Abteilung durchstöbern“ zeigt alles, was Picnic dort verkauft, nach Kategorien, 60 Artikel pro Schritt. Wird einmal im Hintergrund geholt und wöchentlich aufgefrischt.
+- 📦 **Ganzes Sortiment** – „Ganze Abteilung durchstöbern“ zeigt alles, was Picnic dort verkauft, nach Kategorien, 60 Artikel pro Schritt. Wird einmal im Hintergrund geholt und alle zwei Tage aufgefrischt.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
 - 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
   auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. **Wischen → eins weniger, wischen ← leer und ab in den Wagen.** Knappes und Leeres ist markiert.

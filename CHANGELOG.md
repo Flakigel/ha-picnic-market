@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.0
+
+- **Favourites:** every product has a heart. Tap it and the product waits on the "Favourites" shelf in
+  "For you" – one tap from there puts it into the cart. Favourites are pinned staples, so matching offers
+  are found for them too. No hearts in wish mode.
+- **All offers at Picnic:** "For you" has a button that lists every product on offer, department by
+  department, read from the stored catalogues.
+- **Always everything:** a department now opens with all of its products, sorted by Picnic's categories
+  (chips at the top). The "Browse the whole department" button and the 60-per-step paging are gone; rows
+  are drawn as you scroll, so wall displays stay fast. While a catalogue is built for the first time you
+  see the usual selection.
+- **Home Assistant fetches the assortment by itself:** every night at 03:30 all known departments are
+  rebuilt, so prices and offers are from today without any card being open. If Picnic does not answer,
+  yesterday's copy stays.
+- **Our favourites in every department:** favourites stand on their own shelf at the top of the department
+  they belong to (Home Assistant knows that from the catalogue), the whole assortment follows below.
+- **Back works everywhere:** the back button leads to where you came from (search → department → market)
+  and says so, it is bigger, and a round one appears at the bottom left once you have scrolled down. The
+  back key of the phone or browser and Esc do the same and close the cart, recipes and wishes instead of
+  leaving the dashboard (`history_back: false` turns that off). The ✕ of those sheets is a proper button now.
+- Phones: the delivery slot label wraps instead of being cut off.
+
 ## 0.4.0
 
 - **The whole assortment:** every department has a button "Browse the whole department". The integration
