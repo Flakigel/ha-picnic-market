@@ -164,6 +164,7 @@ export const FLOOR = {
     ],
     aisles: [[16.8, 44], [33, 44], [49.2, 44], [65.3, 44], [81.7, 44]],
     walk: [15, 44, 72.5],
+    route: ['fruit', 'veg', 'bread', 'meat', 'fish', 'cheese', 'breakfast', 'baking', 'cans', 'pasta', 'sweets', 'snacks', 'pets', 'household', 'dairy', 'drinks', 'frozen'],
     doors: { entrance: [3, 12], exit: [85, 12] },
   },
   narrow: {
@@ -179,6 +180,7 @@ export const FLOOR = {
     ],
     aisles: [[25.2, 37.5], [50.5, 37.5], [75, 37.5]],
     walk: [10.5, 37.5, 64.5],
+    route: ['fruit', 'veg', 'bread', 'meat', 'fish', 'cheese', 'breakfast', 'baking', 'pasta', 'cans', 'pets', 'household', 'snacks', 'sweets', 'dairy', 'drinks', 'frozen'],
     doors: { entrance: [8, 24], exit: [70, 24] },
   },
 };

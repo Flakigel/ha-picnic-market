@@ -102,6 +102,7 @@ height: calc(100vh - 120px)        # optional, CSS
 hidden: [pets, household]          # optional: departments you never need
 per_shelf: 6                       # optional: products per shelf
 animations: false                  # optional: calm market for slow wall displays
+budget: input_number.grocery_budget # optional: weekly budget, a number or a helper
 ```
 
 ```yaml

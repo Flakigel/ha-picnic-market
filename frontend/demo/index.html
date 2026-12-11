@@ -91,7 +91,11 @@ const handlers = {
   call_service: (m) => ({ response: { found: [{ name: 'Milch', qty: 2 }], marked_empty: [] } }),
 };
 const hass = {
-  language: LANG, locale: { language: LANG }, themes: { darkMode: params.has('dark') }, states: {},
+  language: LANG, locale: { language: LANG }, themes: { darkMode: params.has('dark') },
+  entities: { 'sensor.picnic_a': { platform: 'picnic', translation_key: 'selected_slot_max_order_time' }, 'sensor.picnic_b': { platform: 'picnic', translation_key: 'selected_slot_start' },
+    'sensor.picnic_c': { platform: 'picnic', translation_key: 'selected_slot_min_order_value' } },
+  states: { 'sensor.picnic_a': { state: new Date(Date.now() + (Number(params.get('left')) || 310) * 60000).toISOString() }, 'sensor.picnic_b': { state: new Date(Date.now() + 26 * 3600000).toISOString() },
+    'sensor.picnic_c': { state: '35' }, 'input_number.budget': { state: '60' }, 'sun.sun': { state: params.has('evening') ? 'below_horizon' : 'above_horizon' } },
   connection: { subscribeMessage: (cb, msg) => { window.__calls.push(msg); subs.add(cb); setTimeout(push, 30); return Promise.resolve(() => subs.delete(cb)); } },
   callWS: (msg) => new Promise((resolve, reject) => {
     window.__calls.push(msg);
@@ -111,7 +115,7 @@ load.src = '../../custom_components/picnic_market/frontend/picnic-market.js';
 load.onload = () => {
   cards.forEach((c) => {
     const el = document.createElement(`picnic-${c}-card`);
-    el.setConfig(c === 'market' ? { height: params.get('h') || '640px' } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', ...(params.get('loc') ? { location: params.get('loc') } : {}) });
+    el.setConfig(c === 'market' ? { height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget' } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', ...(params.get('loc') ? { location: params.get('loc') } : {}) });
     el.id = c;
     wrap.appendChild(el);
     el.hass = hass;

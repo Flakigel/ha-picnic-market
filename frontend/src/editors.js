@@ -37,6 +37,7 @@ class MarketEditor extends BaseEditor {
       { name: 'height', label_key: 'ed_height', selector: { text: {} } },
       { name: 'per_shelf', label_key: 'ed_per_shelf', selector: { number: { min: 2, max: 20, mode: 'box' } } },
       { name: 'animations', label_key: 'ed_animations', selector: { boolean: {} } },
+      { name: 'budget', label_key: 'ed_budget', selector: { text: {} } },
       { name: 'hidden', label_key: 'ed_hidden', selector: { select: { multiple: true, mode: 'list',
         options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l] || d.label.en}` })) } } },
       ENTRY,
