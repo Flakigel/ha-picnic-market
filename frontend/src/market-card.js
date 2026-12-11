@@ -220,6 +220,8 @@ const CSS = `
     border-radius:0 8px 0 0; border:solid var(--up); border-width:0 7px; border-bottom:13px solid var(--plank);
     box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
   .shelfrow.next { margin-top:3px; border-radius:0; }
+  .shelfrow.vrow { min-height:206px; box-sizing:border-box; }
+  .narrow .shelfrow.vrow { min-height:206px; }
   .board { filter:none; }
   /* cooling shelf: white enamel, light strip on top, cold air */
   .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
@@ -252,6 +254,10 @@ const CSS = `
 
 // Departments that are served over a counter in a real store.
 const COUNTERS = ['meat', 'fish', 'cheese'];
+// The fixed upper limit: a single scrolling row holds at most ROW_MAX products, a shelf at most
+// ROWS_AT_ONCE filled rows before its rows are only filled around what you see.
+const ROW_MAX = 14;
+const ROWS_AT_ONCE = 3;
 
 export class PicnicMarketCard extends PicnicBaseCard {
   static defaults() { return { title: '', height: 'calc(100dvh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
@@ -284,6 +290,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
       const img = e.target;
       if (img && img.tagName === 'IMG' && img.dataset.full && img.src !== img.dataset.full) { noSmallPictures(); img.src = img.dataset.full; }
     }, true);
+    if (typeof MutationObserver !== 'undefined') new MutationObserver(() => this._watchRows()).observe($('body'), { childList: true, subtree: true });
     $('back').addEventListener('click', () => this._back());
     $('back2').addEventListener('click', () => this._back());
     this.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this._nav.length || this._sheetOpen())) { e.stopPropagation(); this._back(); } });
@@ -847,6 +854,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
           if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
           a.shown.delete(i);
           el.style.minHeight = `${el.offsetHeight}px`;
+          if (this._rowIo) el.querySelectorAll('[data-vrow]').forEach((r) => this._rowIo.unobserve(r));
           el.innerHTML = empty(a.sections.find((x) => x.i === i));
         }, 1500);
       }
@@ -882,18 +890,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const items = await this._allData(a, i);
     if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
     const board = items ? { label: meta.label || '', items, wrap: true } : { label: meta.label || '', items: [], error: true };
-    const rows = this._rowsHtml(board, 100 + i);
-    el.innerHTML = rows.slice(0, 5).join('');
-    if (rows.length <= 5) el.style.minHeight = '';
-    let k = 5;
-    const step = () => {
-      if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
-      if (k >= rows.length) { el.style.minHeight = ''; return; }
-      el.insertAdjacentHTML('beforeend', rows.slice(k, k + 4).join(''));
-      k += 4;
-      setTimeout(step, 50);
-    };
-    setTimeout(step, 80);
+    el.innerHTML = this._boardHtml(board, 100 + i);
+    el.style.minHeight = '';
   }
 
   // A sign above the shelves leads straight to its shelf.
@@ -997,13 +995,41 @@ export class PicnicMarketCard extends PicnicBaseCard {
       p, i: from + k, list: key, money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
       fav: hearts ? !!(p.pinned || favs.has(p.id)) : undefined, favLabel: this.t('favourite'),
     })).join('');
-    if (!b.wrap) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
+    if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
     // Many products: several shelves below each other so nothing hides off-screen.
     const width = (this.shadowRoot.getElementById('body').clientWidth || 360) - 20;
     const per = Math.max(2, Math.floor((width - 10) / 122));
+    const count = Math.ceil(b.items.length / per);
     const rows = [rail];
-    for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? ' next' : ''}">${tiles(s, s + per)}</div>`);
+    if (count <= ROWS_AT_ONCE) {
+      for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? ' next' : ''}">${tiles(s, s + per)}</div>`);
+      return rows;
+    }
+    // A fixed upper limit, however large Picnic's assortment gets: of a long shelf only the rows around
+    // what you see hold products; the others are empty boards that are filled when you scroll there.
+    this._rowMake = this._rowMake || {};
+    this._rowMake[key] = (k) => tiles(k * per, k * per + per);
+    for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow vrow${k ? ' next' : ''}" data-vrow="${key}:${k}"></div>`);
     return rows;
+  }
+
+  // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
+  _watchRows() {
+    const root = this.shadowRoot.getElementById('body');
+    const fresh = root.querySelectorAll('[data-vrow]:not([data-w])');
+    if (!fresh.length) return;
+    const fill = (el) => { const [key, k] = el.dataset.vrow.split(':'); const make = this._rowMake?.[key]; if (make && !el.firstChild) { el.innerHTML = make(+k); el.style.minHeight = ''; } };
+    if (typeof IntersectionObserver === 'undefined') { fresh.forEach((el) => { el.dataset.w = '1'; fill(el); }); return; }
+    if (!this._rowIo) {
+      this._rowWait = new WeakMap();
+      this._rowIo = new IntersectionObserver((entries) => entries.forEach((e) => {
+        const el = e.target;
+        clearTimeout(this._rowWait.get(el));
+        if (e.isIntersecting) fill(el);
+        else if (el.firstChild) this._rowWait.set(el, setTimeout(() => { if (!el.isConnected) return; el.style.minHeight = `${el.offsetHeight}px`; el.innerHTML = ''; }, 1200));
+      }), { root, rootMargin: '500px 0px' });
+    }
+    fresh.forEach((el) => { el.dataset.w = '1'; this._rowIo.observe(el); });
   }
 
   async _fill(b, i, token) {

@@ -1372,6 +1372,8 @@
     border-radius:0 8px 0 0; border:solid var(--up); border-width:0 7px; border-bottom:13px solid var(--plank);
     box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
   .shelfrow.next { margin-top:3px; border-radius:0; }
+  .shelfrow.vrow { min-height:206px; box-sizing:border-box; }
+  .narrow .shelfrow.vrow { min-height:206px; }
   .board { filter:none; }
   /* cooling shelf: white enamel, light strip on top, cold air */
   .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
@@ -1400,7 +1402,7 @@
   .spacer { height:110px; }
   .narrow.in-aisle .search { display:none; }
   .narrow .search { flex:0 1 150px; }
-`, COUNTERS = ["meat", "fish", "cheese"], PicnicMarketCard = class extends PicnicBaseCard {
+`, COUNTERS = ["meat", "fish", "cheese"], ROW_MAX = 14, ROWS_AT_ONCE = 3, PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
       return { title: "", height: "calc(100dvh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
     }
@@ -1435,7 +1437,7 @@
       this._box = $("box"), this._lists = {}, this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e) => {
         let img = e.target;
         img && img.tagName === "IMG" && img.dataset.full && img.src !== img.dataset.full && (noSmallPictures(), img.src = img.dataset.full);
-      }, !0), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
+      }, !0), typeof MutationObserver < "u" && new MutationObserver(() => this._watchRows()).observe($("body"), { childList: !0, subtree: !0 }), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
         e.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e.stopPropagation(), this._back());
       }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
         e.preventDefault();
@@ -1930,7 +1932,7 @@
         clearTimeout(a.wait[i]), e.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
           token === this._token && this._all === a && this._allFill(a, i, el, token);
         }, 120)) : a.shown.has(i) && (a.wait[i] = setTimeout(() => {
-          token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, el.innerHTML = empty(a.sections.find((x) => x.i === i)));
+          token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, this._rowIo && el.querySelectorAll("[data-vrow]").forEach((r) => this._rowIo.unobserve(r)), el.innerHTML = empty(a.sections.find((x) => x.i === i)));
         }, 1500));
       }), { root: this.shadowRoot.getElementById("body"), rootMargin: "900px 0px" }), boards.forEach((el) => this._io.observe(el)), this._allPreload(a, token);
     }
@@ -1956,18 +1958,8 @@
       a.shown.add(i);
       let meta = a.sections.find((x) => x.i === i), items = await this._allData(a, i);
       if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
-      let board = items ? { label: meta.label || "", items, wrap: !0 } : { label: meta.label || "", items: [], error: !0 }, rows = this._rowsHtml(board, 100 + i);
-      el.innerHTML = rows.slice(0, 5).join(""), rows.length <= 5 && (el.style.minHeight = "");
-      let k = 5, step = () => {
-        if (!(token !== this._token || this._all !== a || !a.shown.has(i))) {
-          if (k >= rows.length) {
-            el.style.minHeight = "";
-            return;
-          }
-          el.insertAdjacentHTML("beforeend", rows.slice(k, k + 4).join("")), k += 4, setTimeout(step, 50);
-        }
-      };
-      setTimeout(step, 80);
+      let board = items ? { label: meta.label || "", items, wrap: !0 } : { label: meta.label || "", items: [], error: !0 };
+      el.innerHTML = this._boardHtml(board, 100 + i), el.style.minHeight = "";
     }
     // A sign above the shelves leads straight to its shelf.
     _allSection(i) {
@@ -2057,10 +2049,38 @@
         fav: hearts ? !!(p.pinned || favs.has(p.id)) : void 0,
         favLabel: this.t("favourite")
       })).join("");
-      if (!b.wrap) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
-      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), rows = [rail];
-      for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
+      if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
+      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b.items.length / per), rows = [rail];
+      if (count <= ROWS_AT_ONCE) {
+        for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
+        return rows;
+      }
+      this._rowMake = this._rowMake || {}, this._rowMake[key] = (k) => tiles(k * per, k * per + per);
+      for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
       return rows;
+    }
+    // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
+    _watchRows() {
+      let root = this.shadowRoot.getElementById("body"), fresh = root.querySelectorAll("[data-vrow]:not([data-w])");
+      if (!fresh.length) return;
+      let fill = (el) => {
+        let [key, k] = el.dataset.vrow.split(":"), make = this._rowMake?.[key];
+        make && !el.firstChild && (el.innerHTML = make(+k), el.style.minHeight = "");
+      };
+      if (typeof IntersectionObserver > "u") {
+        fresh.forEach((el) => {
+          el.dataset.w = "1", fill(el);
+        });
+        return;
+      }
+      this._rowIo || (this._rowWait = /* @__PURE__ */ new WeakMap(), this._rowIo = new IntersectionObserver((entries) => entries.forEach((e) => {
+        let el = e.target;
+        clearTimeout(this._rowWait.get(el)), e.isIntersecting ? fill(el) : el.firstChild && this._rowWait.set(el, setTimeout(() => {
+          el.isConnected && (el.style.minHeight = `${el.offsetHeight}px`, el.innerHTML = "");
+        }, 1200));
+      }), { root, rootMargin: "500px 0px" })), fresh.forEach((el) => {
+        el.dataset.w = "1", this._rowIo.observe(el);
+      });
     }
     async _fill(b, i, token) {
       let limit = b.limit || this._config.per_shelf, results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));

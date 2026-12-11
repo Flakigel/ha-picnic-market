@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- **A fixed upper limit, everywhere:** of a long shelf only the rows around what you see hold products;
+  the others are empty boards that are filled when you scroll there and emptied again behind you. That
+  applies to every department, the offers, "For you" and the search, so the card stays light however
+  large Picnic's assortment gets. On a phone, scrolling through a department with 1000 products keeps
+  about 45 of them (and their pictures) on the page; before, a single category could put 130 there.
+- A single scrolling row holds at most 14 products; longer ones wrap into rows.
+
 ## 0.5.4
 
 - **Large departments no longer overwhelm small devices:** only the shelves around what you see are
