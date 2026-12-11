@@ -3,7 +3,7 @@
 A shelf in the market only shows a handful of products. To browse everything, the card
 asks for a department's catalogue: all results of the shelf searches plus, where Picnic
 tells us the category of those products, the complete category pages. Building takes
-many slow, polite requests, so it runs once in the background and is refreshed every two days;
+many slow, polite requests, so Home Assistant does it by itself every night;
 the card reads pages from the stored copy and never waits for Picnic.
 """
 
@@ -17,14 +17,18 @@ import re
 import time
 from typing import Any
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 
 from .const import (
     CATALOG_MAX_AGE,
     CATALOG_MAX_CATEGORIES,
+    CATALOG_NIGHTLY,
     CATALOG_PAUSE,
     CATALOG_PROBES_PER_SHELF,
+    CATALOG_RETRY,
     DOMAIN,
     STORAGE_VERSION,
 )
@@ -53,13 +57,47 @@ class Catalog:
         self._task: asyncio.Task[None] | None = None
         self.pause = CATALOG_PAUSE
         self._running: str | None = None
+        self._unsub: list[Callable[[], None]] = []
 
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
         self.depts = stored.get("depts", {}) if isinstance(stored.get("depts"), dict) else {}
 
     @callback
+    def async_start(self) -> None:
+        """Rebuild every known department each night, without any card being open."""
+        hour, minute = CATALOG_NIGHTLY
+        self._unsub = [
+            async_track_time_change(self.hass, self._nightly, hour=hour, minute=minute, second=0),
+            self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._stopping),
+        ]
+
+    @callback
+    def _nightly(self, _now: Any = None) -> None:
+        # Everything not built in the last hours, so the morning starts with today's prices.
+        self.async_refresh_all(CATALOG_RETRY)
+
+    @callback
+    def _stopping(self, _event: Event) -> None:
+        self._unsub = self._unsub[:1]  # the stop listener removes itself
+        self.async_stop()
+
+    @callback
+    def async_refresh_all(self, max_age: float = CATALOG_MAX_AGE) -> int:
+        """Queue every department whose copy is older than ``max_age``; returns how many."""
+        queued = 0
+        for key, dept in list(self.depts.items()):
+            shelves = dept.get("shelves")
+            if isinstance(shelves, list) and time.time() - dept["t"] > max_age:
+                self.async_request(key, shelves)
+                queued += 1
+        return queued
+
+    @callback
     def async_stop(self) -> None:
+        for unsub in self._unsub:
+            unsub()
+        self._unsub = []
         if self._task:
             self._task.cancel()
             self._task = None
@@ -83,6 +121,11 @@ class Catalog:
                 info=dept.get("info", {}),
             )
         return out
+
+    def ids(self, key: str) -> set[str]:
+        """Every product of a department."""
+        dept = self.depts.get(key) or {"sections": []}
+        return {p["id"] for s in dept["sections"] for p in s["products"]}
 
     def page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> list[dict[str, Any]]:
         dept = self.depts.get(key)
@@ -111,7 +154,17 @@ class Catalog:
 
     def stale(self, key: str, shelves: list[dict[str, Any]]) -> bool:
         dept = self.depts.get(key)
-        return not dept or time.time() - dept["t"] > CATALOG_MAX_AGE or dept.get("shelves") != _signature(shelves)
+        if not dept:
+            return True
+        now = time.time()
+        if now - dept["t"] > CATALOG_MAX_AGE:
+            # After a failed refresh the old copy is served; do not ask Picnic again on every tap.
+            return now - dept.get("tried", 0) > CATALOG_RETRY
+        known = dept.get("shelves")
+        if isinstance(known, str) and known == _signature(shelves):
+            dept["shelves"] = shelves  # stored by 0.4: keep the shelves themselves for the nightly rebuild
+            return False
+        return not isinstance(known, list) or _signature(known) != _signature(shelves)
 
     # ----------------------------------------------------------------- build
     @callback
@@ -133,12 +186,25 @@ class Catalog:
             self._task = self.hass.async_create_background_task(self._work(), f"{DOMAIN}_catalog")
 
     async def _work(self) -> None:
+        try:
+            self._client()
+        except Exception:  # Picnic is not set up (yet): try again with the next request
+            for key, _shelves in self._queue:
+                self._progress.pop(key, None)
+            self._queue.clear()
+            return
         while self._queue:
             key, shelves = self._queue.pop(0)
             self._running = key
             try:
-                self.depts[key] = await self._build(key, shelves)
-                self._store.async_delay_save(lambda: {"depts": self.depts}, 5)
+                built = await self._build(key, shelves)
+                if any(s["products"] for s in built["sections"]) or key not in self.depts:
+                    self.depts[key] = built
+                    self._store.async_delay_save(lambda: {"depts": self.depts}, 5)
+                else:
+                    # Picnic did not answer: yesterday's shelves are better than empty ones.
+                    self.depts[key]["tried"] = time.time()
+                    _LOGGER.warning("Catalogue of %s not refreshed: %s", key, built["info"]["errors"][:2])
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -240,7 +306,7 @@ class Catalog:
         if source == "category":
             # Named categories first, leftovers of the shelves after them.
             sections.sort(key=lambda s: bool(s.get("shelf")))
-        return {"t": time.time(), "source": source, "shelves": _signature(shelves), "sections": sections, "info": info}
+        return {"t": time.time(), "source": source, "shelves": shelves, "sections": sections, "info": info}
 
 
 def _signature(shelves: list[dict[str, Any]]) -> str:

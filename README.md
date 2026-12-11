@@ -37,7 +37,8 @@ Ideas, issues and pull requests are very welcome.
 | | |
 |---|---|
 | 🏪 **Market card** | The store from above as a real floor plan: walls, numbered aisles, cooling counters, checkouts. A yellow mark shows where your pantry is running low. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
-| 📦 **Whole assortment** | "Browse the whole department" lists everything Picnic sells there, by category, 60 products per step. Collected once in the background and refreshed every two days. |
+| 📦 **Whole assortment** | Every department shows everything Picnic sells there, sorted by category. Home Assistant collects it in the background and rebuilds it every night, so the card never waits for Picnic. |
+| ❤️ **Favourites & all offers** | A heart on every product puts it on your favourites shelf, also on top of its department; "For you" also lists every current offer, department by department. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
 | 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. **Swipe → one less, swipe ← empty and into the cart.** Low and empty items are highlighted. |
 | 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
@@ -103,6 +104,7 @@ height: calc(100vh - 120px)        # optional, CSS
 hidden: [pets, household]          # optional: departments you never need
 per_shelf: 6                       # optional: products per shelf
 animations: false                  # optional: calm market for slow wall displays
+history_back: false                # optional: the phone's back key leaves the card alone
 budget: input_number.grocery_budget # optional: weekly budget, a number or a helper
 wish_mode: true                    # optional: a tap is a wish instead of a purchase (children's dashboards)
 persons: 4                         # optional: people the recipes are planned for

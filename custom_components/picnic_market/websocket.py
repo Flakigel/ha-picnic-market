@@ -234,7 +234,7 @@ async def ws_catalog_status(
         vol.Optional("section", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=500)),
         vol.Optional("promo", default=False): bool,
         vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
-        vol.Optional("limit", default=CATALOG_PAGE): vol.All(vol.Coerce(int), vol.Range(min=1, max=120)),
+        vol.Optional("limit", default=CATALOG_PAGE): vol.All(vol.Coerce(int), vol.Range(min=1, max=2000)),
     }
 )
 async def ws_catalog_page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:

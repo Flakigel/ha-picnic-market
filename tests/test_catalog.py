@@ -120,6 +120,9 @@ async def test_offers_of_all_departments_and_favourites(
     )
     await _result(client)
     favourite = market.data["staples"][0]
+    # The department knows its favourites, so the card shows them on top there.
+    assert market.catalog_status("dairy", None)["favourites"] == ["s100002"]
+    assert market.catalog_status("drinks", None)["favourites"] == []
     assert favourite["pinned"] and favourite["product_id"] == "s100002"
     assert favourite["price"] == 1.27 and favourite["unit"] == "1 l"
     await client.send_json_auto_id(
@@ -127,3 +130,30 @@ async def test_offers_of_all_departments_and_favourites(
     )
     await _result(client)
     assert not [s for s in market.data["staples"] if s.get("pinned")]
+
+
+async def test_nightly_rebuild_keeps_the_old_copy_when_picnic_is_silent(
+    hass: HomeAssistant, market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    catalog = market.catalog
+    catalog.pause = 0
+    picnic_client._get.side_effect = ValueError("gone")
+    market.catalog_status("dairy", SHELVES)
+    await catalog._task
+    total = catalog.status("dairy")["total"]
+    assert total and catalog.depts["dairy"]["shelves"] == SHELVES
+    assert catalog.async_refresh_all() == 0  # fresh: nothing to do
+
+    catalog.depts["dairy"]["t"] -= 24 * 3600
+    picnic_client.search.side_effect = ValueError("offline")
+    assert catalog.async_refresh_all() == 1
+    await catalog._task
+    assert catalog.status("dairy")["total"] == total  # yesterday's shelves stay
+    assert not catalog.stale("dairy", SHELVES)  # and Picnic is not asked again right away
+
+    picnic_client.search.side_effect = None
+    catalog.depts["dairy"]["tried"] = 0
+    assert catalog.async_refresh_all() == 1
+    await catalog._task
+    assert not catalog.stale("dairy", SHELVES) and "tried" not in catalog.depts["dairy"]

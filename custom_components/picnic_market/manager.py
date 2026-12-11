@@ -182,7 +182,11 @@ class PicnicMarket:
         if shelves and self.catalog.stale(key, shelves):
             self._client()  # raises a readable error while Picnic is not ready
             self.catalog.async_request(key, shelves, first=not prepare)
-        return self.catalog.status(key)
+        status = self.catalog.status(key)
+        # Favourites that stand in this department, so the card can put them on top there.
+        pinned = {s.get("product_id") for s in self.data["staples"] if s.get("pinned")} - {None}
+        status["favourites"] = sorted(pinned & self.catalog.ids(key)) if pinned else []
+        return status
 
     def catalog_page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> dict[str, Any]:
         return {"products": self._flag(self.catalog.page(key, section, offset, limit, promo))}

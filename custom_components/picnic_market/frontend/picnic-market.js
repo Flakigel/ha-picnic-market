@@ -385,6 +385,7 @@
       recipe_add: "{n} ingredients into the cart",
       recipe_done: "\u{1F6D2} {n} ingredients are in the cart",
       recipe_partly: "\u{1F6D2} {n} in the cart \xB7 not found: {failed}",
+      favourites_here: "\u2764\uFE0F Our favourites here",
       favourites: "\u2764\uFE0F Favourites",
       favourites_empty: "Tap the heart on a product and it waits for you here.",
       favourite: "Favourite",
@@ -394,11 +395,9 @@
       offers_loading: "Collecting the offers of all departments \u2013 this takes a few minutes the first time \u2026",
       offers_count: "{n} offers",
       offers_none: "No offers found right now.",
-      browse_all: "Browse the whole department",
-      all_loading: "Fetching the whole assortment from Picnic \u2013 this takes a moment the first time \u2026",
+      all_loading: "Home Assistant is fetching the whole assortment from Picnic \u2013 until then you see a selection.",
       all_count: "{n} products",
       all_refreshing: "being refreshed",
-      all_more: "Show {n} more ({left} left)",
       shelf_empty: "Nothing on this shelf right now.",
       picnic_silent: "Picnic is not answering \u2013 try again later.",
       cart: "In the cart",
@@ -518,6 +517,7 @@
       recipe_add: "{n} Zutaten in den Wagen",
       recipe_done: "\u{1F6D2} {n} Zutaten sind im Wagen",
       recipe_partly: "\u{1F6D2} {n} im Wagen \xB7 nicht gefunden: {failed}",
+      favourites_here: "\u2764\uFE0F Unsere Favoriten",
       favourites: "\u2764\uFE0F Favoriten",
       favourites_empty: "Tippt bei einem Artikel aufs Herz, dann wartet er hier auf euch.",
       favourite: "Favorit",
@@ -527,11 +527,9 @@
       offers_loading: "Die Angebote aller Abteilungen werden gesammelt \u2013 beim ersten Mal dauert das ein paar Minuten \u2026",
       offers_count: "{n} Angebote",
       offers_none: "Gerade keine Angebote gefunden.",
-      browse_all: "Ganze Abteilung durchst\xF6bern",
-      all_loading: "Das ganze Sortiment wird von Picnic geholt \u2013 beim ersten Mal dauert das einen Moment \u2026",
+      all_loading: "Home Assistant holt gerade das ganze Sortiment von Picnic \u2013 bis dahin seht ihr eine Auswahl.",
       all_count: "{n} Artikel",
       all_refreshing: "wird gerade aufgefrischt",
-      all_more: "{n} weitere anzeigen (noch {left})",
       shelf_empty: "Hier ist gerade nichts im Regal.",
       picnic_silent: "Picnic antwortet gerade nicht \u2013 sp\xE4ter nochmal versuchen.",
       cart: "Im Wagen",
@@ -1119,7 +1117,7 @@
   .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
     color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
   .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }
-  .sheet-x { position:absolute; top:10px; right:10px; border:none; background:none; font-size:18px; cursor:pointer; padding:4px 8px; }
+  .sheet-x { position:sticky; float:right; top:0; margin:-6px -6px 0 8px; z-index:2; width:44px; height:44px; border:none; border-radius:50%; background:rgba(0,0,0,.08); color:inherit; font-size:20px; cursor:pointer; }
   .cart-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:14px; }
   .cart-row img, .cart-ph { width:40px; height:40px; object-fit:contain; flex:0 0 40px; display:flex; align-items:center; justify-content:center; font-size:24px; }
   .cart-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -1306,7 +1304,7 @@
   .slot { position:absolute; z-index:2; transform:translate(-50%, -100%); white-space:nowrap; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px;
     background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 2px 6px rgba(0,0,0,.25); pointer-events:none; }
   .slot.soon { background:#e2231a; color:#fff; } .live .slot.soon { animation:need 1.4s ease-in-out infinite; }
-  .narrow .slot { font-size:10px; padding:2px 7px; }
+  .narrow .slot { font-size:10px; padding:3px 8px; white-space:normal; max-width:80%; width:max-content; text-align:center; line-height:1.25; border-radius:12px; }
   /* Products ride the belt of the first checkout */
   .ware { position:absolute; left:4.2%; width:10.2%; top:8%; bottom:8%; overflow:hidden; pointer-events:none; }
   .ware img { position:absolute; left:15%; width:70%; aspect-ratio:1; object-fit:contain; border-radius:3px; background:#fff; animation:ride 4.5s linear infinite; animation-delay:calc(var(--k) * -1.5s); }
@@ -1339,6 +1337,12 @@
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
   .jump { display:block; margin:6px auto 0; border:none; border-radius:999px; padding:8px 14px; background:rgba(0,0,0,.08); cursor:pointer; font-weight:600; }
+  .pill.back { min-height:46px; padding:10px 18px 10px 14px; font-size:16px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .backbtn { position:absolute; left:14px; bottom:14px; z-index:5; width:56px; height:56px; opacity:0; pointer-events:none; transition:opacity .2s; border-radius:50%; border:none; cursor:pointer; font-size:34px; line-height:1; padding:0 4px 6px 0;
+    background:var(--primary-color,#03a9f4); color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.35); }
+  .scrolled .backbtn { opacity:.94; pointer-events:auto; }
+  .backbtn:active, .pill.back:active { transform:scale(.94); }
+  .allwait.small { margin:10px 16px 0; font-size:13px; font-weight:500; opacity:.8; }
   .jump.all, .jump.more { background:#2e7d32; color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
   .jump.more { margin:0 auto 18px; }
   .allbar { position:sticky; top:0; z-index:3; background:var(--card-background-color,#fff); padding:6px 10px 8px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
@@ -1367,7 +1371,7 @@
   .narrow .search { flex:0 1 150px; }
 `, PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0, budget: "", wish_mode: !1, persons: 4 };
+      return { title: "", height: "calc(100vh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
     }
     static getConfigElement() {
       return document.createElement("picnic-market-card-editor");
@@ -1385,21 +1389,21 @@
       this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
-          <button class="pill" id="back" hidden></button>
+          <button class="pill back" id="back" hidden></button>
           <button class="pill" id="next" hidden></button>
           <span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
         <div class="body" id="body"></div>
+        <button class="backbtn" id="back2" hidden>\u2039</button>
         <button class="cartbtn" id="cart" hidden><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
         <div class="toast" id="toast" hidden></div>
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._lists = {}, $("back").addEventListener("click", () => {
-        let b = this._backTo;
-        return this._backTo = null, b ? this._showDept(b) : (this._route = null, this._showMarket());
-      }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
+      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
+        e.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e.stopPropagation(), this._back());
+      }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
         e.preventDefault();
         let q = $("q").value.trim();
         q && ($("q").blur(), this._showSearch(q));
@@ -1412,11 +1416,8 @@
         if (k) return k.dataset.kiosk === "recipes" ? this._showRecipes() : this._showWishes();
         let j = e.target.closest("[data-jump]");
         if (j) return this._showDept(j.dataset.jump);
-        let a = e.target.closest("[data-all]");
-        if (a) return this._showAll(a.dataset.all);
         let sec = e.target.closest("[data-sec]");
         if (sec && this._all) return this._allSection(+sec.dataset.sec);
-        if (e.target.closest("[data-more]") && this._all) return this._allMore();
         if (e.target.closest("[data-offers]")) return this._showOffers();
         let f = e.target.closest("[data-fav]");
         if (f) return this._toggleFav(f);
@@ -1439,7 +1440,7 @@
     _render() {
       if (!this._box || !this._hass) return;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      if (this._box.style.height = this._config.height, $("q").placeholder = this.t("search_placeholder"), $("back").textContent = `\u2039 ${this.t("back")}`, this._missing) {
+      if (this._box.style.height = this._config.height, $("q").placeholder = this.t("search_placeholder"), this._backLabel(this._nav[this._nav.length - 2]?.title || this.t("back")), this._missing) {
         $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
         return;
       }
@@ -1458,8 +1459,11 @@
       let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
       this._view === "market" && listsChanged && !this._walking && !this._routing && this._showMarket(), this._view || this._render(), this._sheetKind === "wishes" && (!prev || prev.wishes !== state.wishes) && this._drawWishes();
     }
+    connectedCallback() {
+      super.connectedCallback(), this._pop = this._pop || (() => this._onPop()), window.addEventListener("popstate", this._pop);
+    }
     disconnectedCallback() {
-      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null;
+      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1;
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
     _take(p, el) {
@@ -1504,7 +1508,10 @@
     }
     // ------------------------------------------------------------------ wishes and recipes
     closeSheet() {
-      super.closeSheet(), this._sheetKind = null;
+      super.closeSheet(), this._sheetKind = null, this._histSync();
+    }
+    sheet(html, onReady) {
+      super.sheet(html, onReady), this._histSync();
     }
     _showWishes() {
       this.sheet('<div id="wishes"></div>'), this._sheetKind = "wishes", this._drawWishes();
@@ -1645,9 +1652,9 @@
     }
     // ------------------------------------------------------------------ views
     _showMarket() {
-      this._view = "market", this._token = (this._token || 0) + 1;
+      this._view = "market", this._nav = [], this._histSync(), this._token = (this._token || 0) + 1;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("next").hidden = !0, $("cart").hidden = !0, $("title").textContent = `\u{1F6D2} ${this._config.title || this.t("market")}`;
+      this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("back2").hidden = !0, $("next").hidden = !0, $("cart").hidden = !0, $("title").textContent = `\u{1F6D2} ${this._config.title || this.t("market")}`;
       let plan = floorPlan(this._narrow, this._hidden), st = this._state || {}, staples = {}, offers = {}, need = {}, route = this._route, stopsNow = route ? route.stops : [];
       (st.staples || []).forEach((s) => {
         let d = departmentOf(s.name, this._hidden);
@@ -1727,12 +1734,23 @@
       let d = this._dept(id);
       if (!d) return;
       let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.location || "" }));
-      missing.length && boards.push({ label: this.t("missing_here"), items: missing }), staples.length && boards.push({ label: this.t("always_here"), items: staples, staple: !0 }), d.shelves.forEach((s) => boards.push({
+      missing.length && boards.push({ label: this.t("missing_here"), items: missing });
+      let mine = new Set((this._favIds || {})[id] || []), favs = (this._state?.staples || []).filter((s) => s.pinned && (staples.includes(s) || mine.has(s.product_id)));
+      favs.length && boards.push({ label: this.t("favourites_here"), items: favs, staple: !0, wrap: !0 });
+      let usual = staples.filter((s) => !favs.includes(s));
+      usual.length && boards.push({ label: this.t("always_here"), items: usual, staple: !0 }), d.shelves.forEach((s) => boards.push({
         label: s.label[lang(this._hass)] || s.label.en || s.label,
         terms: Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de
       }));
-      let all = `<button class="jump all" data-all="${id}">\u{1F4E6} ${esc(this.t("browse_all"))}</button>`;
-      this._showAisle(`${d.emoji} ${this._label(d)}`, boards, d.kind, all), this.shadowRoot.querySelector(".aisle .spacer")?.insertAdjacentHTML("beforebegin", all);
+      let top = boards.filter((b) => b.items), shelves = boards.filter((b) => !b.items);
+      this._showAisle(
+        `${d.emoji} ${this._label(d)}`,
+        { kind: "dept", id },
+        top,
+        d.kind,
+        "",
+        `<div class="allbar" id="allbar"></div><div id="allbody"><section class="board"><div class="rail"><span>&nbsp;</span></div><div class="shelfrow">${placeholderTiles()}</div></section></div>`
+      ), this._deptCatalog(id, d, top, shelves, this._token);
       let r = this._route;
       if (r && r.stops[r.i] === id) {
         let next = r.stops[r.i + 1], nd = next && this._dept(next), btn = this.shadowRoot.getElementById("next");
@@ -1741,7 +1759,7 @@
     }
     _showPromo() {
       let st = this._state || {}, boards = [], favs = (st.staples || []).filter((s) => s.pinned);
-      boards.push(favs.length ? { label: this.t("favourites"), items: favs, wrap: !0, staple: !0 } : { label: this.t("favourites"), items: [], hint: this.t("favourites_empty") }), (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, boards, "promo", `<button class="jump all" data-offers="1">\u{1F3F7}\uFE0F ${esc(this.t("all_offers"))}</button>`);
+      boards.push(favs.length ? { label: this.t("favourites"), items: favs, wrap: !0, staple: !0 } : { label: this.t("favourites"), items: [], hint: this.t("favourites_empty") }), (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, { kind: "dept", id: "promo" }, boards, "promo", `<button class="jump all" data-offers="1">\u{1F3F7}\uFE0F ${esc(this.t("all_offers"))}</button>`);
     }
     _showSearch(q) {
       let id = departmentOf(q, this._hidden), jump = "";
@@ -1749,7 +1767,7 @@
         let d = this._dept(id), n = aisleOf(id, this._narrow), dept = `${d.emoji} ${this._label(d)}`;
         jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t("lies_in_aisle", { n, dept }) : this.t("lies_in", { dept }))}</button>`, this._flash = id;
       }
-      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, [{ label: this.t("results_for", { q }), terms: [q], limit: 40, wrap: !0 }], "shelf", jump);
+      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, { kind: "search", id: q }, [{ label: this.t("results_for", { q }), terms: [q], limit: 40, wrap: !0 }], "shelf", jump);
     }
     // Shelves of a department as the catalogue needs them: search terms of the Picnic country.
     _shelves(d) {
@@ -1759,42 +1777,47 @@
         terms: (Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de).slice(0, 8)
       }));
     }
-    // The whole assortment of a department: one category at a time, more on request.
-    async _showAll(id, quiet = !1) {
-      let d = this._dept(id);
-      if (!d) return;
-      let $ = (i) => this.shadowRoot.getElementById(i), token = this._token;
-      quiet || (this._showAisle(`${d.emoji} ${this._label(d)}`, [], d.kind, `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t("all_loading"))}<i><b id="allprog"></b></i></div></div>`), this._backTo = id, this._all = null, token = this._token);
-      let st;
-      try {
-        st = await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d) });
-      } catch {
-        st = null;
+    // A department shows everything Picnic sells there, straight from the copy Home Assistant keeps.
+    // Only while that copy is still being collected the old shelves (a few search hits each) stand in.
+    async _deptCatalog(id, d, top, shelves, token, quiet = !1) {
+      let $ = (i) => this.shadowRoot.getElementById(i), st = null;
+      if (!this._noCatalog) {
+        try {
+          st = await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d) });
+        } catch {
+          this._noCatalog = !0;
+        }
+        if (token !== this._token) return;
       }
-      if (token !== this._token) return;
-      if (!st) {
-        $("allbody").innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
+      if (st && Array.isArray(st.favourites)) {
+        this._favIds = this._favIds || {};
+        let before = (this._favIds[id] || []).join();
+        if (this._favIds[id] = st.favourites, before !== st.favourites.join() && !quiet) {
+          this._showDept(id);
+          return;
+        }
+      }
+      let sections = (st && st.sections || []).map((x, i) => ({ ...x, i })).filter((x) => x.count);
+      if (sections.length) {
+        this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
+        <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i, !0);
         return;
       }
-      if (!st.sections) {
-        let pr = st.progress || { done: 0, total: 1 }, bar = $("allprog");
-        bar && (bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`), setTimeout(() => {
-          token === this._token && this._showAll(id, !0);
-        }, 2500);
-        return;
+      if (!quiet) {
+        let boards = top.concat(shelves);
+        this._boards = boards, $("allbody").innerHTML = `${st ? `<div class="allwait small">${esc(this.t("all_loading"))}<i><b id="allprog"></b></i></div>` : ""}
+        ${shelves.map((b, k) => `<section class="board" data-board="${top.length + k}">${this._boardHtml(b, top.length + k)}</section>`).join("")}`, shelves.forEach((b, k) => this._fill(b, top.length + k, token));
       }
-      let sections = st.sections.map((x, i) => ({ ...x, i })).filter((x) => x.count);
-      if (!sections.length) {
-        $("allbody").innerHTML = `<div class="empty">${esc(this.t("shelf_empty"))}</div>`;
-        return;
-      }
-      this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
-      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i);
+      if (!st) return;
+      let pr = st.progress || { done: 0, total: 1 }, bar = $("allprog");
+      bar && (bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`), setTimeout(() => {
+        token === this._token && this._deptCatalog(id, d, top, shelves, token, !0);
+      }, 4e3);
     }
     // Every product Picnic has on offer, department by department (read from the catalogues).
     async _showOffers(quiet = !1) {
       let $ = (i) => this.shadowRoot.getElementById(i), token = this._token;
-      quiet || (this._showAisle(`\u{1F3F7}\uFE0F ${this.t("all_offers")}`, [], "promo", `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t("offers_loading"))}<i><b id="allprog"></b></i></div></div>`), this._backTo = "promo", token = this._token);
+      quiet || (this._showAisle(`\u{1F3F7}\uFE0F ${this.t("all_offers")}`, { kind: "offers", id: "" }, [], "promo", `<div class="allbar" id="allbar"></div><div id="allbody"><div class="allwait">${esc(this.t("offers_loading"))}<i><b id="allprog"></b></i></div></div>`), token = this._token);
       let st;
       try {
         st = await this._hub.call("catalog/offers");
@@ -1845,30 +1868,36 @@
         pinned: on
       }), this.t(on ? "favourite_added" : "favourite_removed", { name: p.name })).catch(() => btn.classList.toggle("on", !on));
     }
-    _allSection(i) {
-      let a = this._all;
-      return a.sec = i, a.items = [], this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.sec === i)), this.shadowRoot.querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "center" }), this.shadowRoot.getElementById("body").scrollTop = 0, this._allMore();
-    }
-    async _allMore() {
-      let a = this._all, token = this._token, sec = a.sec;
-      if (a.busy) return;
-      a.busy = !0;
-      let page = null, meta = a.sections.find((x) => x.i === sec), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: sec };
+    // One category (or the offers of one department): everything at once, drawn shelf by shelf
+    // in small steps so a slow display stays responsive.
+    async _allSection(i, keepScroll = !1) {
+      let a = this._all, token = this._token;
+      a.sec = i, this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.sec === i)), this.shadowRoot.querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "center" });
+      let meta = a.sections.find((x) => x.i === i), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, page = null;
       try {
-        page = await this._hub.call("catalog/page", { ...ask, offset: a.items.length, limit: 60 });
+        page = await this._hub.call("catalog/page", { ...ask, offset: 0, limit: 2e3 });
       } catch {
       }
-      if (a.busy = !1, token !== this._token || this._all !== a || a.sec !== sec) return;
+      if (token !== this._token || this._all !== a || a.sec !== i) return;
       let body = this.shadowRoot.getElementById("allbody");
       if (!page) {
         body.innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
         return;
       }
-      a.items = a.items.concat(page.products);
-      let left = Math.max(0, meta.count - a.items.length), board = { label: meta.label || "", items: a.items.filter((p) => !p.excluded), wrap: !0 };
-      this._boards = [board];
-      let y = this.shadowRoot.getElementById("body").scrollTop;
-      body.innerHTML = `<section class="board" data-board="0">${this._boardHtml(board, 0)}</section>${left && page.products.length ? `<button class="jump more" data-more="1">${esc(this.t("all_more", { n: Math.min(60, left), left }))}</button>` : ""}`, this.shadowRoot.getElementById("body").scrollTop = y;
+      let board = { label: meta.label || "", items: page.products.filter((p) => !p.excluded), wrap: !0 };
+      a.items = board.items;
+      let rows = this._rowsHtml(board, 90);
+      if (body.innerHTML = `<section class="board" data-board="90">${rows.slice(0, 7).join("")}</section>`, !keepScroll) {
+        let bar = this.shadowRoot.getElementById("allbar"), sc = this.shadowRoot.getElementById("body");
+        bar && sc.scrollTop > bar.offsetTop && (sc.scrollTop = bar.offsetTop);
+      }
+      let section = body.firstElementChild, k = 7, step = () => {
+        token !== this._token || this._all !== a || a.sec !== i || k >= rows.length || (section.insertAdjacentHTML("beforeend", rows.slice(k, k + 6).join("")), k += 6, setTimeout(step, 40));
+      };
+      setTimeout(step, 80);
+    }
+    _backLabel(text) {
+      this.shadowRoot.getElementById("back").textContent = `\u2039 ${text}`, this.shadowRoot.getElementById("back2").setAttribute("aria-label", text);
     }
     // Once a day the card asks the integration to keep every department's catalogue fresh.
     _prepareCatalog(now = !1) {
@@ -1892,18 +1921,54 @@
         }
       }, now ? 0 : 6e3);
     }
-    _showAisle(title, boards, kind, extra = "") {
-      this._view = "aisle", this._backTo = null, this._all = null;
+    // One step back, from wherever you are: a sheet closes, a view returns to the one you came from.
+    _back() {
+      if (this._sheetOpen()) return this.closeSheet();
+      if (!this._nav.length) return;
+      this._nav.pop();
+      let prev = this._nav.pop();
+      return prev ? prev.kind === "search" ? this._showSearch(prev.id) : prev.kind === "offers" ? this._showOffers() : this._showDept(prev.id) : (this._route = null, this.shadowRoot.getElementById("q").value = "", this._showMarket());
+    }
+    _sheetOpen() {
+      let el = this.shadowRoot?.getElementById("sheet");
+      return !!el && !el.hidden;
+    }
+    // The back key of the phone or browser does the same as the back button, instead of leaving the dashboard.
+    _histSync() {
+      if (this._config.history_back === !1) return;
+      let deep = this.isConnected && (this._nav.length > 0 || this._sheetOpen());
+      try {
+        deep && !this._hist ? (this._hist = !0, history.pushState({ ...history.state || {}, picnicMarket: !0 }, "")) : !deep && this._hist && (this._hist = !1, history.state?.picnicMarket && (this._skipPop = !0, history.back()));
+      } catch {
+      }
+    }
+    _onPop() {
+      if (this._skipPop) {
+        this._skipPop = !1;
+        return;
+      }
+      this._hist && (this._hist = !1, this._back(), this._histSync());
+    }
+    _showAisle(title, nav, boards, kind, extra = "", after = "") {
+      this._view = "aisle";
+      let top = this._nav[this._nav.length - 1];
+      (!top || top.kind !== nav.kind || top.id !== nav.id) && this._nav.push({ ...nav, title }), this._nav.length > 12 && this._nav.shift(), this._histSync(), this._all = null;
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
-      this._box.classList.add("in-aisle"), $("back").hidden = !1, $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t("shelf_hint"))}</div>${extra}
-      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
+      this._box.classList.add("in-aisle"), $("back").hidden = !1, $("back2").hidden = !1;
+      let from = this._nav[this._nav.length - 2];
+      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t("shelf_hint"))}</div>${extra}
+      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}${after}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
         b.items || this._fill(b, i, token);
       });
     }
     _boardHtml(b, i) {
+      return this._rowsHtml(b, i).join("");
+    }
+    // A board as its parts: the rail with the name, then one piece of HTML per shelf.
+    _rowsHtml(b, i) {
       let rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
-      if (!b.items) return `${rail}<div class="shelfrow">${placeholderTiles()}</div>`;
-      if (!b.items.length) return `${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`;
+      if (!b.items) return [`${rail}<div class="shelfrow">${placeholderTiles()}</div>`];
+      if (!b.items.length) return [`${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`];
       let key = `b${i}`;
       this._lists[key] = b.items;
       let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
@@ -1915,10 +1980,10 @@
         fav: hearts ? !!(p.pinned || favs.has(p.id)) : void 0,
         favLabel: this.t("favourite")
       })).join("");
-      if (!b.wrap) return `${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`;
-      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), html = rail;
-      for (let s = 0; s < b.items.length; s += per) html += `<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`;
-      return html;
+      if (!b.wrap) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
+      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), rows = [rail];
+      for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
+      return rows;
     }
     async _fill(b, i, token) {
       let limit = b.limit || this._config.per_shelf, results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));

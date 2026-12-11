@@ -81,9 +81,12 @@ const handlers = {
     window.__catalog = window.__catalog || {};
     if (m.prepare) return { state: 'building', building: true, progress: { done: 0, total: 1 } };
     const n = (window.__catalog[m.dept] = (window.__catalog[m.dept] || 0) + 1);
-    if (n < 2 && !/nowait/.test(location.search)) return { state: 'building', building: true, progress: { done: 6, total: 20 } };
+    // Plain demo: the catalogue is "still being collected", so the search shelves show. ?catalog: it is there; ?catalog=slow: it arrives while you look.
+    const mode = params.get('catalog');
+    if (mode === null || (mode === 'slow' && n < 2)) return { state: 'building', building: true, progress: { done: 6, total: 20 } };
     return { state: 'ready', source: 'category', updated: Date.now() / 1000, total: 150 + (m.shelves || []).length * 7,
-      sections: [{ label: 'Frisch', count: 130 }, { label: 'Haltbar', count: 20 }, ...(m.shelves || []).map((x) => ({ label: x.label, count: 7 }))], info: {} };
+      sections: [{ label: 'Frisch', count: 130 }, { label: 'Haltbar', count: 20 }, ...(m.shelves || []).map((x) => ({ label: x.label, count: 7 }))], info: {},
+      favourites: m.dept === 'drinks' ? state.staples.filter((x) => x.pinned && x.product_id).map((x) => x.product_id) : [] };
   },
   'picnic_market/catalog/offers': () => ({ depts: [{ dept: 'dairy', count: 70 }, { dept: 'drinks', count: 12 }, { dept: 'nope', count: 3 }], total: 85, built: 17, building: false }),
   'picnic_market/pin': (m) => {

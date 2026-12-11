@@ -81,7 +81,7 @@ export const BASE_CSS = `
   .sheet-in { position:relative; width:100%; max-height:80%; overflow:auto; box-sizing:border-box; padding:16px 16px 20px; background:var(--card-background-color,#fff);
     color:var(--primary-text-color,#222); border-radius:18px 18px 0 0; box-shadow:0 -6px 20px rgba(0,0,0,.25); }
   .sheet-in h3 { margin:0 40px 10px 0; font-size:17px; }
-  .sheet-x { position:absolute; top:10px; right:10px; border:none; background:none; font-size:18px; cursor:pointer; padding:4px 8px; }
+  .sheet-x { position:sticky; float:right; top:0; margin:-6px -6px 0 8px; z-index:2; width:44px; height:44px; border:none; border-radius:50%; background:rgba(0,0,0,.08); color:inherit; font-size:20px; cursor:pointer; }
   .cart-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:14px; }
   .cart-row img, .cart-ph { width:40px; height:40px; object-fit:contain; flex:0 0 40px; display:flex; align-items:center; justify-content:center; font-size:24px; }
   .cart-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
