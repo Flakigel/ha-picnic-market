@@ -146,7 +146,8 @@ const mouseDrag = async (page, from, to) => {
   await am.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await all.waitForTimeout(100);
   await am.locator('[data-dept="drinks"]').click(); await all.waitForTimeout(900);
   ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').count()) === 8, 'all: a department is shelf below shelf, one per category, with a sign for each');
-  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130, 'all: every product of a category is on its shelf, no "more" button');
+  { const n = await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count(); const rows = await am.locator('#allbody .board').first().locator('[data-vrow]').count();
+    ok(rows >= 15 && n > 0 && n < 130, `all: a long shelf has a board for every row, only those in reach are filled (${n} of 130 products in ${rows} rows)`); }
   ok((await am.locator('#allbody .board').last().locator('.p.placeholder').count()) > 0, 'all: shelves further down are only filled when you get there');
   ok((await am.locator('#allbody img').first().getAttribute('src')).length > 0 && (await calls(all, 'picnic_market/catalog/page')).length <= 3, 'all: at first only the shelves in reach are asked for');
   await all.waitForTimeout(1800);
@@ -154,9 +155,13 @@ const mouseDrag = async (page, from, to) => {
   await am.locator('#body').evaluate((b) => { b.scrollTop = b.scrollHeight; }); await all.waitForTimeout(2200);
   ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 0 && (await am.locator('#allbody .board').last().locator('.p:not(.placeholder)').count()) === 7, 'all: a shelf far behind you is put aside again, the one in front of you is filled');
   await am.locator('#body').evaluate((b) => { b.scrollTop = 0; }); await all.waitForTimeout(700);
-  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130 && (await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: back at the top the shelf is filled again without asking Home Assistant');
+  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) > 0 && (await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: back at the top the shelf is filled again without asking Home Assistant');
+  await am.locator('#allbody .board').first().locator('[data-vrow]').last().scrollIntoViewIfNeeded(); await all.waitForTimeout(500);
+  ok((await am.locator('#allbody .board').first().locator('[data-vrow]').last().locator('.p').last().locator('.name').textContent()).includes('130'), 'all: scrolling down fills the rows there, up to the very last product');
+  await all.waitForTimeout(1500);
+  ok((await am.locator('#allbody .board').first().locator('[data-vrow]').first().locator('.p').count()) === 0, 'all: rows far above are emptied again');
   ok((await calls(all, 'picnic_market/search')).length === 0, 'all: nothing is searched at Picnic, the shelves come from Home Assistant');
-  await am.locator('#allbody .p').nth(100).click({ position: { x: 40, y: 150 } }); await all.waitForTimeout(300);
+  await am.locator('#allbody .p:not(.placeholder)').last().click({ position: { x: 40, y: 150 } }); await all.waitForTimeout(300);
   ok((await calls(all, 'picnic_market/cart/add')).length === 1, 'all: a tap puts the product into the cart');
   await am.locator('.chip').nth(1).click(); await all.waitForTimeout(700);
   ok((await am.locator('#allbody .board').nth(1).locator('.p:not(.placeholder)').count()) === 20, 'all: a sign leads to its shelf, which is filled then');
@@ -173,7 +178,7 @@ const mouseDrag = async (page, from, to) => {
   await am.locator('#back').click(); await all.waitForTimeout(300);
   await am.locator('[data-dept="drinks"]').click(); await all.waitForTimeout(900);
   ok((await am.locator('.board .rail').first().textContent()).includes('Unsere Favoriten') && (await am.locator('.board').first().locator('.p').count()) === 1, 'favourites: our favourites stand on top of their department');
-  ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 130, 'favourites: the whole assortment follows below');
+  ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').first().locator('[data-vrow]').count()) >= 15, 'favourites: the whole assortment follows below');
   if (shots) await all.locator('#market').screenshot({ path: `${root}/docs/images/market-all.png` });
   await all.close();
   {
@@ -207,10 +212,26 @@ const mouseDrag = async (page, from, to) => {
     }
     await big.waitForTimeout(1800);
     const left = await bm.locator('#allbody .p:not(.placeholder)').count();
-    ok(most > 0 && most <= 320 && left <= 200, `big: scrolling through all of it never draws more than a few shelves (most ${most}, at the end ${left} of 1021 products)`);
+    ok(most > 0 && most <= 180 && left <= 120, `big: scrolling through all of it never draws more than a few shelves (most ${most}, at the end ${left} of 1021 products)`);
     await bm.locator('.chip').nth(60).click(); await big.waitForTimeout(700);
     ok((await bm.locator('#allbody [data-board="160"] .p:not(.placeholder)').count()) === 13, 'big: a sign far down jumps straight to its filled shelf');
     await big.close();
+  }
+  {
+    // A phone: narrow, touch, little memory. Even 130 products in one category never stand there all at once.
+    const ph = await open('?cards=market&h=640px&catalog=big', { width: 390, height: 700 }, { touch: true });
+    const pm = ph.locator('#market');
+    await pm.evaluate((c) => { c.setConfig({ height: '640px', animations: false }); c.hass = window.__hass; });
+    await pm.locator('[data-dept="drinks"]').tap(); await ph.waitForTimeout(800);
+    let most = 0; let imgs = 0;
+    const height = await pm.locator('#body').evaluate((b) => b.scrollHeight);
+    for (let y = 0; y <= height + 6000; y += 900) {
+      await pm.locator('#body').evaluate((b, top) => { b.scrollTop = top; }, y); await ph.waitForTimeout(350);
+      most = Math.max(most, await pm.locator('.aisle .p:not(.placeholder)').count());
+      imgs = Math.max(imgs, await pm.locator('.aisle img').count());
+    }
+    ok(most > 0 && most <= 60 && imgs <= 60, `phone: scrolling through 1021 products keeps at most ${most} of them (and ${imgs} pictures) on the page`);
+    await ph.close();
   }
   const slow = await open('?cards=market&h=800px&catalog=slow', { width: 900, height: 800 });
   const sm = slow.locator('#market');
@@ -236,7 +257,7 @@ const mouseDrag = async (page, from, to) => {
   await fm.locator('.board[data-board="0"] .p').first().click({ position: { x: 40, y: 150 } }); await fav.waitForTimeout(300);
   ok((await calls(fav, 'picnic_market/cart/add')).length === 1, 'favourites: one tap puts a favourite into the cart');
   await fm.locator('[data-offers]').click(); await fav.waitForTimeout(500);
-  ok((await fm.locator('.chip').count()) === 2 && (await fm.locator('#allbody .board').first().locator('.p.promo').count()) === 70, 'offers: all offers by department, unknown departments are left out');
+  ok((await fm.locator('.chip').count()) === 2 && (await fm.locator('#allbody .board').first().locator('.p.promo').count()) > 0 && (await fm.locator('#allbody .board').first().locator('[data-vrow]').count()) >= 8, 'offers: all offers by department, unknown departments are left out');
   if (shots) await fav.locator('#market').screenshot({ path: `${root}/docs/images/market-offers.png` });
   await fm.locator('.chip').nth(1).click(); await fav.waitForTimeout(700);
   ok((await fm.locator('#allbody .board').nth(1).locator('.p:not(.placeholder)').count()) === 12, 'offers: the next department shows its offers');
