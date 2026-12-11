@@ -3,7 +3,7 @@
 import { DEPARTMENTS, aisleOf, departmentOf, floorPlan } from './departments.js';
 import { DragController, flyTo } from './drag.js';
 import { PicnicBaseCard, esc, lang } from './shared.js';
-import { BASE_CSS, placeholderTiles, tileHtml } from './styles.js';
+import { BASE_CSS, placeholderTiles, tileHtml, noSmallPictures } from './styles.js';
 
 // Colours of the products on the shelves of each department, seen from above.
 const TINT = {
@@ -279,6 +279,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
     this._box = $('box');
     this._lists = {};
     this._nav = this._nav || [];
+    // Shelf pictures are asked in the small size; where Picnic has none, the usual one is taken.
+    this.shadowRoot.addEventListener('error', (e) => {
+      const img = e.target;
+      if (img && img.tagName === 'IMG' && img.dataset.full && img.src !== img.dataset.full) { noSmallPictures(); img.src = img.dataset.full; }
+    }, true);
     $('back').addEventListener('click', () => this._back());
     $('back2').addEventListener('click', () => this._back());
     this.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (this._nav.length || this._sheetOpen())) { e.stopPropagation(); this._back(); } });
@@ -822,38 +827,78 @@ export class PicnicMarketCard extends PicnicBaseCard {
   _allShelves() {
     const a = this._all; const token = this._token;
     const body = this.shadowRoot.getElementById('allbody');
-    body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-lazy="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px"><div class="rail"><span>${esc(x.label || '')}</span></div><div class="shelfrow">${placeholderTiles()}</div></section>`).join('');
+    a.data = {}; a.shown = new Set(); a.wait = {};
+    const empty = (x) => `<div class="rail"><span>${esc(x.label || '')}</span></div><div class="shelfrow">${placeholderTiles()}</div>`;
+    a.empty = empty;
+    body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-sec-i="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px">${empty(x)}</section>`).join('');
     if (this._io) this._io.disconnect();
-    const load = (el) => { if (el.dataset.lazy !== undefined) { const i = +el.dataset.lazy; delete el.dataset.lazy; this._allFill(a, i, el, token); } };
-    if (typeof IntersectionObserver === 'undefined') { body.querySelectorAll('[data-lazy]').forEach(load); return; }
-    this._io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { this._io.unobserve(e.target); load(e.target); } }),
-      { root: this.shadowRoot.getElementById('body'), rootMargin: '700px 0px' });
-    body.querySelectorAll('[data-lazy]').forEach((el) => this._io.observe(el));
+    const boards = [...body.querySelectorAll('[data-sec-i]')];
+    if (typeof IntersectionObserver === 'undefined') { boards.slice(0, 6).forEach((el) => this._allFill(a, +el.dataset.secI, el, token)); return; }
+    // Only the shelves around what you see are drawn. A shelf that is far away is put aside again,
+    // so even a department with hundreds of products stays light for a tablet or a wall display.
+    this._io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      const el = e.target; const i = +el.dataset.secI;
+      clearTimeout(a.wait[i]);
+      if (e.isIntersecting) {
+        // A short pause: shelves you only fly past are not filled.
+        if (!a.shown.has(i)) a.wait[i] = setTimeout(() => { if (token === this._token && this._all === a) this._allFill(a, i, el, token); }, 120);
+      } else if (a.shown.has(i)) {
+        a.wait[i] = setTimeout(() => {
+          if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
+          a.shown.delete(i);
+          el.style.minHeight = `${el.offsetHeight}px`;
+          el.innerHTML = empty(a.sections.find((x) => x.i === i));
+        }, 1500);
+      }
+    }), { root: this.shadowRoot.getElementById('body'), rootMargin: '900px 0px' });
+    boards.forEach((el) => this._io.observe(el));
+    this._allPreload(a, token);
+  }
+
+  // The data of one shelf: asked once, then kept while the department is open.
+  _allData(a, i) {
+    if (!a.data[i]) {
+      const meta = a.sections.find((x) => x.i === i);
+      const ask = a.offers ? { dept: meta.key, promo: true } : { dept: a.id, section: i };
+      a.data[i] = this._hub.call('catalog/page', { ...ask, offset: 0, limit: 2000 }).then((page) => page.products.filter((p) => !p.excluded), () => { delete a.data[i]; return null; });
+    }
+    return a.data[i];
+  }
+
+  // While you look at the first shelves, the lists of the others are fetched from Home Assistant one by one
+  // (lists only, no pictures), so every shelf is there the moment you reach it.
+  async _allPreload(a, token) {
+    await new Promise((r) => setTimeout(r, 900));
+    for (const x of a.sections) {
+      if (token !== this._token || this._all !== a) return;
+      if (!a.data[x.i]) { await this._allData(a, x.i); await new Promise((r) => setTimeout(r, 60)); }
+    }
   }
 
   async _allFill(a, i, el, token) {
+    if (a.shown.has(i)) return;
+    a.shown.add(i);
     const meta = a.sections.find((x) => x.i === i);
-    const ask = a.offers ? { dept: meta.key, promo: true } : { dept: a.id, section: i };
-    let page = null;
-    try { page = await this._hub.call('catalog/page', { ...ask, offset: 0, limit: 2000 }); } catch (e) { /* shown below */ }
-    if (token !== this._token || this._all !== a) return;
-    const board = page ? { label: meta.label || '', items: page.products.filter((p) => !p.excluded), wrap: true } : { label: meta.label || '', items: [], error: true };
+    const items = await this._allData(a, i);
+    if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
+    const board = items ? { label: meta.label || '', items, wrap: true } : { label: meta.label || '', items: [], error: true };
     const rows = this._rowsHtml(board, 100 + i);
-    el.style.minHeight = '';
-    el.innerHTML = rows.slice(0, 7).join('');
-    let k = 7;
+    el.innerHTML = rows.slice(0, 5).join('');
+    if (rows.length <= 5) el.style.minHeight = '';
+    let k = 5;
     const step = () => {
-      if (token !== this._token || this._all !== a || k >= rows.length) return;
-      el.insertAdjacentHTML('beforeend', rows.slice(k, k + 6).join(''));
-      k += 6;
-      setTimeout(step, 40);
+      if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
+      if (k >= rows.length) { el.style.minHeight = ''; return; }
+      el.insertAdjacentHTML('beforeend', rows.slice(k, k + 4).join(''));
+      k += 4;
+      setTimeout(step, 50);
     };
     setTimeout(step, 80);
   }
 
   // A sign above the shelves leads straight to its shelf.
   _allSection(i) {
-    this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: 'start', behavior: this._live ? 'smooth' : 'auto' });
+    this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: 'start' }); // a jump, not a ride: the shelves in between stay untouched
   }
 
   _backLabel(text) {
