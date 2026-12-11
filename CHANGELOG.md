@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- **The old look is back in the departments:** the whole assortment stands shelf below shelf again, one
+  shelf per category with its yellow sign, instead of one category at a time behind a white bar. The signs
+  above the shelves lead straight to their shelf. Shelves further down are filled when you get there, so
+  big departments stay fast. "All offers" looks the same way, one shelf per department.
+
 ## 0.5.0
 
 - **Favourites:** every product has a heart. Tap it and the product waits on the "Favourites" shelf in

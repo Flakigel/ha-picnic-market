@@ -1345,14 +1345,16 @@
   .allwait.small { margin:10px 16px 0; font-size:13px; font-weight:500; opacity:.8; }
   .jump.all, .jump.more { background:#2e7d32; color:#fff; padding:10px 18px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,.25); }
   .jump.more { margin:0 auto 18px; }
-  .allbar { position:sticky; top:0; z-index:3; background:var(--card-background-color,#fff); padding:6px 10px 8px; box-shadow:0 2px 6px rgba(0,0,0,.12); }
+  .allbar { padding:10px 10px 2px; }
   .allbar:empty { display:none; }
-  .allsum { font-size:12px; opacity:.7; margin-bottom:6px; }
-  .chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .allsum { font-size:12px; opacity:.7; margin:0 4px 6px; }
+  .chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
   .allbar .chips { flex-wrap:nowrap; }
-  .chip { flex:none; border:none; border-radius:999px; padding:8px 12px; font-weight:600; font-size:13px; background:rgba(0,0,0,.08); color:inherit; cursor:pointer; }
-  .chip small { opacity:.6; font-weight:500; }
-  .chip.on { background:#f4c430; color:#2b2b2b; }
+  .chip { flex:none; border:none; border-radius:6px 6px 0 0; padding:7px 12px; font-weight:700; font-size:13px; background:#f4c430; color:#2b2b2b; cursor:pointer; box-shadow:0 2px 0 rgba(0,0,0,.18); }
+  .chip small { opacity:.65; font-weight:500; }
+  .chip:active { transform:translateY(1px); }
+  .aisle.cool .chip, .aisle.frozen .chip { background:#cfe9f7; }
+  .aisle.promo .chip { background:#e2231a; color:#fff; }
   .allwait { margin:40px 24px; text-align:center; font-weight:600; }
   .allwait i { display:block; height:8px; margin:14px auto 0; max-width:320px; border-radius:8px; background:rgba(0,0,0,.12); overflow:hidden; }
   .allwait b { display:block; height:100%; width:4%; background:#2e7d32; border-radius:8px; transition:width .6s; }
@@ -1797,10 +1799,10 @@
           return;
         }
       }
-      let sections = (st && st.sections || []).map((x, i) => ({ ...x, i })).filter((x) => x.count);
+      let sections = (st && st.sections || []).map((x, i) => ({ ...x, i, label: x.label || this._label(d) })).filter((x) => x.count);
       if (sections.length) {
         this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
-        <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i, !0);
+        <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allShelves();
         return;
       }
       if (!quiet) {
@@ -1847,7 +1849,7 @@
       }
       let total = sections.reduce((n, x) => n + x.count, 0);
       this._all = { offers: !0, sections, total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("offers_count", { n: total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
-      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join("")}</div>`, this._allSection(sections[0].i);
+      <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join("")}</div>`, this._allShelves();
     }
     _favs() {
       return new Set((this._state?.staples || []).filter((s) => s.pinned).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
@@ -1870,31 +1872,44 @@
     }
     // One category (or the offers of one department): everything at once, drawn shelf by shelf
     // in small steps so a slow display stays responsive.
-    async _allSection(i, keepScroll = !1) {
-      let a = this._all, token = this._token;
-      a.sec = i, this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.sec === i)), this.shadowRoot.querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "center" });
+    // The old look: one shelf per category, shelf below shelf. A shelf is filled when it scrolls into reach.
+    _allShelves() {
+      let a = this._all, token = this._token, body = this.shadowRoot.getElementById("allbody");
+      body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-lazy="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px"><div class="rail"><span>${esc(x.label || "")}</span></div><div class="shelfrow">${placeholderTiles()}</div></section>`).join(""), this._io && this._io.disconnect();
+      let load = (el) => {
+        if (el.dataset.lazy !== void 0) {
+          let i = +el.dataset.lazy;
+          delete el.dataset.lazy, this._allFill(a, i, el, token);
+        }
+      };
+      if (typeof IntersectionObserver > "u") {
+        body.querySelectorAll("[data-lazy]").forEach(load);
+        return;
+      }
+      this._io = new IntersectionObserver(
+        (entries) => entries.forEach((e) => {
+          e.isIntersecting && (this._io.unobserve(e.target), load(e.target));
+        }),
+        { root: this.shadowRoot.getElementById("body"), rootMargin: "700px 0px" }
+      ), body.querySelectorAll("[data-lazy]").forEach((el) => this._io.observe(el));
+    }
+    async _allFill(a, i, el, token) {
       let meta = a.sections.find((x) => x.i === i), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, page = null;
       try {
         page = await this._hub.call("catalog/page", { ...ask, offset: 0, limit: 2e3 });
       } catch {
       }
-      if (token !== this._token || this._all !== a || a.sec !== i) return;
-      let body = this.shadowRoot.getElementById("allbody");
-      if (!page) {
-        body.innerHTML = `<div class="empty">${esc(this.t("picnic_silent"))}</div>`;
-        return;
-      }
-      let board = { label: meta.label || "", items: page.products.filter((p) => !p.excluded), wrap: !0 };
-      a.items = board.items;
-      let rows = this._rowsHtml(board, 90);
-      if (body.innerHTML = `<section class="board" data-board="90">${rows.slice(0, 7).join("")}</section>`, !keepScroll) {
-        let bar = this.shadowRoot.getElementById("allbar"), sc = this.shadowRoot.getElementById("body");
-        bar && sc.scrollTop > bar.offsetTop && (sc.scrollTop = bar.offsetTop);
-      }
-      let section = body.firstElementChild, k = 7, step = () => {
-        token !== this._token || this._all !== a || a.sec !== i || k >= rows.length || (section.insertAdjacentHTML("beforeend", rows.slice(k, k + 6).join("")), k += 6, setTimeout(step, 40));
+      if (token !== this._token || this._all !== a) return;
+      let board = page ? { label: meta.label || "", items: page.products.filter((p) => !p.excluded), wrap: !0 } : { label: meta.label || "", items: [], error: !0 }, rows = this._rowsHtml(board, 100 + i);
+      el.style.minHeight = "", el.innerHTML = rows.slice(0, 7).join("");
+      let k = 7, step = () => {
+        token !== this._token || this._all !== a || k >= rows.length || (el.insertAdjacentHTML("beforeend", rows.slice(k, k + 6).join("")), k += 6, setTimeout(step, 40));
       };
       setTimeout(step, 80);
+    }
+    // A sign above the shelves leads straight to its shelf.
+    _allSection(i) {
+      this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: "start", behavior: this._live ? "smooth" : "auto" });
     }
     _backLabel(text) {
       this.shadowRoot.getElementById("back").textContent = `\u2039 ${text}`, this.shadowRoot.getElementById("back2").setAttribute("aria-label", text);
