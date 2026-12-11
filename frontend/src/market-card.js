@@ -213,15 +213,45 @@ const CSS = `
   .rail span { font-size:13px; font-weight:700; background:#f4c430; color:#2b2b2b; padding:3px 10px; border-radius:6px 6px 0 0; }
   .aisle.cool .rail span, .aisle.frozen .rail span { background:#cfe9f7; }
   .aisle.promo .rail span { background:#e2231a; color:#fff; }
-  .shelfrow { display:flex; gap:10px; overflow-x:auto; overflow-y:hidden; padding:10px 10px 0; align-items:flex-end;
-    background:linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.12)); border-radius:0 8px 0 0; border-bottom:12px solid #a5835c;
-    box-shadow:inset 0 -2px 0 rgba(0,0,0,.25), 0 6px 10px rgba(0,0,0,.18); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
-  .aisle.cool .shelfrow, .aisle.frozen .shelfrow { border-bottom-color:#7f9db0; background:linear-gradient(180deg, rgba(120,190,230,.12), rgba(120,190,230,.28)); }
-  .shelfrow.next { margin-top:16px; border-radius:8px 8px 0 0; }
+  /* Shelves from the front: uprights left and right, a back wall, a board with a price rail. Rows of one shelf unit stand on each other. */
+  .shelfrow { --up:#8a6a43; --plank:#b08a5c; --edge:#7b5d3c; --back:linear-gradient(180deg, rgba(190,150,95,.14), rgba(150,105,55,.26));
+    display:flex; gap:10px; overflow-x:auto; overflow-y:hidden; padding:12px 10px 0; align-items:flex-end; position:relative;
+    background:linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,0) 12px), repeating-linear-gradient(90deg, rgba(90,60,20,.07) 0 2px, transparent 2px 66px), var(--back);
+    border-radius:0 8px 0 0; border:solid var(--up); border-width:0 7px; border-bottom:13px solid var(--plank);
+    box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  .shelfrow.next { margin-top:3px; border-radius:0; }
+  .board { filter:none; }
+  /* cooling shelf: white enamel, light strip on top, cold air */
+  .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
+    background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0) 9px), repeating-linear-gradient(180deg, rgba(255,255,255,.1) 0 1px, transparent 1px 9px), var(--back); }
+  /* counter (meat, fish, cheese): curved glass above, steel front below */
+  .aisle.counter .shelfrow { --up:#c3ccd2; --plank:#d5dce1; --edge:#8e9aa3; border-bottom-width:20px; border-radius:16px 16px 0 0; padding-top:16px;
+    background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.1) 14px, rgba(255,255,255,0) 30px), linear-gradient(112deg, transparent 0 58%, rgba(255,255,255,.2) 58% 63%, transparent 63% 66%, rgba(255,255,255,.12) 66% 68%, transparent 68%), var(--back);
+    box-shadow:inset 0 -3px 0 #e2231a, 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); }
+  .aisle.counter .shelfrow.next { border-radius:0; }
+  .aisle.d-fish .shelfrow { --back:radial-gradient(circle at 30% 30%, rgba(255,255,255,.7) 0 2px, transparent 3px) 0 0/13px 11px, radial-gradient(circle at 70% 70%, rgba(255,255,255,.5) 0 2px, transparent 3px) 0 0/17px 13px, linear-gradient(180deg, rgba(190,228,246,.5), rgba(150,205,235,.6)); box-shadow:inset 0 -3px 0 #2f8fd0, 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); }
+  .aisle.d-meat .shelfrow { --back:linear-gradient(180deg, rgba(255,235,235,.3), rgba(245,205,205,.36)); }
+  .aisle.d-cheese .shelfrow { --back:repeating-linear-gradient(90deg, rgba(160,110,40,.1) 0 2px, transparent 2px 46px), linear-gradient(180deg, rgba(250,225,150,.28), rgba(225,180,90,.34)); box-shadow:inset 0 -3px 0 #f4c430, 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); }
+  /* freezer: dark frame, frosted glass */
+  .aisle.frozen .shelfrow { --up:#2f6f9c; --plank:#2f6f9c; --edge:#1a4566; --back:linear-gradient(180deg, rgba(200,235,250,.35), rgba(120,190,230,.42));
+    background:linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0) 12px), linear-gradient(118deg, transparent 0 34%, rgba(255,255,255,.22) 34% 41%, transparent 41% 47%, rgba(255,255,255,.14) 47% 50%, transparent 50%), radial-gradient(circle, rgba(255,255,255,.5) 0 1px, transparent 2px) 0 0/23px 19px, var(--back); }
+  /* fruit and vegetables: wooden crates on green */
+  .aisle.fresh .shelfrow { --up:#8a6a43; --plank:#c39a62; --edge:#7a5a34; --back:radial-gradient(circle, rgba(255,255,255,.16) 0 2px, transparent 3px) 0 0/18px 18px, linear-gradient(180deg, rgba(74,148,81,.2), rgba(52,120,60,.32));
+    border-bottom-style:solid; box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), inset 0 -15px 0 -13px transparent, 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); }
+  /* bakery: baskets */
+  .aisle.bakery .shelfrow { --up:#7a4e24; --plank:#b9813f; --edge:#6d4420; --back:repeating-linear-gradient(45deg, rgba(150,95,35,.1) 0 6px, transparent 6px 12px), repeating-linear-gradient(-45deg, rgba(150,95,35,.1) 0 6px, transparent 6px 12px), linear-gradient(180deg, rgba(235,190,120,.22), rgba(200,145,75,.3)); }
+  /* drinks: steel racks */
+  .aisle.drinks .shelfrow { --up:#544a86; --plank:#6a5ba5; --edge:#40366e; --back:linear-gradient(180deg, rgba(130,115,190,.16), rgba(95,80,160,.28)); }
+  .aisle.promo .shelfrow { --up:#b71c15; --plank:#e2231a; --edge:#96140f; --back:linear-gradient(180deg, rgba(255,225,77,.16), rgba(226,35,26,.14)); }
+  /* the price tags sit on the rail of the board */
+  .aisle .p .tag { box-shadow:0 -1px 0 rgba(0,0,0,.12), 0 1px 0 rgba(0,0,0,.2); }
   .spacer { height:110px; }
   .narrow.in-aisle .search { display:none; }
   .narrow .search { flex:0 1 150px; }
 `;
+
+// Departments that are served over a counter in a real store.
+const COUNTERS = ['meat', 'fish', 'cheese'];
 
 export class PicnicMarketCard extends PicnicBaseCard {
   static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
@@ -641,7 +671,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     }));
     const top = boards.filter((b) => b.items);
     const shelves = boards.filter((b) => !b.items);
-    this._showAisle(`${d.emoji} ${this._label(d)}`, { kind: 'dept', id }, top, d.kind, '',
+    this._showAisle(`${d.emoji} ${this._label(d)}`, { kind: 'dept', id }, top, `${d.kind}${COUNTERS.includes(id) ? ' counter' : ''} d-${id}`, '',
       `<div class="allbar" id="allbar"></div><div id="allbody"><section class="board"><div class="rail"><span>&nbsp;</span></div><div class="shelfrow">${placeholderTiles()}</div></section></div>`);
     this._deptCatalog(id, d, top, shelves, this._token);
     const r = this._route;

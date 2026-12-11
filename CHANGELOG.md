@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- **Shelves and counters look like the store:** every department has its own furniture when you stand in
+  front of it – wooden shelf units with uprights and a price rail, white cooling shelves with a light
+  strip, a glass counter for meat, fish (on ice) and cheese, a freezer behind frosted glass, crates for
+  fruit and vegetables, baskets in the bakery, racks for drinks. Rows of one shelf stand on each other.
+
 ## 0.5.1
 
 - **The old look is back in the departments:** the whole assortment stands shelf below shelf again, one
