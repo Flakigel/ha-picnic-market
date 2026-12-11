@@ -27,7 +27,10 @@ from .const import (
     DEFAULT_LOCATIONS,
     DEFAULT_MIN_PURCHASES,
     DOMAIN,
+    MAX_INGREDIENTS,
+    MAX_RECIPES,
     MAX_STAPLES,
+    MAX_WISHES,
     PANTRY_STATUS_EMPTY,
     PANTRY_STATUS_OK,
     PANTRY_STATUS_ORDERED,
@@ -81,6 +84,8 @@ class PicnicMarket:
             "pinned": stored.get("pinned", []),
             "purchases": stored.get("purchases", {}),
             "pantry": stored.get("pantry", []),
+            "wishes": stored.get("wishes", []),
+            "recipes": stored.get("recipes", []),
         }
 
     @property
@@ -630,6 +635,117 @@ class PicnicMarket:
         self.async_changed()
         return {"found": found, "marked_empty": gone}
 
+    # ------------------------------------------------------------------ wishes
+    def wish_add(self, values: dict[str, Any], by: str | None = None) -> dict[str, Any]:
+        """Somebody in the household wishes for a product; whoever does the shopping accepts or declines."""
+        name = str(values.get("name") or "").strip()
+        if not name:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="name_missing")
+        wish = {
+            "uid": uuid.uuid4().hex[:12],
+            "name": name[:80],
+            "product_id": values.get("product_id") or None,
+            "image": values.get("image") or None,
+            "price": values.get("price"),
+            "by": (by or "").strip()[:40] or None,
+            "created": dt_util.now().isoformat(),
+        }
+        self.data["wishes"] = [*self.data["wishes"], wish][-MAX_WISHES:]
+        self.async_changed()
+        # For automations, e.g. a notification to whoever does the shopping.
+        self.hass.bus.async_fire(
+            f"{DOMAIN}_wish",
+            {"entry_id": self.entry.entry_id, "uid": wish["uid"], "name": wish["name"], "by": wish["by"]},
+        )
+        return wish
+
+    def _wish(self, uid: str) -> dict[str, Any]:
+        wish = next((w for w in self.data["wishes"] if w["uid"] == uid), None)
+        if wish is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="wish_not_found")
+        return wish
+
+    def wish_remove(self, uid: str) -> dict[str, Any]:
+        wish = self._wish(uid)
+        self.data["wishes"] = [w for w in self.data["wishes"] if w["uid"] != uid]
+        self.async_changed()
+        return wish
+
+    async def async_wish_accept(self, uid: str) -> dict[str, Any]:
+        """Put a wish into the cart; it leaves the wish list only when that worked."""
+        wish = self._wish(uid)
+        result = await self.async_add_to_cart(
+            product_id=wish.get("product_id"),
+            name=None if wish.get("product_id") else wish["name"],
+            remember_as=wish["name"],
+            image=wish.get("image"),
+        )
+        self.data["wishes"] = [w for w in self.data["wishes"] if w["uid"] != uid]
+        self.async_changed()
+        return {**result, "wish": wish}
+
+    # ----------------------------------------------------------------- recipes
+    def _ingredient(self, name: str) -> dict[str, Any]:
+        """Is an ingredient in the pantry? Used-up items count as missing."""
+        match = next(
+            (
+                i
+                for i in self.data["pantry"]
+                if i.get("status") != PANTRY_STATUS_EMPTY and (similar(name, i["name"]) or similar(i["name"], name))
+            ),
+            None,
+        )
+        return {"name": name, "have": match is not None, "pantry": match["name"] if match else None}
+
+    async def async_plan_recipe(self, dish: str, persons: int = 4, fresh: bool = False) -> dict[str, Any]:
+        """Ask the AI for the ingredients of a dish and compare them with the pantry."""
+        dish = dish.strip()[:80]
+        if not dish:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="name_missing")
+        known = next(
+            (r for r in self.data["recipes"] if r["dish"].lower() == dish.lower() and r.get("persons") == persons), None
+        )
+        if known and not fresh:
+            names = known["items"]
+        else:
+            ai_entity = self.options.get(CONF_AI_TASK_ENTITY)
+            if not ai_entity:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="ai_task_missing")
+            instructions = (
+                f'We want to cook "{dish}" for {persons} people. List the ingredients the way they are bought in a '
+                "supermarket: the shortest common product name in the language of the dish name "
+                "(e.g. 'Spaghetti', 'Hackfleisch', 'Zwiebeln'), no amounts in the name, at most 14 ingredients, "
+                "without water, salt and pepper. "
+                'Answer only with JSON: {"items": [{"name": str, "qty": int}]}'
+            )
+            response = await self.hass.services.async_call(
+                "ai_task",
+                "generate_data",
+                {"task_name": "picnic_market_recipe", "entity_id": ai_entity, "instructions": instructions},
+                blocking=True,
+                return_response=True,
+            )
+            names = list(dict.fromkeys(entry["name"] for entry in _items_from_ai(response)))[:MAX_INGREDIENTS]
+            if not names:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_empty")
+            # Remembered dishes need no AI the next time.
+            others = [r for r in self.data["recipes"] if r["dish"].lower() != dish.lower()]
+            self.data["recipes"] = [{"dish": dish, "persons": persons, "items": names}, *others][:MAX_RECIPES]
+            self.async_changed()
+        return {"dish": dish, "persons": persons, "ingredients": [self._ingredient(name) for name in names]}
+
+    async def async_add_many(self, names: list[str]) -> dict[str, Any]:
+        """Put several products into the cart by name; what Picnic does not know is reported, not fatal."""
+        added: list[str] = []
+        failed: list[str] = []
+        for name in names[:MAX_INGREDIENTS]:
+            try:
+                result = await self.async_add_to_cart(name=name, remember_as=name)
+                added.append(result["name"])
+            except HomeAssistantError:
+                failed.append(name)
+        return {"added": added, "failed": failed, "cart": self.cart()}
+
     # ---------------------------------------------------------------- snapshot
     def snapshot(self) -> dict[str, Any]:
         """Everything a card needs, in one message."""
@@ -644,6 +760,8 @@ class PicnicMarket:
             "staples_updated": self.data["staples_updated"],
             "offers_updated": self.data["offers_updated"],
             "can_scan": bool(self.options.get(CONF_AI_TASK_ENTITY)),
+            "wishes": self.data["wishes"],
+            "recipes": self.data["recipes"],
         }
 
 

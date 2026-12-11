@@ -162,6 +162,20 @@ const CSS = `
   /* In the evening the light in the market turns warm */
   .floor.evening::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:5; border-radius:6px; mix-blend-mode:multiply;
     background:radial-gradient(ellipse at 50% 40%, rgba(255,214,150,.2), rgba(120,80,140,.34)); }
+  /* Stands: recipes and the wish box of the household */
+  .dept.kiosk { --h:6px; --side:#8a5a2b; border:3px solid #a8672c; border-radius:11px; background:repeating-linear-gradient(90deg, #fff7ea 0 12px, #f2a03d 12px 24px); }
+  .dept.kiosk.wishes { --side:#a13a63; border-color:#c2577f; background:repeating-linear-gradient(90deg, #fff4f8 0 12px, #f06292 12px 24px); }
+  .narrow .dept.kiosk .nm { display:none; }
+  .wish-row .by { display:block; opacity:.6; font-size:12px; }
+  .wish-row button { width:36px; height:36px; border-radius:50%; border:none; cursor:pointer; font-size:17px; flex:0 0 36px; }
+  .wish-row .yes { background:#2e9d5b; color:#fff; } .wish-row .no { background:rgba(0,0,0,.08); }
+  .inline { display:flex; gap:8px; align-items:flex-end; } .inline .field { flex:1; margin:8px 0 0; } .inline .btn { height:40px; }
+  .ingr { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--divider-color, rgba(0,0,0,.1)); font-size:15px; cursor:pointer; }
+  .ingr input { width:20px; height:20px; flex:0 0 20px; }
+  .ingr small { margin-left:auto; opacity:.65; font-size:12px; white-space:nowrap; }
+  .ingr.have span { opacity:.6; }
+  .thinking { padding:18px 4px; opacity:.75; }
+  .live .thinking::after { content:'…'; animation:need 1s ease-in-out infinite; display:inline-block; }
   .aisle { animation:enter .28s ease-out; }
   @keyframes enter { from { opacity:0; transform:scale(.96); } }
   .narrow .plan { padding:8px 8px 12px; }
@@ -189,7 +203,7 @@ const CSS = `
 `;
 
 export class PicnicMarketCard extends PicnicBaseCard {
-  static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, budget: '' }; }
+  static defaults() { return { title: '', height: 'calc(100vh - 120px)', hidden: [], per_shelf: 6, animations: true, budget: '', wish_mode: false, persons: 4 }; }
   static getConfigElement() { return document.createElement('picnic-market-card-editor'); }
   static getStubConfig() { return { title: '' }; }
   getCardSize() { return 12; }
@@ -221,6 +235,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
       if (d) return this._walkTo(d);
       if (e.target.closest('.checkout')) return this.showCart();
       if (e.target.closest('.routebtn')) return this._routeStart();
+      const k = e.target.closest('[data-kiosk]');
+      if (k) return k.dataset.kiosk === 'recipes' ? this._showRecipes() : this._showWishes();
       const j = e.target.closest('[data-jump]');
       if (j) this._showDept(j.dataset.jump);
     });
@@ -259,16 +275,23 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (prev && prev.cart?.count !== cart.count) [$('cart'), this.shadowRoot.querySelector('.checkout')].forEach((e) => {
       if (e) { e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); }
     });
-    const listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry;
+    const listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
     // While the cart is driving the floor stays as it is; the next view shows the new state anyway.
     if (this._view === 'market' && listsChanged && !this._walking && !this._routing) this._showMarket();
     if (!this._view) this._render();
+    if (this._sheetKind === 'wishes' && (!prev || prev.wishes !== state.wishes)) this._drawWishes();
   }
 
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; }
 
   // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
   _take(p, el) {
+    if (this._config.wish_mode) {
+      // On the dashboards of the children a tap is a wish; whoever does the shopping accepts it.
+      if (el) el.classList.add('busy');
+      return this.run(this._hub.call('wish/add', { name: p.name, product_id: p.uid || String(p.id || '').startsWith('name:') ? null : p.id, image: p.image || null, price: p.promo_price ?? p.price ?? null }),
+        this.t('wished', { name: p.name })).finally(() => { if (el) { el.classList.remove('busy'); el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 1400); } });
+    }
     if (!p.uid) return this.addToCart(p, el);
     if (el) el.classList.add('busy');
     return this.run(this._hub.call('pantry/reorder', { uid: p.uid }), this.t('added', { name: p.name }))
@@ -317,6 +340,76 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (next && next.getTime() > now) return { text: `🚚 ${this.t('delivery', { time: fmt(next) })}`, soon: false, minimum: 0 };
     if (state('selected_slot_start') !== undefined) return { text: `🚚 ${this.t('no_slot')}`, soon: false, minimum };
     return null;
+  }
+
+  // ------------------------------------------------------------------ wishes and recipes
+  closeSheet() { super.closeSheet(); this._sheetKind = null; }
+
+  _showWishes() { this.sheet('<div id="wishes"></div>'); this._sheetKind = 'wishes'; this._drawWishes(); }
+
+  _drawWishes() {
+    const root = this.shadowRoot.getElementById('wishes');
+    if (!root) return;
+    const wishes = this._state?.wishes || []; const mine = !!this._config.wish_mode;
+    const typed = root.querySelector('#w-name')?.value || '';
+    root.innerHTML = `<h3>💝 ${esc(this.t('wishes'))} <span class="muted">${wishes.length || ''}</span></h3>
+      <div class="cart-list">${wishes.map((w) => `<div class="cart-row wish-row">
+        ${w.image ? `<img src="${esc(w.image)}" alt="" loading="lazy">` : '<span class="cart-ph">🎁</span>'}
+        <div class="cart-name">${esc(w.name)}<span class="by">${esc(w.by ? this.t('wish_by', { name: w.by }) : '')}${w.price != null ? ` · ${this.money(w.price)}` : ''}</span></div>
+        ${mine ? '' : `<button class="yes" data-yes="${esc(w.uid)}" aria-label="${esc(this.t('wish_accept'))}">✓</button>`}
+        <button class="no" data-no="${esc(w.uid)}" aria-label="${esc(this.t('wish_decline'))}">✕</button></div>`).join('') || `<p class="muted">${esc(this.t('wishes_empty'))}</p>`}</div>
+      <form class="inline" id="w-form"><label class="field">${esc(this.t('wish_new'))}<input id="w-name" autocomplete="off" enterkeyhint="send"></label>
+        <button class="btn primary">💝 ${esc(this.t('wish_send'))}</button></form>
+      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">🛒 ${esc(this.t('wish_all'))}</button></div>` : ''}`;
+    root.querySelector('#w-name').value = typed;
+    root.querySelector('#w-form').onsubmit = (e) => {
+      e.preventDefault();
+      const input = root.querySelector('#w-name'); const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      input.value = '';
+      this.run(this._hub.call('wish/add', { name }), this.t('wished', { name })).catch(() => {});
+    };
+    root.querySelectorAll('[data-yes]').forEach((b) => { b.onclick = () => { b.disabled = true; this.run(this._hub.call('wish/accept', { uid: b.dataset.yes })).then((r) => this.toast(this.t('added', { name: r.name }))).catch(() => { b.disabled = false; }); }; });
+    root.querySelectorAll('[data-no]').forEach((b) => { b.onclick = () => this.run(this._hub.call('wish/remove', { uid: b.dataset.no })).catch(() => {}); });
+    const all = root.querySelector('#w-all');
+    if (all) all.onclick = async () => { all.disabled = true; for (const w of wishes) { try { await this._hub.call('wish/accept', { uid: w.uid }); } catch (err) { this.toast(this.t('failed', { error: err?.message || err }), { error: true }); break; } } };
+  }
+
+  _showRecipes() {
+    const recent = this._state?.recipes || [];
+    this.sheet(`<h3>👩‍🍳 ${esc(this.t('recipe_title'))}</h3>
+      <form class="inline" id="r-form"><label class="field">${esc(this.t('recipe_dish'))}<input id="r-dish" autocomplete="off" enterkeyhint="search"></label>
+        <label class="field" style="flex:0 0 76px">${esc(this.t('recipe_persons'))}<select id="r-persons">${[1, 2, 3, 4, 5, 6, 8].map((n) => `<option${n === (this._config.persons || 4) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <button class="btn primary">${esc(this.t('recipe_go'))}</button></form>
+      <div class="chips" style="margin-top:10px">${recent.map((r) => `<button class="chip" data-dish="${esc(r.dish)}" data-persons="${r.persons || 4}">${esc(r.dish)}</button>`).join('')}</div>
+      <div id="r-out"></div>`, (root) => {
+      const out = root.querySelector('#r-out'); const input = root.querySelector('#r-dish');
+      const plan = async (dish, persons) => {
+        out.innerHTML = `<p class="thinking">${esc(this.t('recipe_thinking'))}</p>`;
+        let res;
+        try { res = await this._hub.call('recipe/plan', { dish, persons }); } catch (err) { out.innerHTML = `<p class="notice">${esc(err?.message || err)}</p>`; return; }
+        const missing = res.ingredients.filter((i) => !i.have).length;
+        out.innerHTML = `<h3 style="margin-top:14px">${esc(res.dish)} <span class="muted">${esc(this.t('recipe_missing', { n: missing, all: res.ingredients.length }))}</span></h3>
+          ${res.ingredients.map((i, k) => `<label class="ingr${i.have ? ' have' : ''}"><input type="checkbox" data-k="${k}"${i.have ? '' : ' checked'}><span>${esc(i.name)}</span>
+            <small>${i.have ? `✓ ${esc(this.t('recipe_have'))}` : `🟡 ${esc(this.t('recipe_need'))}`}</small></label>`).join('')}
+          <div class="row"><button class="btn primary" id="r-add"></button></div>`;
+        const add = out.querySelector('#r-add');
+        const picked = () => [...out.querySelectorAll('input:checked')].map((c) => res.ingredients[+c.dataset.k].name);
+        const label = () => { add.textContent = `🛒 ${this.t('recipe_add', { n: picked().length })}`; add.disabled = !picked().length; };
+        out.onchange = label; label();
+        add.onclick = async () => {
+          add.disabled = true; add.textContent = this.t('loading');
+          try {
+            const r = await this.run(this._hub.call('recipe/add', { names: picked() }));
+            this.closeSheet();
+            this.toast(r.failed.length ? this.t('recipe_partly', { n: r.added.length, failed: r.failed.join(', ') }) : this.t('recipe_done', { n: r.added.length }), { error: !r.added.length });
+          } catch { label(); }
+        };
+      };
+      root.querySelector('#r-form').onsubmit = (e) => { e.preventDefault(); const dish = input.value.trim(); if (dish) { input.blur(); plan(dish, +root.querySelector('#r-persons').value); } else input.focus(); };
+      root.querySelectorAll('[data-dish]').forEach((b) => { b.onclick = () => { input.value = b.dataset.dish; root.querySelector('#r-persons').value = b.dataset.persons; plan(b.dataset.dish, +b.dataset.persons); }; });
+      if (!recent.length) setTimeout(() => input.focus(), 50);
+    });
   }
 
   // ------------------------------------------------------------------ shopping route
@@ -408,6 +501,13 @@ export class PicnicMarketCard extends PicnicBaseCard {
         return `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t('checkout'))}"><i class="till"></i><i class="till"></i><i class="till"></i>${ware}
           <span class="total"><span>🛒 <b class="n">${esc(st.cart?.count ?? '–')}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>${bar}</span></div>`;
       }
+      if (id === 'recipes' || id === 'wishes') {
+        if (id === 'recipes' && !st.can_scan) return '';
+        const n = id === 'wishes' ? (st.wishes || []).length : 0;
+        return `<button class="dept kiosk ${id}" style="${place(box, i)}" data-kiosk="${id}">
+          <span class="emo">${id === 'recipes' ? '👩‍🍳' : '💝'}</span><span class="nm">${esc(this.t(id))}</span>
+          <span class="mini">${n ? `<b class="b-red">${n}</b>` : ''}</span></button>`;
+      }
       const d = this._dept(id);
       const tint = TINT[id] || (id === 'fruit' ? ['#f0553f', '#f6d04d'] : id === 'veg' ? ['#f0553f', '#bfe58a'] : []);
       const badges = `${need[id] ? `<b class="b-need">${esc(this.t('missing_n', { n: need[id] }))}</b>` : ''}${staples[id] ? `<b class="b-light">★ ${staples[id]}</b>` : ''}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ''}`;
@@ -420,7 +520,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     }).join('');
     const signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t('aisle', { n: i + 1 }))}">${i + 1}</span>`).join('');
     const doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === 'exit' ? '⬇' : '⬆'}</span></span>`).join('');
-    const me = this._me || [plan.doors.entrance[0] + plan.doors.entrance[1] + 3, 95];
+    const me = this._me || plan.start;
     const intro = !this._seen; this._seen = true; this._flash = null;
     // Two customers stroll through the aisles (only decoration, they never catch a tap).
     const a = plan.aisles; const ys = plan.walk;

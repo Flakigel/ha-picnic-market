@@ -97,6 +97,12 @@
     "name_missing": {
       "message": "Please give a name."
     },
+    "wish_not_found": {
+      "message": "This wish does not exist (anymore)."
+    },
+    "recipe_empty": {
+      "message": "The AI did not return any ingredients – try another name for the dish."
+    },
     "ai_task_missing": {
       "message": "Choose an AI in the Picnic Market settings first."
     },

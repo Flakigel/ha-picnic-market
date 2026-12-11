@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 – 2026-12-11
+
+- Recipes: tap the recipe stand, name a dish, and the AI lists the ingredients. They are compared with the pantry; what is missing goes into the cart with one tap. Dishes are remembered, so the next time needs no AI. The stand appears when an AI is chosen in the settings.
+- Wishes: everybody in the household can wish for a product at the wish box, typed in or, with `wish_mode: true` on a dashboard, by tapping products in the market. Whoever does the shopping accepts a wish into the cart or removes it. The stand shows the number of open wishes and who wished.
+- Every new wish fires the event `picnic_market_wish` (`name`, `by`, `uid`) for notifications.
+
 ## 0.2.0 – 2026-12-11
 
 - The market is a real floor plan now: walls with entrance and exit, cooling counters along the back wall, dairy and drinks along the side, rows of shelves with numbered aisles, freezers in front of three checkouts with running belts.

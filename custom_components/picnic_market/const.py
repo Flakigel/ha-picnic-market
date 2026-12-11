@@ -41,6 +41,9 @@ FRONTEND_URL_BASE: Final = f"/{DOMAIN}_static"
 FRONTEND_SCRIPT: Final = "picnic-market.js"
 
 MAX_STAPLES: Final = 80
+MAX_WISHES = 60
+MAX_RECIPES = 8
+MAX_INGREDIENTS = 14
 MAX_SEARCH_RESULTS: Final = 40
 
 PANTRY_STATUS_OK: Final = "ok"

@@ -333,6 +333,13 @@ TEXT = {
         },
         "invalid_status": {"message": ("Unknown status.", "Unbekannter Zustand.")},
         "name_missing": {"message": ("Please give a name.", "Bitte einen Namen angeben.")},
+        "wish_not_found": {"message": ("This wish does not exist (anymore).", "Diesen Wunsch gibt es nicht (mehr).")},
+        "recipe_empty": {
+            "message": (
+                "The AI did not return any ingredients – try another name for the dish.",
+                "Die KI hat keine Zutaten geliefert – versuch einen anderen Namen für das Gericht.",
+            )
+        },
         "ai_task_missing": {
             "message": (
                 "Choose an AI in the Picnic Market settings first.",
