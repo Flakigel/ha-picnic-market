@@ -53,7 +53,7 @@ await record('demo-market', '?cards=market&h=700px', { width: 420, height: 700 }
   await page.mouse.down(); await shot(2); await page.mouse.up();
   for (let i = 0; i < 9; i++) { await page.waitForTimeout(30); await shot(); } // the cart drives to the fridge, the floor zooms in
   await page.waitForTimeout(400); await shot(8);
-  const tile = '#market >> .board:nth-of-type(2) .p:not(.placeholder)';
+  const tile = '#market >> .board[data-board="2"] .p:not(.placeholder)';
   await glide(await center(tile), 8);
   await page.mouse.down(); await shot(4);
   const cart = await center('#market >> #cart');
