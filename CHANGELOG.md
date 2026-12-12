@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- New license from this version on: all rights reserved. Free to install and use in your own home and to
+  change for your own use; commercial use, selling, redistribution and reuse of the design need written
+  permission (see LICENSE). Versions up to 0.6.1 stay under MIT.
+
 ## 0.6.1
 
 - Pantry card in the look of the market: fridge, freezer and cupboards are built like the shelves and
