@@ -3,6 +3,7 @@
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const demo = (q = '') => `file://${root}/frontend/demo/index.html${q}`;
@@ -148,14 +149,14 @@ const mouseDrag = async (page, from, to) => {
   ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').count()) === 8, 'all: a department is shelf below shelf, one per category, with a sign for each');
   { const n = await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count(); const rows = await am.locator('#allbody .board').first().locator('[data-vrow]').count();
     ok(rows >= 15 && n > 0 && n < 130, `all: a long shelf has a board for every row, only those in reach are filled (${n} of 130 products in ${rows} rows)`); }
-  ok((await am.locator('#allbody .board').last().locator('.p.placeholder').count()) > 0, 'all: shelves further down are only filled when you get there');
-  ok((await am.locator('#allbody img').first().getAttribute('src')).length > 0 && (await calls(all, 'picnic_market/catalog/page')).length <= 3, 'all: at first only the shelves in reach are asked for');
+  ok((await am.locator('#allbody .board').last().locator('.p').count()) === 0 && (await am.locator('#allbody .placeholder').count()) === 0, 'all: shelves further down are plain empty boards until you get there');
+  ok((await calls(all, 'picnic_market/catalog/all')).length === 1 && (await calls(all, 'picnic_market/catalog/page')).length === 0, 'all: the whole department is fetched in one piece');
   await all.waitForTimeout(1800);
-  ok((await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: the lists of the other shelves are preloaded quietly, one call per shelf');
+  ok((await calls(all, 'picnic_market/catalog/all')).length === 1, 'all: nothing more is loaded while you look around');
   await am.locator('#body').evaluate((b) => { b.scrollTop = b.scrollHeight; }); await all.waitForTimeout(2200);
   ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) === 0 && (await am.locator('#allbody .board').last().locator('.p:not(.placeholder)').count()) === 7, 'all: a shelf far behind you is put aside again, the one in front of you is filled');
   await am.locator('#body').evaluate((b) => { b.scrollTop = 0; }); await all.waitForTimeout(700);
-  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) > 0 && (await calls(all, 'picnic_market/catalog/page')).length === 8, 'all: back at the top the shelf is filled again without asking Home Assistant');
+  ok((await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count()) > 0 && (await calls(all, 'picnic_market/catalog/all')).length === 1 && (await calls(all, 'picnic_market/catalog/page')).length === 0, 'all: back at the top the shelf is filled again without asking Home Assistant');
   await am.locator('#allbody .board').first().locator('[data-vrow]').last().scrollIntoViewIfNeeded(); await all.waitForTimeout(500);
   ok((await am.locator('#allbody .board').first().locator('[data-vrow]').last().locator('.p').last().locator('.name').textContent()).includes('130'), 'all: scrolling down fills the rows there, up to the very last product');
   await all.waitForTimeout(1500);
@@ -232,6 +233,32 @@ const mouseDrag = async (page, from, to) => {
     }
     ok(most > 0 && most <= 60 && imgs <= 60, `phone: scrolling through 1021 products keeps at most ${most} of them (and ${imgs} pictures) on the page`);
     await ph.close();
+  }
+  {
+    // The copy on the device: a second visit does not download the department again.
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+    const pg = await ctx.newPage();
+    const visit = async () => {
+      await pg.goto(demo('?cards=market&h=640px&catalog=big')); await pg.waitForTimeout(500);
+      const m = pg.locator('#market');
+      await m.evaluate((c) => { c.setConfig({ height: '640px', animations: false }); c.hass = window.__hass; });
+      await m.locator('[data-dept="drinks"]').tap(); await pg.waitForTimeout(900);
+      return m;
+    };
+    let m = await visit();
+    ok((await calls(pg, 'picnic_market/catalog/all')).length === 1 && (await m.locator('#allbody .p').count()) > 0, 'device: the first visit downloads the department once');
+    ok((await m.locator('#allbody .placeholder').count()) === 0 && (await m.locator('#allbody .board').count()) === 69, 'device: 69 shelves stand there without a single animated placeholder');
+    // The page dies here (a phone closes it without a word) and is opened again.
+    m = await visit();
+    ok((await calls(pg, 'picnic_market/catalog/all')).length === 0 && (await m.locator('#allbody .p').count()) > 0, 'device: the second visit reads it from the phone');
+    const report = (await calls(pg, 'picnic_market/client/log'))[0];
+    ok(report && report.info.lost && report.info.dept === 'drinks' && report.info.sections === 69 && !!report.info.v, 'device: a page that died in a department is reported to Home Assistant at the next start');
+    await m.locator('#back').tap(); await pg.waitForTimeout(300);
+    await pg.goto(demo('?cards=market&h=640px')); await pg.waitForTimeout(600);
+    ok((await calls(pg, 'picnic_market/client/log')).length === 0, 'device: coming back to the market the normal way reports nothing');
+    const manifest = JSON.parse(fs.readFileSync(`${root}/custom_components/picnic_market/manifest.json`, 'utf8'));
+    ok((await pg.locator('#market').locator('.ver').textContent()) === `v${manifest.version}`, 'device: the market shows the version of the integration');
+    await ctx.close();
   }
   const slow = await open('?cards=market&h=800px&catalog=slow', { width: 900, height: 800 });
   const sm = slow.locator('#market');

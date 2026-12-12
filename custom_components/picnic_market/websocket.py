@@ -66,6 +66,9 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_catalog_status,
         ws_catalog_page,
         ws_catalog_offers,
+        ws_catalog_all,
+        ws_client_log,
+        ws_client_logs,
         ws_cart_add,
         ws_cart_remove,
         ws_exclude,
@@ -241,6 +244,24 @@ async def ws_catalog_page(hass: HomeAssistant, connection: websocket_api.ActiveC
     return get_market(hass, msg.get("entry_id")).catalog_page(
         msg["dept"], msg["section"], msg["offset"], msg["limit"], msg["promo"]
     )
+
+
+@_command(
+    {vol.Required("type"): f"{DOMAIN}/catalog/all", **_ENTRY, vol.Required("dept"): vol.Match(r"^[a-z0-9_-]{1,40}$")}
+)
+async def ws_catalog_all(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return get_market(hass, msg.get("entry_id")).catalog_all(msg["dept"])
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/client/log", **_ENTRY, vol.Required("info"): dict})
+async def ws_client_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    get_market(hass, msg.get("entry_id")).client_log(msg["info"])
+    return {}
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/client/logs", **_ENTRY})
+async def ws_client_logs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
+    return {"logs": getattr(get_market(hass, msg.get("entry_id")), "client_logs", [])}
 
 
 @_command({vol.Required("type"): f"{DOMAIN}/catalog/offers", **_ENTRY})

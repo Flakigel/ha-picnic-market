@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+- **Phones:** a department with many categories no longer stands there as dozens of animated placeholder
+  shelves (each animated tile cost a phone a graphics layer of its own), and rows that fit the width are
+  no sideways scrollers any more. Empty shelves are plain boards of the right height, so nothing jumps
+  when they are filled – also on Safari, which does not keep the scroll position by itself.
+- **Downloaded once, then read from the device:** a whole department comes in one call
+  (`catalog/all`) and is stored on the device (IndexedDB). It is fetched again only after Home Assistant
+  has rebuilt it. While you browse nothing is loaded; once a day the copies of all departments are brought
+  up to date in the background (not on a data-saving connection).
+- **When a page dies in a department** (a phone that runs out of memory closes it without a word), the
+  card tells Home Assistant at its next start where it was, with version and device – as a warning in the
+  log and via `picnic_market/client/logs`.
+- The market shows its version below the floor plan.
+- Marks of origin: copyright header in the bundle, an origin id on every card. Nothing is sent anywhere.
+
 ## 0.5.5
 
 - **A fixed upper limit, everywhere:** of a long shelf only the rows around what you see hold products;
