@@ -2,9 +2,11 @@
 // hold it and drag it into the cart.
 import { DEPARTMENTS, aisleOf, departmentOf, floorPlan } from './departments.js';
 import { DragController, flyTo } from './drag.js';
-import { PicnicBaseCard, deviceGet, deviceSet, esc, lang, report } from './shared.js';
+import { PicnicBaseCard, esc, lang } from './shared.js';
 import { VERSION } from './version.js';
-import { BASE_CSS, placeholderTiles, tileHtml, noSmallPictures } from './styles.js';
+import { MarketCatalog } from './market-catalog.js';
+import { MarketRows } from './market-rows.js';
+import { BASE_CSS, placeholderTiles, noSmallPictures } from './styles.js';
 
 // Colours of the products on the shelves of each department, seen from above.
 const TINT = {
@@ -257,12 +259,6 @@ const CSS = `
 
 // Departments that are served over a counter in a real store.
 const COUNTERS = ['meat', 'fish', 'cheese'];
-// Browsers that keep the scroll position by themselves when something above changes its height (Safari does not).
-const ANCHORS = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('overflow-anchor', 'auto');
-// The fixed upper limit: a single scrolling row holds at most ROW_MAX products, a shelf at most
-// ROWS_AT_ONCE filled rows before its rows are only filled around what you see.
-const ROW_MAX = 14;
-const ROWS_AT_ONCE = 3;
 
 export class PicnicMarketCard extends PicnicBaseCard {
   static defaults() { return { title: '', height: 'calc(100dvh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
@@ -836,161 +832,6 @@ export class PicnicMarketCard extends PicnicBaseCard {
     }), this.t(on ? 'favourite_added' : 'favourite_removed', { name: p.name })).catch(() => btn.classList.toggle('on', !on));
   }
 
-  // One category (or the offers of one department): everything at once, drawn shelf by shelf
-  // in small steps so a slow display stays responsive.
-  // The old look: one shelf per category, shelf below shelf. A shelf is filled when it scrolls into reach.
-  _allShelves() {
-    const a = this._all; const token = this._token;
-    const sc = this.shadowRoot.getElementById('body');
-    const body = this.shadowRoot.getElementById('allbody');
-    a.data = {}; a.shown = new Set(); a.wait = {};
-    const per = Math.max(2, Math.floor(((sc.clientWidth || 360) - 30) / 122));
-    // An empty shelf is as tall as the filled one will be, so nothing jumps when it is filled (phones do not
-    // keep the scroll position by themselves), and it is plain: no pictures, no animation, nothing to keep in memory.
-    const tall = (x) => 34 + Math.max(1, Math.ceil(x.count / per)) * 206;
-    const empty = (x) => `<div class="rail"><span>${esc(x.label || '')}</span></div><div class="shelfrow w ghost"></div>`;
-    body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-sec-i="${x.i}" style="min-height:${tall(x)}px">${empty(x)}</section>`).join('');
-    if (this._io) this._io.disconnect();
-    const boards = [...body.querySelectorAll('[data-sec-i]')];
-    if (typeof IntersectionObserver === 'undefined') { boards.slice(0, 4).forEach((el) => this._allFill(a, +el.dataset.secI, el, token)); return; }
-    // Only the shelves around what you see are drawn. A shelf that is far away is put aside again,
-    // so even a department with hundreds of products stays light for a phone.
-    this._io = new IntersectionObserver((entries) => entries.forEach((e) => {
-      const el = e.target; const i = +el.dataset.secI;
-      clearTimeout(a.wait[i]);
-      if (e.isIntersecting) {
-        // A short pause: shelves you only fly past are not filled.
-        if (!a.shown.has(i)) a.wait[i] = setTimeout(() => { if (token === this._token && this._all === a) this._allFill(a, i, el, token); }, 120);
-      } else if (a.shown.has(i)) {
-        a.wait[i] = setTimeout(() => {
-          if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
-          a.shown.delete(i);
-          el.style.minHeight = `${el.offsetHeight}px`;
-          if (this._rowIo) el.querySelectorAll('[data-vrow]').forEach((r) => this._rowIo.unobserve(r));
-          el.innerHTML = empty(a.sections.find((x) => x.i === i));
-        }, 1500);
-      }
-    }), { root: sc, rootMargin: '600px 0px' });
-    boards.forEach((el) => this._io.observe(el));
-    this._trail('shelves', { sections: a.sections.length, total: a.total });
-  }
-
-  // A whole department: read from the device if the copy there is the one Home Assistant has now,
-  // otherwise downloaded once in one piece and stored on the device. After that nothing is loaded while you browse.
-  _bundle(id, updated) {
-    this._bundles = this._bundles || new Map();
-    const have = this._bundles.get(id);
-    if (have && have.updated === updated) return have.promise;
-    const promise = (async () => {
-      const key = `dept:${this._config.entry_id || ''}:${id}`;
-      let copy = null;
-      try { copy = await deviceGet(key); } catch (e) { /* no device store */ }
-      if (copy && copy.updated === updated && Array.isArray(copy.sections)) return copy;
-      const fresh = await this._hub.call('catalog/all', { dept: id });
-      if (!fresh || !Array.isArray(fresh.sections) || !fresh.sections.length) return null;
-      deviceSet(key, fresh);
-      return fresh;
-    })().catch(() => null);
-    this._bundles.set(id, { updated, promise });
-    // The lists of two departments are kept in memory at most; the others wait on the device.
-    for (const k of [...this._bundles.keys()].slice(0, -2)) this._bundles.delete(k);
-    return promise;
-  }
-
-  // The products of one shelf.
-  _allData(a, i) {
-    if (!a.data[i]) {
-      const meta = a.sections.find((x) => x.i === i);
-      const hidden = new Set(this._state?.excluded || []);
-      const single = () => this._hub.call('catalog/page', { ...(a.offers ? { dept: meta.key, promo: true } : { dept: a.id, section: i }), offset: 0, limit: 2000 })
-        .then((page) => page.products.filter((p) => !p.excluded), () => { delete a.data[i]; return null; });
-      a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b) => (b && b.sections[i] ? b.sections[i].products.filter((p) => !hidden.has(p.id)) : single()));
-    }
-    return a.data[i];
-  }
-
-  async _allFill(a, i, el, token) {
-    if (a.shown.has(i)) return;
-    a.shown.add(i);
-    const meta = a.sections.find((x) => x.i === i);
-    const items = await this._allData(a, i);
-    if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
-    const board = items ? { label: meta.label || '', items, wrap: true } : { label: meta.label || '', items: [], error: true };
-    const sc = this.shadowRoot.getElementById('body');
-    const before = el.offsetHeight; const above = el.getBoundingClientRect().bottom < sc.getBoundingClientRect().top;
-    el.innerHTML = this._boardHtml(board, 100 + i);
-    el.style.minHeight = '';
-    // A shelf above you that turns out taller or shorter must not push what you are looking at.
-    if (above && !ANCHORS) sc.scrollTop += el.offsetHeight - before;
-    this._trail('filled', { n: a.shown.size });
-  }
-
-  // A sign above the shelves leads straight to its shelf.
-  _allSection(i) {
-    this.shadowRoot.querySelector(`#allbody [data-board="${100 + i}"]`)?.scrollIntoView({ block: 'start' }); // a jump, not a ride: the shelves in between stay untouched
-  }
-
-  _backLabel(text) {
-    this.shadowRoot.getElementById('back').textContent = `‹ ${text}`;
-    this.shadowRoot.getElementById('back2').setAttribute('aria-label', text);
-  }
-
-  // A note on the device about where in the market you are. It is removed when you come back to the market.
-  // If the page dies in a department (a phone that runs out of memory closes it without a word), the note
-  // is still there at the next start and is handed to Home Assistant, so the cause can be found.
-  _trail(step, extra) {
-    try {
-      const key = 'picnic-market:trail';
-      if (step === null) { localStorage.removeItem(key); this._trailNow = null; return; }
-      this._trailNow = { ...(this._trailNow || {}), ...(extra || {}), step, t: Date.now() };
-      localStorage.setItem(key, JSON.stringify(this._trailNow));
-    } catch (e) { /* no storage */ }
-  }
-
-  _trailReport() {
-    try {
-      if (!this._trailRead) {
-        this._trailRead = true;
-        const key = 'picnic-market:trail';
-        const left = JSON.parse(localStorage.getItem(key) || 'null');
-        localStorage.removeItem(key);
-        if (left && Date.now() - left.t < 3 * 24 * 3600e3) this._left = left;
-      }
-      if (!this._left || !this._hub || !this._state) return;
-      const left = this._left; this._left = null;
-      report('market', 'fehler', `Seite beendet in Abteilung ${left.dept || '?'} (Schritt ${left.step})`,
-        { ...left, lost: true, ago_s: Math.round((Date.now() - left.t) / 1000) });
-    } catch (e) { /* nothing to report */ }
-  }
-
-  // Once a day the card asks the integration to keep every department's catalogue fresh.
-  _prepareCatalog(now = false) {
-    if ((this._prepared && !now) || !this._state || !this._hub) return;
-    this._prepared = true;
-    const key = 'picnic-market:catalog-prepared';
-    try { if (!now && Date.now() - +(localStorage.getItem(key) || 0) < 20 * 3600e3) return; localStorage.setItem(key, String(Date.now())); } catch (e) { /* no storage */ }
-    setTimeout(async () => {
-      for (const id of Object.keys(DEPARTMENTS)) {
-        const d = this._dept(id);
-        if (!d || this._hidden.includes(id)) continue;
-        let st;
-        try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d), prepare: true }); } catch (e) { return; }
-        // The device keeps its own copy of every department, fetched once after each rebuild (not on a data-saving connection).
-        if (st && st.state === 'ready' && st.updated && !navigator.connection?.saveData && this._view === 'market') {
-          try {
-            const key = `dept:${this._config.entry_id || ''}:${id}`;
-            const copy = await deviceGet(key);
-            if (!copy || copy.updated !== st.updated) {
-              const fresh = await this._hub.call('catalog/all', { dept: id });
-              if (fresh && fresh.sections && fresh.sections.length) await deviceSet(key, fresh);
-              await new Promise((r) => setTimeout(r, 400));
-            }
-          } catch (e) { /* next time */ }
-        }
-      }
-    }, now ? 0 : 6000);
-  }
-
   // One step back, from wherever you are: a sheet closes, a view returns to the one you came from.
   _back() {
     if (this._sheetOpen()) return this.closeSheet();
@@ -1051,68 +892,12 @@ export class PicnicMarketCard extends PicnicBaseCard {
     boards.forEach((b, i) => { if (!b.items) this._fill(b, i, token); });
   }
 
-  _boardHtml(b, i) { return this._rowsHtml(b, i).join(''); }
+}
 
-  // A board as its parts: the rail with the name, then one piece of HTML per shelf.
-  _rowsHtml(b, i) {
-    const rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
-    if (!b.items) return [`${rail}<div class="shelfrow">${placeholderTiles()}</div>`];
-    if (!b.items.length) return [`${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t('picnic_silent') : (b.hint || this.t('shelf_empty')))}</div></div>`];
-    const key = `b${i}`;
-    this._lists[key] = b.items;
-    const staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
-    const favs = this._favs();
-    const hearts = !this._config.wish_mode && !b.plain;
-    const tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
-      p, i: from + k, list: key, money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
-      fav: hearts ? !!(p.pinned || favs.has(p.id)) : undefined, favLabel: this.t('favourite'),
-    })).join('');
-    if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
-    // Many products: several shelves below each other so nothing hides off-screen.
-    const width = (this.shadowRoot.getElementById('body').clientWidth || 360) - 20;
-    const per = Math.max(2, Math.floor((width - 10) / 122));
-    const count = Math.ceil(b.items.length / per);
-    const rows = [rail];
-    if (count <= ROWS_AT_ONCE) {
-      for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow w${s ? ' next' : ''}">${tiles(s, s + per)}</div>`);
-      return rows;
-    }
-    // A fixed upper limit, however large Picnic's assortment gets: of a long shelf only the rows around
-    // what you see hold products; the others are empty boards that are filled when you scroll there.
-    this._rowMake = this._rowMake || {};
-    this._rowMake[key] = (k) => tiles(k * per, k * per + per);
-    for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow w vrow${k ? ' next' : ''}" data-vrow="${key}:${k}"></div>`);
-    return rows;
-  }
-
-  // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
-  _watchRows() {
-    const root = this.shadowRoot.getElementById('body');
-    const fresh = root.querySelectorAll('[data-vrow]:not([data-w])');
-    if (!fresh.length) return;
-    const fill = (el) => { const [key, k] = el.dataset.vrow.split(':'); const make = this._rowMake?.[key]; if (make && !el.firstChild) { el.innerHTML = make(+k); el.style.minHeight = ''; } };
-    if (typeof IntersectionObserver === 'undefined') { fresh.forEach((el) => { el.dataset.w = '1'; fill(el); }); return; }
-    if (!this._rowIo) {
-      this._rowWait = new WeakMap();
-      this._rowIo = new IntersectionObserver((entries) => entries.forEach((e) => {
-        const el = e.target;
-        clearTimeout(this._rowWait.get(el));
-        if (e.isIntersecting) fill(el);
-        else if (el.firstChild) this._rowWait.set(el, setTimeout(() => { if (!el.isConnected) return; el.style.minHeight = `${el.offsetHeight}px`; el.innerHTML = ''; }, 1200));
-      }), { root, rootMargin: '500px 0px' });
-    }
-    fresh.forEach((el) => { el.dataset.w = '1'; this._rowIo.observe(el); });
-  }
-
-  async _fill(b, i, token) {
-    const limit = b.limit || this._config.per_shelf;
-    const results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));
-    if (token !== this._token) return;
-    const seen = new Set(); const items = [];
-    results.forEach((r) => (r || []).forEach((p) => { if (!seen.has(p.id) && !p.excluded) { seen.add(p.id); items.push(p); } }));
-    b.items = items.slice(0, b.limit || 16);
-    b.error = results.every((r) => r === null);
-    const section = this.shadowRoot.querySelector(`.board[data-board="${i}"]`);
-    if (section) section.innerHTML = this._boardHtml(b, i);
+// The card is one element in three files: this one (floor plan, departments, route, sheets, back),
+// market-catalog.js (whole assortment, device copy, crash trail) and market-rows.js (row by row).
+for (const part of [MarketCatalog, MarketRows]) {
+  for (const name of Object.getOwnPropertyNames(part.prototype)) {
+    if (name !== 'constructor') Object.defineProperty(PicnicMarketCard.prototype, name, Object.getOwnPropertyDescriptor(part.prototype, name));
   }
 }

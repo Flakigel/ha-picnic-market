@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- Fix: the check whether the browser keeps the scroll position by itself always said no, because the
+  card's style sheet constant hid `window.CSS`. Chrome and Android therefore corrected the position twice
+  when a shelf above you filled, which could make the department jump. Safari is unchanged.
+- The market card is split into three files (floor plan and navigation, whole assortment with device copy,
+  rows drawn on demand). No change in behaviour.
+
 ## 0.7.0
 
 - New license from this version on: all rights reserved. Free to install and use in your own home and to
