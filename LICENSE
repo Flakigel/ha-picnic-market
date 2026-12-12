@@ -1,21 +1,58 @@
-MIT License
+Picnic Market for Home Assistant – Lizenz / License
+Copyright (c) 2026 Flakigel. Alle Rechte vorbehalten. All rights reserved.
 
-Copyright (c) 2026 Flakigel
+Gilt ab Version 0.7.0. Versionen bis einschließlich 0.6.1 wurden unter der
+MIT-Lizenz veröffentlicht und bleiben für diese Versionen MIT-lizenziert
+(siehe LICENSE-MIT-bis-0.6.1).
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+DEUTSCH (maßgeblich)
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Software, Gestaltung (Grundriss, Regal-, Theken- und Kühlschrank-Optik,
+   Animationen), Texte und Bilder dieses Repositorys sind urheberrechtlich
+   geschützt. Rechteinhaber ist Flakigel.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Erlaubt ist ohne gesonderte Zustimmung:
+   a) die Installation und Nutzung im eigenen, privaten Haushalt, auch über
+      den Home-Assistant-Marketplace (HACS);
+   b) Änderungen für diesen eigenen, privaten Gebrauch;
+   c) das Ansehen des Quellcodes sowie das Forken auf GitHub, soweit die
+      Nutzungsbedingungen von GitHub das vorsehen, und das Einreichen von
+      Änderungsvorschlägen (Pull Requests) an dieses Repository.
+
+3. Nur mit vorheriger schriftlicher Zustimmung des Rechteinhabers erlaubt ist:
+   a) jede gewerbliche Nutzung, auch als Teil eines Produkts, einer
+      Dienstleistung, einer Installation für Kunden oder eines Abos;
+   b) Verkauf, Vermietung oder Weitergabe gegen Entgelt;
+   c) die Veröffentlichung oder Verbreitung von Kopien oder abgewandelten
+      Fassungen außerhalb von GitHub-Forks dieses Repositorys, etwa in anderen
+      Repositorys, Stores oder Download-Seiten;
+   d) die Übernahme der Gestaltung oder von Teilen des Codes in andere Werke.
+
+4. Urheber- und Herkunftsvermerke (Kopfzeile des Bundles, Versions- und
+   Herkunftskennung) dürfen nicht entfernt oder verändert werden.
+
+5. Mit Änderungsvorschlägen an dieses Repository räumt die einreichende
+   Person dem Rechteinhaber ein einfaches, zeitlich und räumlich
+   unbeschränktes Recht ein, den Beitrag unter dieser Lizenz und künftigen
+   Lizenzen des Projekts zu nutzen.
+
+6. Die Software wird ohne Gewähr bereitgestellt. Eine Haftung besteht nur bei
+   Vorsatz und grober Fahrlässigkeit sowie nach zwingenden gesetzlichen
+   Vorschriften.
+
+7. „Picnic“ ist eine Marke ihrer Inhaber. Dieses Projekt ist unabhängig und
+   steht in keiner geschäftlichen Verbindung zu Picnic.
+
+Anfragen zu Lizenzen: über die Issues dieses Repositorys.
+
+ENGLISH (summary; the German text prevails)
+
+Copyright (c) 2026 Flakigel. All rights reserved. From version 0.7.0 you may
+install and use this software in your own private household (also through the
+Home Assistant Marketplace/HACS), change it for that own use, read the source,
+fork it on GitHub as GitHub's terms allow and send pull requests. Any
+commercial use, selling, redistribution of copies or derived versions outside
+GitHub forks of this repository, and reuse of its design or code in other
+works need prior written permission. Copyright and origin notices must stay.
+Versions up to and including 0.6.1 remain under the MIT license. Provided
+without warranty.

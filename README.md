@@ -227,4 +227,8 @@ integration; Picnic may change it at any time.
 
 ## License
 
-[MIT](LICENSE) © Flakigel – made with ❤️ at home by René and Claude
+© 2026 Flakigel – all rights reserved, made with ❤️ at home.
+
+Free to install and use in your own home (also via the Marketplace/HACS) and to change for your own use.
+Commercial use, selling, redistributing copies and reusing the design need written permission – see [LICENSE](LICENSE).
+Versions up to 0.6.1 were published under [MIT](LICENSE-MIT-bis-0.6.1) and stay so.

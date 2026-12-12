@@ -1,4 +1,4 @@
-/*! Picnic Market for Home Assistant. (c) 2026 Flakigel, github.com/Flakigel/ha-picnic-market. Origin pm-95c3ba3f1ee9. */
+/*! Picnic Market for Home Assistant. (c) 2026 Flakigel, all rights reserved, see LICENSE, github.com/Flakigel/ha-picnic-market. Origin pm-95c3ba3f1ee9. */
 (() => {
   // frontend/src/departments.js
   var S = (en, de, terms) => ({ label: { en, de }, terms }), DEPARTMENTS = {
@@ -600,7 +600,7 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.6.1", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.7.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
