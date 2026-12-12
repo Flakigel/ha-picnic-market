@@ -5,7 +5,7 @@
   "description": "Dashboard cards of Picnic Market (market, search, pantry).",
   "license": "MIT",
   "scripts": {
-    "build": "esbuild frontend/src/index.js --bundle --format=iife --target=es2020 --legal-comments=none --minify-syntax --outfile=custom_components/picnic_market/frontend/picnic-market.js",
+    "build": "esbuild frontend/src/index.js --bundle --format=iife --target=es2020 --legal-comments=none \"--banner:js=/*! Picnic Market for Home Assistant. (c) 2026 Flakigel, github.com/Flakigel/ha-picnic-market. Origin pm-95c3ba3f1ee9. */\" --minify-syntax --outfile=custom_components/picnic_market/frontend/picnic-market.js",
     "watch": "npm run build -- --watch",
     "record": "node tests/frontend/record.mjs",
     "check": "node --check custom_components/picnic_market/frontend/picnic-market.js"

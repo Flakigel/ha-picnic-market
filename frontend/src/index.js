@@ -3,8 +3,8 @@ import { registerEditors } from './editors.js';
 import { PicnicMarketCard } from './market-card.js';
 import { PicnicPantryCard } from './pantry-card.js';
 import { PicnicSearchCard } from './search-card.js';
+import { COPYRIGHT, ORIGIN, VERSION } from './version.js';
 
-const VERSION = '0.1.1';
 
 const CARDS = [
   ['picnic-market-card', PicnicMarketCard, 'Picnic Market', 'The supermarket seen from above – tap a department, drag products into the cart.'],
@@ -22,5 +22,5 @@ CARDS.forEach(([type, , name, description]) => {
   }
 });
 
-console.info(`%c PICNIC MARKET %c ${VERSION} `, 'background:#2e7d32;color:#fff;border-radius:3px 0 0 3px;padding:2px 4px',
-  'background:#444;color:#fff;border-radius:0 3px 3px 0;padding:2px 4px');
+console.info(`%c PICNIC MARKET %c ${VERSION} %c ${COPYRIGHT} · ${ORIGIN}`, 'background:#2e7d32;color:#fff;border-radius:3px 0 0 3px;padding:2px 4px',
+  'background:#444;color:#fff;border-radius:0 3px 3px 0;padding:2px 4px', 'color:inherit');

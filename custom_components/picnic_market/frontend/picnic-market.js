@@ -1,3 +1,4 @@
+/*! Picnic Market for Home Assistant. (c) 2026 Flakigel, github.com/Flakigel/ha-picnic-market. Origin pm-95c3ba3f1ee9. */
 (() => {
   // frontend/src/departments.js
   var S = (en, de, terms) => ({ label: { en, de }, terms }), DEPARTMENTS = {
@@ -598,6 +599,9 @@
     }
   };
 
+  // frontend/src/version.js
+  var VERSION = "0.6.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
     let l = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
@@ -739,7 +743,7 @@
     }
     set hass(hass) {
       let first = !this._hass;
-      this._hass = hass, this.shadowRoot || (this.attachShadow({ mode: "open" }), this._build()), this._box.classList.toggle("dark", !!hass.themes?.darkMode), first || !this._hub ? (this._hub = hub(this._config.entry_id), this.isConnected && this._hub.attach(this, hass)) : this._hub.hass = hass, first && this._render();
+      this._hass = hass, this.shadowRoot || (this.attachShadow({ mode: "open" }), this._build()), this._box && !this._box.dataset.origin && (this._box.dataset.origin = ORIGIN, this._box.style.setProperty("--pm-origin", `'${ORIGIN}'`)), this._box.classList.toggle("dark", !!hass.themes?.darkMode), first || !this._hub ? (this._hub = hub(this._config.entry_id), this.isConnected && this._hub.attach(this, hass)) : this._hub.hass = hass, first && this._render();
     }
     get hass() {
       return this._hass;
@@ -837,6 +841,37 @@
     _stateChanged() {
       this._render();
     }
+  }, memoryStore = /* @__PURE__ */ new Map(), dbPromise = null, openDb = () => (dbPromise || (dbPromise = new Promise((resolve) => {
+    try {
+      let req = indexedDB.open("picnic-market", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("kv"), req.onsuccess = () => resolve(req.result), req.onerror = () => resolve(null), req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  })), dbPromise), deviceGet = async (key) => {
+    let db = await openDb();
+    return db ? new Promise((resolve) => {
+      try {
+        let req = db.transaction("kv").objectStore("kv").get(key);
+        req.onsuccess = () => resolve(req.result), req.onerror = () => resolve(void 0);
+      } catch {
+        resolve(void 0);
+      }
+    }) : memoryStore.get(key);
+  }, deviceSet = async (key, value) => {
+    let db = await openDb();
+    if (!db) {
+      memoryStore.set(key, value);
+      return;
+    }
+    await new Promise((resolve) => {
+      try {
+        let tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(value, key), tx.oncomplete = resolve, tx.onerror = resolve, tx.onabort = resolve;
+      } catch {
+        resolve();
+      }
+    });
   };
 
   // frontend/src/editors.js
@@ -1372,8 +1407,10 @@
     border-radius:0 8px 0 0; border:solid var(--up); border-width:0 7px; border-bottom:13px solid var(--plank);
     box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 9px 12px rgba(0,0,0,.2); scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
   .shelfrow.next { margin-top:3px; border-radius:0; }
-  .shelfrow.vrow { min-height:206px; box-sizing:border-box; }
-  .narrow .shelfrow.vrow { min-height:206px; }
+  /* rows that fit the width do not scroll sideways: no scroller, no layer of their own on a phone */
+  .shelfrow.w { overflow:hidden; -webkit-overflow-scrolling:auto; scroll-snap-type:none; }
+  .shelfrow.vrow, .shelfrow.ghost { min-height:206px; box-sizing:border-box; }
+  .ver { text-align:center; font-size:10px; opacity:.35; padding:2px 0 6px; }
   .board { filter:none; }
   /* cooling shelf: white enamel, light strip on top, cold air */
   .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
@@ -1402,7 +1439,7 @@
   .spacer { height:110px; }
   .narrow.in-aisle .search { display:none; }
   .narrow .search { flex:0 1 150px; }
-`, COUNTERS = ["meat", "fish", "cheese"], ROW_MAX = 14, ROWS_AT_ONCE = 3, PicnicMarketCard = class extends PicnicBaseCard {
+`, COUNTERS = ["meat", "fish", "cheese"], ANCHORS = typeof CSS < "u" && CSS.supports && CSS.supports("overflow-anchor", "auto"), ROW_MAX = 14, ROWS_AT_ONCE = 3, PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
       return { title: "", height: "calc(100dvh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
     }
@@ -1698,7 +1735,7 @@
     }
     // ------------------------------------------------------------------ views
     _showMarket() {
-      this._view = "market", this._nav = [], this._histSync(), this._token = (this._token || 0) + 1;
+      this._view = "market", this._trailReport(), this._trail(null), this._nav = [], this._histSync(), this._token = (this._token || 0) + 1;
       let $ = (id) => this.shadowRoot.getElementById(id);
       this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("back2").hidden = !0, $("next").hidden = !0, $("cart").hidden = !0, $("title").textContent = `\u{1F6D2} ${this._config.title || this.t("market")}`;
       let plan = floorPlan(this._narrow, this._hidden), st = this._state || {}, staples = {}, offers = {}, need = {}, route = this._route, stopsNow = route ? route.stops : [];
@@ -1755,7 +1792,7 @@
       let slotChip = slot && slotAt ? `<span class="slot${slot.soon ? " soon" : ""}" style="left:${slotAt[0]}%;top:${slotAt[1]}%">${esc(slot.text)}</span>` : "", stops = route ? [] : this._routeStops(), evening = this._hass.states?.["sun.sun"]?.state === "below_horizon";
       $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}${stops.length ? " has-route" : ""}"><div class="floor${evening ? " evening" : ""}">${cells}${signs}${doors}${walkers}${path}${slotChip}
       <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>\u{1F6D2}</span></span></div></div>
-      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}`, this._tick || (this._tick = setInterval(() => {
+      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._tick || (this._tick = setInterval(() => {
         let chip = this.shadowRoot.querySelector(".slot"), now = chip && this._view === "market" ? this._slot() : null;
         now && (chip.textContent = now.text, chip.classList.toggle("soon", now.soon));
       }, 3e4));
@@ -1779,6 +1816,7 @@
       if (id === "promo") return this._showPromo();
       let d = this._dept(id);
       if (!d) return;
+      this._trail("open", { v: VERSION, dept: id, sections: null, total: null, n: 0 });
       let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.location || "" }));
       missing.length && boards.push({ label: this.t("missing_here"), items: missing });
       let mine = new Set((this._favIds || {})[id] || []), favs = (this._state?.staples || []).filter((s) => s.pinned && (staples.includes(s) || mine.has(s.product_id)));
@@ -1845,7 +1883,7 @@
       }
       let sections = (st && st.sections || []).map((x, i) => ({ ...x, i, label: x.label || this._label(d) })).filter((x) => x.count);
       if (sections.length) {
-        this._all = { id, sections, total: st.total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
+        this._all = { id, sections, total: st.total, updated: st.updated, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
         <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allShelves();
         return;
       }
@@ -1918,13 +1956,13 @@
     // in small steps so a slow display stays responsive.
     // The old look: one shelf per category, shelf below shelf. A shelf is filled when it scrolls into reach.
     _allShelves() {
-      let a = this._all, token = this._token, body = this.shadowRoot.getElementById("allbody");
+      let a = this._all, token = this._token, sc = this.shadowRoot.getElementById("body"), body = this.shadowRoot.getElementById("allbody");
       a.data = {}, a.shown = /* @__PURE__ */ new Set(), a.wait = {};
-      let empty = (x) => `<div class="rail"><span>${esc(x.label || "")}</span></div><div class="shelfrow">${placeholderTiles()}</div>`;
-      a.empty = empty, body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-sec-i="${x.i}" style="min-height:${Math.min(900, 60 + Math.ceil(x.count / 5) * 190)}px">${empty(x)}</section>`).join(""), this._io && this._io.disconnect();
+      let per = Math.max(2, Math.floor(((sc.clientWidth || 360) - 30) / 122)), tall = (x) => 34 + Math.max(1, Math.ceil(x.count / per)) * 206, empty = (x) => `<div class="rail"><span>${esc(x.label || "")}</span></div><div class="shelfrow w ghost"></div>`;
+      body.innerHTML = a.sections.map((x) => `<section class="board" data-board="${100 + x.i}" data-sec-i="${x.i}" style="min-height:${tall(x)}px">${empty(x)}</section>`).join(""), this._io && this._io.disconnect();
       let boards = [...body.querySelectorAll("[data-sec-i]")];
       if (typeof IntersectionObserver > "u") {
-        boards.slice(0, 6).forEach((el) => this._allFill(a, +el.dataset.secI, el, token));
+        boards.slice(0, 4).forEach((el) => this._allFill(a, +el.dataset.secI, el, token));
         return;
       }
       this._io = new IntersectionObserver((entries) => entries.forEach((e) => {
@@ -1934,32 +1972,43 @@
         }, 120)) : a.shown.has(i) && (a.wait[i] = setTimeout(() => {
           token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, this._rowIo && el.querySelectorAll("[data-vrow]").forEach((r) => this._rowIo.unobserve(r)), el.innerHTML = empty(a.sections.find((x) => x.i === i)));
         }, 1500));
-      }), { root: this.shadowRoot.getElementById("body"), rootMargin: "900px 0px" }), boards.forEach((el) => this._io.observe(el)), this._allPreload(a, token);
+      }), { root: sc, rootMargin: "600px 0px" }), boards.forEach((el) => this._io.observe(el)), this._trail("shelves", { sections: a.sections.length, total: a.total });
     }
-    // The data of one shelf: asked once, then kept while the department is open.
+    // A whole department: read from the device if the copy there is the one Home Assistant has now,
+    // otherwise downloaded once in one piece and stored on the device. After that nothing is loaded while you browse.
+    _bundle(id, updated) {
+      this._bundles = this._bundles || /* @__PURE__ */ new Map();
+      let have = this._bundles.get(id);
+      if (have && have.updated === updated) return have.promise;
+      let promise = (async () => {
+        let key = `dept:${this._config.entry_id || ""}:${id}`, copy = null;
+        try {
+          copy = await deviceGet(key);
+        } catch {
+        }
+        if (copy && copy.updated === updated && Array.isArray(copy.sections)) return copy;
+        let fresh = await this._hub.call("catalog/all", { dept: id });
+        return !fresh || !Array.isArray(fresh.sections) || !fresh.sections.length ? null : (deviceSet(key, fresh), fresh);
+      })().catch(() => null);
+      this._bundles.set(id, { updated, promise });
+      for (let k of [...this._bundles.keys()].slice(0, -2)) this._bundles.delete(k);
+      return promise;
+    }
+    // The products of one shelf.
     _allData(a, i) {
       if (!a.data[i]) {
-        let meta = a.sections.find((x) => x.i === i), ask = a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i };
-        a.data[i] = this._hub.call("catalog/page", { ...ask, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p) => !p.excluded), () => (delete a.data[i], null));
+        let meta = a.sections.find((x) => x.i === i), hidden = new Set(this._state?.excluded || []), single = () => this._hub.call("catalog/page", { ...a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p) => !p.excluded), () => (delete a.data[i], null));
+        a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b) => b && b.sections[i] ? b.sections[i].products.filter((p) => !hidden.has(p.id)) : single());
       }
       return a.data[i];
-    }
-    // While you look at the first shelves, the lists of the others are fetched from Home Assistant one by one
-    // (lists only, no pictures), so every shelf is there the moment you reach it.
-    async _allPreload(a, token) {
-      await new Promise((r) => setTimeout(r, 900));
-      for (let x of a.sections) {
-        if (token !== this._token || this._all !== a) return;
-        a.data[x.i] || (await this._allData(a, x.i), await new Promise((r) => setTimeout(r, 60)));
-      }
     }
     async _allFill(a, i, el, token) {
       if (a.shown.has(i)) return;
       a.shown.add(i);
       let meta = a.sections.find((x) => x.i === i), items = await this._allData(a, i);
       if (token !== this._token || this._all !== a || !a.shown.has(i)) return;
-      let board = items ? { label: meta.label || "", items, wrap: !0 } : { label: meta.label || "", items: [], error: !0 };
-      el.innerHTML = this._boardHtml(board, 100 + i), el.style.minHeight = "";
+      let board = items ? { label: meta.label || "", items, wrap: !0 } : { label: meta.label || "", items: [], error: !0 }, sc = this.shadowRoot.getElementById("body"), before = el.offsetHeight, above = el.getBoundingClientRect().bottom < sc.getBoundingClientRect().top;
+      el.innerHTML = this._boardHtml(board, 100 + i), el.style.minHeight = "", above && !ANCHORS && (sc.scrollTop += el.offsetHeight - before), this._trail("filled", { n: a.shown.size });
     }
     // A sign above the shelves leads straight to its shelf.
     _allSection(i) {
@@ -1967,6 +2016,44 @@
     }
     _backLabel(text) {
       this.shadowRoot.getElementById("back").textContent = `\u2039 ${text}`, this.shadowRoot.getElementById("back2").setAttribute("aria-label", text);
+    }
+    // A note on the device about where in the market you are. It is removed when you come back to the market.
+    // If the page dies in a department (a phone that runs out of memory closes it without a word), the note
+    // is still there at the next start and is handed to Home Assistant, so the cause can be found.
+    _trail(step, extra) {
+      try {
+        let key = "picnic-market:trail";
+        if (step === null) {
+          localStorage.removeItem(key), this._trailNow = null;
+          return;
+        }
+        this._trailNow = { ...this._trailNow || {}, ...extra || {}, step, t: Date.now() }, localStorage.setItem(key, JSON.stringify(this._trailNow));
+      } catch {
+      }
+    }
+    _trailReport() {
+      try {
+        if (!this._trailRead) {
+          this._trailRead = !0;
+          let key = "picnic-market:trail", left2 = JSON.parse(localStorage.getItem(key) || "null");
+          localStorage.removeItem(key), left2 && Date.now() - left2.t < 3 * 24 * 36e5 && (this._left = left2);
+        }
+        if (!this._left || !this._hub || !this._state) return;
+        let left = this._left;
+        this._left = null, this._hub.call("client/log", { info: {
+          ...left,
+          lost: !0,
+          now: VERSION,
+          ago_s: Math.round((Date.now() - left.t) / 1e3),
+          ua: navigator.userAgent.slice(0, 160),
+          w: window.innerWidth,
+          h: window.innerHeight,
+          dpr: window.devicePixelRatio,
+          mem: navigator.deviceMemory || null
+        } }).catch(() => {
+        });
+      } catch {
+      }
     }
     // Once a day the card asks the integration to keep every department's catalogue fresh.
     _prepareCatalog(now = !1) {
@@ -1981,11 +2068,21 @@
       setTimeout(async () => {
         for (let id of Object.keys(DEPARTMENTS)) {
           let d = this._dept(id);
-          if (!(!d || this._hidden.includes(id)))
+          if (!d || this._hidden.includes(id)) continue;
+          let st;
+          try {
+            st = await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d), prepare: !0 });
+          } catch {
+            return;
+          }
+          if (st && st.state === "ready" && st.updated && !navigator.connection?.saveData && this._view === "market")
             try {
-              await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d), prepare: !0 });
+              let key2 = `dept:${this._config.entry_id || ""}:${id}`, copy = await deviceGet(key2);
+              if (!copy || copy.updated !== st.updated) {
+                let fresh = await this._hub.call("catalog/all", { dept: id });
+                fresh && fresh.sections && fresh.sections.length && await deviceSet(key2, fresh), await new Promise((r) => setTimeout(r, 400));
+              }
             } catch {
-              return;
             }
         }
       }, now ? 0 : 6e3);
@@ -2052,11 +2149,11 @@
       if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
       let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b.items.length / per), rows = [rail];
       if (count <= ROWS_AT_ONCE) {
-        for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
+        for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow w${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
         return rows;
       }
       this._rowMake = this._rowMake || {}, this._rowMake[key] = (k) => tiles(k * per, k * per + per);
-      for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
+      for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow w vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
       return rows;
     }
     // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
@@ -2546,7 +2643,7 @@
   };
 
   // frontend/src/index.js
-  var VERSION = "0.1.1", CARDS = [
+  var CARDS = [
     ["picnic-market-card", PicnicMarketCard, "Picnic Market", "The supermarket seen from above \u2013 tap a department, drag products into the cart."],
     ["picnic-search-card", PicnicSearchCard, "Picnic Search", "Search, matching offers and staples in one card."],
     ["picnic-pantry-card", PicnicPantryCard, "Picnic Pantry", "Fridge, freezer and cupboard with compartments \u2013 drag to move, sort out or reorder."]
@@ -2560,8 +2657,9 @@
     window.customCards.some((c) => c.type === type) || window.customCards.push({ type, name, description, preview: !0, documentationURL: "https://github.com/Flakigel/ha-picnic-market" });
   });
   console.info(
-    `%c PICNIC MARKET %c ${VERSION} `,
+    `%c PICNIC MARKET %c ${VERSION} %c ${COPYRIGHT} \xB7 ${ORIGIN}`,
     "background:#2e7d32;color:#fff;border-radius:3px 0 0 3px;padding:2px 4px",
-    "background:#444;color:#fff;border-radius:0 3px 3px 0;padding:2px 4px"
+    "background:#444;color:#fff;border-radius:0 3px 3px 0;padding:2px 4px",
+    "color:inherit"
   );
 })();

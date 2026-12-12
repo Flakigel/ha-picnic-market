@@ -122,6 +122,16 @@ class Catalog:
             )
         return out
 
+    def bundle(self, key: str) -> dict[str, Any] | None:
+        """A whole department in one piece, for cards that keep their own copy on the device."""
+        dept = self.depts.get(key)
+        if not dept:
+            return None
+        return {
+            "updated": dept["t"],
+            "sections": [{"label": s["label"], "products": s["products"]} for s in dept["sections"]],
+        }
+
     def ids(self, key: str) -> set[str]:
         """Every product of a department."""
         dept = self.depts.get(key) or {"sections": []}

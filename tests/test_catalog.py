@@ -157,3 +157,27 @@ async def test_nightly_rebuild_keeps_the_old_copy_when_picnic_is_silent(
     assert catalog.async_refresh_all() == 1
     await catalog._task
     assert not catalog.stale("dairy", SHELVES) and "tried" not in catalog.depts["dairy"]
+
+
+async def test_whole_department_in_one_call_and_card_reports(
+    hass: HomeAssistant, market_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    market.catalog.pause = 0
+    picnic_client._get.side_effect = pages
+    market.catalog_status("dairy", SHELVES)
+    await market.catalog._task
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "picnic_market/catalog/all", "dept": "dairy"})
+    bundle = await _result(client)
+    assert bundle["updated"] == market.catalog.status("dairy")["updated"]
+    assert [s["label"] for s in bundle["sections"]] == ["Frische Milch", "H-Milch", "Milch & Drinks"]
+    assert sum(len(s["products"]) for s in bundle["sections"]) == 4
+    await client.send_json_auto_id({"type": "picnic_market/catalog/all", "dept": "drinks"})
+    assert await _result(client) == {"updated": None, "sections": []}
+
+    await client.send_json_auto_id({"type": "picnic_market/client/log", "info": {"dept": "drinks", "step": "shelves"}})
+    await _result(client)
+    await client.send_json_auto_id({"type": "picnic_market/client/logs"})
+    logs = (await _result(client))["logs"]
+    assert len(logs) == 1 and "drinks" in logs[0]["info"]

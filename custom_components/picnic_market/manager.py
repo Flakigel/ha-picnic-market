@@ -7,6 +7,7 @@ from collections.abc import Callable
 import json
 import logging
 import re
+import time
 from typing import Any
 import uuid
 
@@ -187,6 +188,16 @@ class PicnicMarket:
         pinned = {s.get("product_id") for s in self.data["staples"] if s.get("pinned")} - {None}
         status["favourites"] = sorted(pinned & self.catalog.ids(key)) if pinned else []
         return status
+
+    def catalog_all(self, key: str) -> dict[str, Any]:
+        """The whole department at once; the card stores it on the device and asks again only after a rebuild."""
+        return self.catalog.bundle(key) or {"updated": None, "sections": []}
+
+    def client_log(self, info: dict[str, Any]) -> None:
+        """A card reports that it did not come back from a view (a phone killed the page, for instance)."""
+        text = json.dumps(info, ensure_ascii=False, default=str)[:1500]
+        self.client_logs = [*getattr(self, "client_logs", []), {"t": time.time(), "info": text}][-30:]
+        _LOGGER.warning("Card report: %s", text)
 
     def catalog_page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> dict[str, Any]:
         return {"products": self._flag(self.catalog.page(key, section, offset, limit, promo))}

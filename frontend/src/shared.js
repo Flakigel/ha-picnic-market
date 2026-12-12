@@ -1,6 +1,7 @@
 // Shared helpers for all Picnic Market cards: escaping, money, translations and the
 // one websocket subscription that every card on the page shares.
 import { STRINGS } from './i18n.js';
+import { ORIGIN } from './version.js';
 
 export const DOMAIN = 'picnic_market';
 
@@ -227,6 +228,7 @@ export class PicnicBaseCard extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     if (!this.shadowRoot) { this.attachShadow({ mode: 'open' }); this._build(); }
+    if (this._box && !this._box.dataset.origin) { this._box.dataset.origin = ORIGIN; this._box.style.setProperty('--pm-origin', `'${ORIGIN}'`); }
     this._box.classList.toggle('dark', !!hass.themes?.darkMode);
     if (first || !this._hub) { this._hub = hub(this._config.entry_id); if (this.isConnected) this._hub.attach(this, hass); }
     else this._hub.hass = hass;
@@ -331,3 +333,38 @@ export class PicnicBaseCard extends HTMLElement {
   _render() {}
   _stateChanged() { this._render(); }
 }
+
+
+// ---------------------------------------------------------------- device store
+// A small key/value store on the device (IndexedDB), used for whole departments so they are
+// downloaded once and then read from the phone. Without IndexedDB it only lasts while the page is open.
+const memoryStore = new Map();
+let dbPromise = null;
+const openDb = () => {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('picnic-market', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  return dbPromise;
+};
+export const deviceGet = async (key) => {
+  const db = await openDb();
+  if (!db) return memoryStore.get(key);
+  return new Promise((resolve) => {
+    try { const req = db.transaction('kv').objectStore('kv').get(key); req.onsuccess = () => resolve(req.result); req.onerror = () => resolve(undefined); } catch (e) { resolve(undefined); }
+  });
+};
+export const deviceSet = async (key, value) => {
+  const db = await openDb();
+  if (!db) { memoryStore.set(key, value); return; }
+  await new Promise((resolve) => {
+    try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(value, key); tx.oncomplete = resolve; tx.onerror = resolve; tx.onabort = resolve; } catch (e) { resolve(); }
+  });
+};
