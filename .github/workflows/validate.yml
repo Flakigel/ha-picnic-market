@@ -19,7 +19,9 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: brands
+          # license: since 0.7.0 the code is under the owner's own license ("all rights reserved"), which
+          # has no SPDX id. That only matters for the default HACS store; as a custom repository it installs as before.
+          ignore: brands license
 
   lint:
     runs-on: ubuntu-latest
