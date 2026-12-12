@@ -216,6 +216,11 @@ const mouseDrag = async (page, from, to) => {
     ok(most > 0 && most <= 180 && left <= 120, `big: scrolling through all of it never draws more than a few shelves (most ${most}, at the end ${left} of 1021 products)`);
     await bm.locator('.chip').nth(60).click(); await big.waitForTimeout(700);
     ok((await bm.locator('#allbody [data-board="160"] .p:not(.placeholder)').count()) === 13, 'big: a sign far down jumps straight to its filled shelf');
+    const topOf = () => bm.locator('#body').evaluate((b) => Math.round(b.querySelector('[data-board="160"]').getBoundingClientRect().top - b.getBoundingClientRect().top));
+    const t0 = await topOf();
+    for (let k = 0; k < 6; k++) { await bm.locator('#body').evaluate((b) => { b.scrollTop -= 1; b.scrollTop += 1; }); await big.waitForTimeout(400); }
+    const t1 = await topOf();
+    ok(Math.abs(t1 - t0) <= 4, `big: the shelf you jumped to stays where it is while shelves above fill (moved ${t1 - t0} px)`);
     await big.close();
   }
   {
