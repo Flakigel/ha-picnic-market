@@ -600,7 +600,7 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.6.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.6.1", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
@@ -737,7 +737,52 @@
         running--, pump();
       });
     }
-  }, PicnicBaseCard = class extends HTMLElement {
+  }, reported = /* @__PURE__ */ new Map(), reports = 0, fingerprint = (text) => {
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = (h << 5) + h + text.charCodeAt(i) >>> 0;
+    return h.toString(16).padStart(8, "0");
+  }, randomId = () => {
+    try {
+      return crypto.randomUUID();
+    } catch {
+      return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+  }, device = () => {
+    let ua = navigator.userAgent || "";
+    return `${/iPhone|iPad|iPod/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "?"}${/Home ?Assistant/i.test(ua) ? " HA-App" : ""} ${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio || 1}`;
+  }, clean = (value) => JSON.parse(JSON.stringify(value ?? {}, (k, v) => /token|passw|secret|auth|cookie/i.test(k) ? "***" : typeof v == "string" ? v.replace(/(access_token|authSig|token|password)=[^&\s"']+/gi, "$1=***").replace(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+/g, "***") : v)), report = (quelle, stufe, text, details = {}, art = "fehler") => {
+    try {
+      text = clean({ t: String(text || "").slice(0, 300) }).t;
+      let muster = fingerprint(`${quelle}|${text.replace(/\d+/g, "#")}`), now = Date.now();
+      if (now - (reported.get(muster) || 0) < 6e4 || reports >= 30) return;
+      reported.set(muster, now), reports++;
+      let target = [...hubs.values()].find((h) => h.hass);
+      if (!target) return;
+      let more = clean({ ...details, muster, ua: (navigator.userAgent || "").slice(0, 160), mem: navigator.deviceMemory || null });
+      JSON.stringify(more).length > 8e3 && (more = { muster, cut: JSON.stringify(more).slice(0, 7e3) }), target.call("client/log", { info: {
+        vertrag: "p1",
+        kennung: randomId(),
+        art,
+        stufe,
+        quelle: `picnic_market/${quelle}`,
+        text,
+        version: VERSION,
+        zeit: (/* @__PURE__ */ new Date()).toISOString(),
+        geraet: device(),
+        details: more
+      } }).catch(() => {
+      });
+    } catch {
+    }
+  }, OURS = /picnic-market/;
+  window.__picnicMarketReports || (window.__picnicMarketReports = !0, window.addEventListener("error", (e) => {
+    let stack = String(e.error?.stack || "");
+    !OURS.test(e.filename || "") && !OURS.test(stack) || report("karte", "fehler", e.message || String(e.error), { where: `${(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno}:${e.colno}`, stack: stack.slice(0, 600) });
+  }), window.addEventListener("unhandledrejection", (e) => {
+    let stack = String(e.reason?.stack || "");
+    OURS.test(stack) && report("karte", "fehler", e.reason?.message || String(e.reason), { promise: !0, stack: stack.slice(0, 600) });
+  }));
+  var PicnicBaseCard = class extends HTMLElement {
     setConfig(config) {
       this._config = { ...this.constructor.defaults(), ...config || {} }, this.shadowRoot && this._render();
     }
@@ -759,7 +804,7 @@
       this._state = state, this._stateChanged(previous, state);
     }
     picnicError(err) {
-      /unknown command|not_loaded/i.test(err?.code || err?.message || "") && (this._missing = !0), this._render();
+      /unknown command|not_loaded/i.test(err?.code || err?.message || "") ? this._missing = !0 : report(this.localName.replace(/^picnic-|-card$/g, ""), "warnung", `Verbindung: ${err?.code || ""} ${err?.message || err}`.trim()), this._render();
     }
     t(key, vars) {
       return t(this._hass, key, vars);
@@ -2040,18 +2085,12 @@
         }
         if (!this._left || !this._hub || !this._state) return;
         let left = this._left;
-        this._left = null, this._hub.call("client/log", { info: {
-          ...left,
-          lost: !0,
-          now: VERSION,
-          ago_s: Math.round((Date.now() - left.t) / 1e3),
-          ua: navigator.userAgent.slice(0, 160),
-          w: window.innerWidth,
-          h: window.innerHeight,
-          dpr: window.devicePixelRatio,
-          mem: navigator.deviceMemory || null
-        } }).catch(() => {
-        });
+        this._left = null, report(
+          "market",
+          "fehler",
+          `Seite beendet in Abteilung ${left.dept || "?"} (Schritt ${left.step})`,
+          { ...left, lost: !0, ago_s: Math.round((Date.now() - left.t) / 1e3) }
+        );
       } catch {
       }
     }
@@ -2197,25 +2236,39 @@
   .head .tools { display:flex; gap:6px; flex:0 0 auto; }
   .iconbtn { border:none; width:40px; height:40px; border-radius:12px; background:rgba(0,0,0,.07); cursor:pointer; font-size:19px; }
   .box.dark .iconbtn { background:rgba(255,255,255,.1); }
-  .filters { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
-  .filters .chip.alert { border-color:#e65100; color:#e65100; }
+  .filters { display:flex; gap:6px; padding:10px 12px 0; flex-wrap:wrap; }
+  /* signs like the ones above the shelves in the market */
+  .filters .chip { border:none; border-radius:6px 6px 0 0; padding:7px 12px; font-weight:700; font-size:13px; background:rgba(0,0,0,.1); color:inherit; box-shadow:0 2px 0 rgba(0,0,0,.18); }
+  .box.dark .filters .chip { background:rgba(255,255,255,.12); }
+  .filters .chip.on { background:#f4c430; color:#2b2b2b; }
+  .filters .chip.alert { background:#ffe0cc; color:#c43e00; }
   .filters .chip.alert.on { background:#e65100; color:#fff; }
-  .rooms { display:flex; flex-direction:column; gap:18px; padding:12px 12px 128px; }
-  .cab { position:relative; border-radius:18px; padding:30px 10px 10px; box-shadow:0 8px 18px rgba(0,0,0,.18);
-    background:linear-gradient(180deg, #d9d4ca, #c9c2b5); border:3px solid #a39887; }
-  .cab::before { content:attr(data-name); position:absolute; top:6px; left:14px; font-weight:800; font-size:14px; letter-spacing:.02em; opacity:.85; }
-  .cab.fridge { background:linear-gradient(180deg, #f4f7f9, #dfe7ec); border-color:#b8c4cc; }
-  .cab.freezer { background:linear-gradient(180deg, #e7f3fb, #c9e0ef); border-color:#9fbfd4; }
-  .box.dark .cab { filter:brightness(.92); color:#222; }
+  .rooms { display:flex; flex-direction:column; gap:26px; padding:14px 12px 128px; }
+  /* A cupboard is built like a shelf unit in the market: a sign on top, uprights left and right, boards with a front edge. */
+  .cab { --up:#8a6a43; --plank:#b08a5c; --edge:#7b5d3c; --sign:#f4c430; --signink:#2b2b2b;
+    position:relative; margin-top:24px; padding:12px 10px 10px; border:solid var(--up); border-width:0 7px 9px; border-radius:0 8px 6px 6px;
+    background:linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,0) 12px), repeating-linear-gradient(90deg, rgba(90,60,20,.07) 0 2px, transparent 2px 66px), linear-gradient(180deg, rgba(190,150,95,.14), rgba(150,105,55,.26));
+    box-shadow:0 9px 14px rgba(0,0,0,.2); }
+  .cab::before { content:attr(data-name); position:absolute; top:-24px; left:-7px; height:24px; box-sizing:border-box; padding:3px 12px; font-weight:700; font-size:13px;
+    background:var(--sign); color:var(--signink); border-radius:6px 6px 0 0; }
+  /* fridge: white enamel, light strip on top, glass boards */
+  .cab.fridge { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --sign:#cfe9f7; border-radius:0 14px 10px 10px;
+    background:linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,0) 10px), repeating-linear-gradient(180deg, rgba(255,255,255,.12) 0 1px, transparent 1px 9px), linear-gradient(180deg, rgba(150,210,245,.18), rgba(90,170,225,.32)); }
+  /* freezer: dark frame, frosted drawers */
+  .cab.freezer { --up:#2f6f9c; --plank:#2f6f9c; --edge:#1a4566; --sign:#cfe9f7; border-radius:0 10px 8px 8px;
+    background:linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0) 12px), radial-gradient(circle, rgba(255,255,255,.5) 0 1px, transparent 2px) 0 0/23px 19px, linear-gradient(180deg, rgba(200,235,250,.38), rgba(120,190,230,.46)); }
   .inside { display:flex; gap:10px; align-items:stretch; }
-  .main { flex:1; display:flex; flex-direction:column; gap:8px; min-width:0; }
-  .doorcol { flex:0 0 31%; display:flex; flex-direction:column; gap:8px; border-left:3px dashed rgba(0,0,0,.12); padding-left:8px; }
-  .comp { position:relative; border-radius:10px; min-height:84px; padding:22px 8px 8px; background:rgba(255,255,255,.55); transition:box-shadow .15s ease, transform .15s ease;
-    box-shadow:inset 0 -6px 0 rgba(0,0,0,.08); }
-  .cab.fridge .comp { background:rgba(255,255,255,.8); box-shadow:inset 0 -5px 0 rgba(120,170,200,.35); }
-  .cab.freezer .comp { background:rgba(255,255,255,.65); box-shadow:inset 0 -5px 0 rgba(90,150,200,.35); }
-  .comp .label { position:absolute; top:4px; left:10px; font-size:11px; font-weight:700; opacity:.65; text-transform:uppercase; letter-spacing:.05em; }
-  .comp.unsorted { background:repeating-linear-gradient(135deg, rgba(0,0,0,.03) 0 10px, rgba(0,0,0,.06) 10px 20px); }
+  .main { flex:1; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .doorcol { flex:0 0 31%; display:flex; flex-direction:column; gap:10px; border-left:5px solid var(--up); padding-left:9px; box-shadow:-2px 0 0 rgba(0,0,0,.08); }
+  .comp { position:relative; min-height:88px; padding:24px 8px 8px; transition:box-shadow .15s ease, transform .15s ease;
+    border-bottom:11px solid var(--plank); box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 7px 9px rgba(0,0,0,.14); }
+  .cab.fridge .comp { border-bottom-width:6px; border-bottom-color:rgba(190,225,245,.95); background:linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.08));
+    box-shadow:inset 0 -1px 0 rgba(255,255,255,.9), 0 2px 0 var(--edge), 0 6px 8px rgba(40,100,150,.14); }
+  .cab.freezer .comp { border:2px solid rgba(255,255,255,.75); border-bottom:9px solid var(--plank); border-radius:8px 8px 3px 3px; background:linear-gradient(118deg, rgba(255,255,255,.3) 0 30%, rgba(255,255,255,.12) 30% 100%);
+    box-shadow:0 3px 0 var(--edge), 0 7px 9px rgba(0,0,0,.14); }
+  .cab.freezer .comp::after { content:''; position:absolute; top:7px; right:12px; width:46px; height:7px; border-radius:4px; background:rgba(255,255,255,.85); box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .comp .label { position:absolute; top:3px; left:8px; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; background:rgba(255,255,255,.82); color:#333; padding:1px 7px; border-radius:4px; }
+  .comp.unsorted { background:repeating-linear-gradient(135deg, rgba(0,0,0,.03) 0 10px, rgba(0,0,0,.07) 10px 20px) !important; }
   .comp.drop-hover { transform:none !important; box-shadow:0 0 0 4px var(--primary-color,#03a9f4) !important; }
   .items { display:flex; flex-wrap:wrap; gap:8px; }
   .it { position:relative; width:76px; display:flex; flex-direction:column; align-items:center; cursor:grab; -webkit-user-select:none; user-select:none;

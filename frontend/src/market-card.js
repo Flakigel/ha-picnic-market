@@ -2,7 +2,7 @@
 // hold it and drag it into the cart.
 import { DEPARTMENTS, aisleOf, departmentOf, floorPlan } from './departments.js';
 import { DragController, flyTo } from './drag.js';
-import { PicnicBaseCard, deviceGet, deviceSet, esc, lang } from './shared.js';
+import { PicnicBaseCard, deviceGet, deviceSet, esc, lang, report } from './shared.js';
 import { VERSION } from './version.js';
 import { BASE_CSS, placeholderTiles, tileHtml, noSmallPictures } from './styles.js';
 
@@ -958,8 +958,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
       }
       if (!this._left || !this._hub || !this._state) return;
       const left = this._left; this._left = null;
-      this._hub.call('client/log', { info: { ...left, lost: true, now: VERSION, ago_s: Math.round((Date.now() - left.t) / 1000),
-        ua: navigator.userAgent.slice(0, 160), w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio, mem: navigator.deviceMemory || null } }).catch(() => {});
+      report('market', 'fehler', `Seite beendet in Abteilung ${left.dept || '?'} (Schritt ${left.step})`,
+        { ...left, lost: true, ago_s: Math.round((Date.now() - left.t) / 1000) });
     } catch (e) { /* nothing to report */ }
   }
 

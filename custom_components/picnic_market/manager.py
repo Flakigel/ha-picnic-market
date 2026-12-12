@@ -194,10 +194,26 @@ class PicnicMarket:
         return self.catalog.bundle(key) or {"updated": None, "sections": []}
 
     def client_log(self, info: dict[str, Any]) -> None:
-        """A card reports that it did not come back from a view (a phone killed the page, for instance)."""
-        text = json.dumps(info, ensure_ascii=False, default=str)[:1500]
+        """A card reports a problem (script error, lost connection, a page the phone killed).
+
+        The report is kept for a look afterwards, written to the log and sent as the event
+        ``picnic_market_report``, so a central log service can collect it.
+        """
+        text = json.dumps(info, ensure_ascii=False, default=str)[:8000]
         self.client_logs = [*getattr(self, "client_logs", []), {"t": time.time(), "info": text}][-30:]
-        _LOGGER.warning("Card report: %s", text)
+        level = {"fehler": logging.ERROR, "kritisch": logging.ERROR, "info": logging.INFO}.get(
+            str(info.get("stufe")), logging.WARNING
+        )
+        _LOGGER.log(level, "Card report: %s", text)
+        fields = ("vertrag", "kennung", "art", "stufe", "quelle", "text", "version", "zeit", "geraet")
+        self.hass.bus.async_fire(
+            f"{DOMAIN}_report",
+            {
+                "entry_id": self.entry.entry_id,
+                **{k: str(info[k])[:300] for k in fields if k in info},
+                "details": json.dumps(info.get("details", {}), ensure_ascii=False, default=str)[:8000],
+            },
+        )
 
     def catalog_page(self, key: str, section: int, offset: int, limit: int, promo: bool = False) -> dict[str, Any]:
         return {"products": self._flag(self.catalog.page(key, section, offset, limit, promo))}

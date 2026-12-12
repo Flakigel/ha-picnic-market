@@ -6,7 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.picnic_market.parsing import parse_category
@@ -176,8 +176,16 @@ async def test_whole_department_in_one_call_and_card_reports(
     await client.send_json_auto_id({"type": "picnic_market/catalog/all", "dept": "drinks"})
     assert await _result(client) == {"updated": None, "sections": []}
 
-    await client.send_json_auto_id({"type": "picnic_market/client/log", "info": {"dept": "drinks", "step": "shelves"}})
+    events = async_capture_events(hass, "picnic_market_report")
+    await client.send_json_auto_id(
+        {
+            "type": "picnic_market/client/log",
+            "info": {"quelle": "picnic_market/market", "stufe": "fehler", "text": "x", "details": {"dept": "drinks"}},
+        }
+    )
     await _result(client)
+    await hass.async_block_till_done()
+    assert events[0].data["stufe"] == "fehler" and "drinks" in events[0].data["details"]
     await client.send_json_auto_id({"type": "picnic_market/client/logs"})
     logs = (await _result(client))["logs"]
     assert len(logs) == 1 and "drinks" in logs[0]["info"]

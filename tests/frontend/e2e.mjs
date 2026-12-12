@@ -252,10 +252,15 @@ const mouseDrag = async (page, from, to) => {
     m = await visit();
     ok((await calls(pg, 'picnic_market/catalog/all')).length === 0 && (await m.locator('#allbody .p').count()) > 0, 'device: the second visit reads it from the phone');
     const report = (await calls(pg, 'picnic_market/client/log'))[0];
-    ok(report && report.info.lost && report.info.dept === 'drinks' && report.info.sections === 69 && !!report.info.v, 'device: a page that died in a department is reported to Home Assistant at the next start');
+    ok(report && report.info.stufe === 'fehler' && report.info.quelle === 'picnic_market/market' && !!report.info.kennung && !!report.info.zeit && report.info.details.lost && report.info.details.dept === 'drinks' && report.info.details.sections === 69 && !!report.info.version, 'device: a page that died in a department is reported to Home Assistant at the next start');
     await m.locator('#back').tap(); await pg.waitForTimeout(300);
     await pg.goto(demo('?cards=market&h=640px')); await pg.waitForTimeout(600);
     ok((await calls(pg, 'picnic_market/client/log')).length === 0, 'device: coming back to the market the normal way reports nothing');
+    // (A real error cannot be used here: pages opened from a file hide where a script error came from.)
+    await pg.evaluate(() => { for (let i = 0; i < 2; i++) window.dispatchEvent(new ErrorEvent('error', { message: 'Test: boom 12', filename: 'https://ha.example/picnic_market/picnic-market.js?v=1', lineno: 7, colno: 3 })); window.dispatchEvent(new ErrorEvent('error', { message: 'Somebody else', filename: 'https://ha.example/other.js' })); });
+    await pg.waitForTimeout(300);
+    const errs = (await calls(pg, 'picnic_market/client/log')).filter((c) => c.info.quelle === 'picnic_market/karte');
+    ok(errs.length === 1 && errs[0].info.stufe === 'fehler' && errs[0].info.vertrag === 'p1' && errs[0].info.art === 'fehler' && errs[0].info.text.length > 5, 'report: the same script error is reported once, not in a flood');
     const manifest = JSON.parse(fs.readFileSync(`${root}/custom_components/picnic_market/manifest.json`, 'utf8'));
     ok((await pg.locator('#market').locator('.ver').textContent()) === `v${manifest.version}`, 'device: the market shows the version of the integration');
     await ctx.close();
