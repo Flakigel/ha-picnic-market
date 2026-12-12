@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+- Pantry card in the look of the market: fridge, freezer and cupboards are built like the shelves and
+  counters there – signs on top, boards under every compartment, glass boards and a door column in the
+  fridge, frosted drawers in the freezer. The filters are shelf signs.
+- Error reports from all three cards: script errors, failed connections and pages a phone ended are handed
+  to Home Assistant (log, the last 30 via `picnic_market/client/logs`, and the event
+  `picnic_market_report`). Each kind of problem is reported once per page, at most twelve a page.
+
 ## 0.6.0
 
 - **Phones:** a department with many categories no longer stands there as dozens of animated placeholder

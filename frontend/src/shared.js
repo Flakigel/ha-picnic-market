@@ -1,7 +1,7 @@
 // Shared helpers for all Picnic Market cards: escaping, money, translations and the
 // one websocket subscription that every card on the page shares.
 import { STRINGS } from './i18n.js';
-import { ORIGIN } from './version.js';
+import { ORIGIN, VERSION } from './version.js';
 
 export const DOMAIN = 'picnic_market';
 
@@ -216,6 +216,59 @@ const pump = () => {
   }
 };
 
+// ---------------------------------------------------------------- error reports
+// What goes wrong in a card is handed to Home Assistant, so it can be traced afterwards instead of
+// vanishing with the page. Field names follow the house-wide log format "p1" (quelle, stufe, text,
+// version, zeit, geraet, details, kennung), so a central log service can take the reports as they are.
+const reported = new Map();
+let reports = 0;
+const fingerprint = (text) => {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
+const randomId = () => {
+  try { return crypto.randomUUID(); } catch (e) { return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`; }
+};
+const device = () => {
+  const ua = navigator.userAgent || '';
+  const kind = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '?';
+  return `${kind}${/Home ?Assistant/i.test(ua) ? ' HA-App' : ''} ${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio || 1}`;
+};
+// Nothing secret belongs in a report: tokens and long keys in texts are blanked.
+const clean = (value) => JSON.parse(JSON.stringify(value ?? {}, (k, v) => (/token|passw|secret|auth|cookie/i.test(k) ? '***'
+  : typeof v === 'string' ? v.replace(/(access_token|authSig|token|password)=[^&\s"']+/gi, '$1=***').replace(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+/g, '***') : v)));
+/** The same problem is reported at most once a minute and 30 reports a page – a loop must not flood the log. */
+export const report = (quelle, stufe, text, details = {}, art = 'fehler') => {
+  try {
+    text = clean({ t: String(text || '').slice(0, 300) }).t;
+    const muster = fingerprint(`${quelle}|${text.replace(/\d+/g, '#')}`);
+    const now = Date.now();
+    if (now - (reported.get(muster) || 0) < 60e3 || reports >= 30) return;
+    reported.set(muster, now); reports++;
+    const target = [...hubs.values()].find((h) => h.hass);
+    if (!target) return;
+    let more = clean({ ...details, muster, ua: (navigator.userAgent || '').slice(0, 160), mem: navigator.deviceMemory || null });
+    if (JSON.stringify(more).length > 8000) more = { muster, cut: JSON.stringify(more).slice(0, 7000) };
+    target.call('client/log', { info: { vertrag: 'p1', kennung: randomId(), art, stufe, quelle: `picnic_market/${quelle}`, text, version: VERSION,
+      zeit: new Date().toISOString(), geraet: device(), details: more } }).catch(() => {});
+  } catch (e) { /* reporting must never break a card */ }
+};
+const OURS = /picnic-market/;
+if (!window.__picnicMarketReports) {
+  window.__picnicMarketReports = true;
+  window.addEventListener('error', (e) => {
+    const stack = String(e.error?.stack || '');
+    if (!OURS.test(e.filename || '') && !OURS.test(stack)) return;
+    report('karte', 'fehler', e.message || String(e.error), { where: `${(e.filename || '').split('/').pop().split('?')[0]}:${e.lineno}:${e.colno}`, stack: stack.slice(0, 600) });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const stack = String(e.reason?.stack || '');
+    if (!OURS.test(stack)) return;
+    report('karte', 'fehler', e.reason?.message || String(e.reason), { promise: true, stack: stack.slice(0, 600) });
+  });
+}
+
 // ---------------------------------------------------------------- base class
 /** Common lifecycle: shadow root, hub attach/detach, theme, toast and bottom sheet. */
 export class PicnicBaseCard extends HTMLElement {
@@ -248,6 +301,7 @@ export class PicnicBaseCard extends HTMLElement {
 
   picnicError(err) {
     if (/unknown command|not_loaded/i.test(err?.code || err?.message || '')) this._missing = true;
+    else report(this.localName.replace(/^picnic-|-card$/g, ''), 'warnung', `Verbindung: ${err?.code || ''} ${err?.message || err}`.trim());
     this._render();
   }
 
