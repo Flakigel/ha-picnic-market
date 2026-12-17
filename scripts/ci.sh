@@ -29,10 +29,23 @@ PY
   export PATH="$work:$PATH"
 fi
 
-uv venv --python 3.14 "$work/venv"
+# Daidalos preloads multiple toolchains in the shared Ubuntu image. Pick the
+# newest patch release of the requested major/minor, without setup actions.
+cache=${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}
+python_bin=$(find "$cache/Python" -path '*/3.14.*/x64/bin/python' -print 2>/dev/null | sort -V | tail -1 || true)
+node_bin=$(find "$cache/node" -path '*/24.*/x64/bin/node' -print 2>/dev/null | sort -V | tail -1 || true)
+packages=(pytest-homeassistant-custom-component==0.13.375 ruff==0.17.7)
+if [[ -x "$node_bin" ]]; then
+  export PATH="${node_bin%/*}:$PATH"
+else
+  packages+=(nodejs-wheel==24.19.0)
+fi
+uv venv --python "${python_bin:-3.14}" "$work/venv"
 export VIRTUAL_ENV="$work/venv"
 export PATH="$VIRTUAL_ENV/bin:$PATH"
-uv pip install --python "$VIRTUAL_ENV/bin/python" pytest-homeassistant-custom-component==0.13.375 ruff==0.17.7 nodejs-wheel==24.19.0
+python --version
+uv pip install --python "$VIRTUAL_ENV/bin/python" "${packages[@]}"
+node --version
 # Keep the versions selected by Home Assistant for shared libraries.
 uv pip install --python "$VIRTUAL_ENV/bin/python" --no-deps python-picnic-api2==2.0.4
 python scripts/translations.py
