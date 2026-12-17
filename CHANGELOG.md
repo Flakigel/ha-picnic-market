@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+- Enter through sliding doors and browse three illustrated aisles. Swipe or use the arrows.
+  The map keeps all departments, offers, wishes, recipes and the shopping route together.
+  Set `start_in_3d: false` to open the map first. Both views respect reduced motion.
+- Glass counters, produce stands, shelves and the cart use local artwork. No new dependencies.
+- Viewport-sized panels account for the dashboard header and bottom safe area. Offer labels
+  stay inside the counters and the route stays accessible after rotating the phone.
+
 ## 0.10.0
 
 - New illuminated fridge, door shelves, separate drawers and 19 local product illustrations.

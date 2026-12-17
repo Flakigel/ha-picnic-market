@@ -67,7 +67,7 @@ async function check(width, lang, colorScheme, sidebar = false) {
   page.on('console', (m) => { if (m.type() === 'error') fail(m.text()); });
   try {
     const dark = colorScheme === 'dark';
-    await page.goto(`${demo}?cards=market&lang=${lang}${dark ? '&dark' : ''}`);
+    await page.goto(`${demo}?cards=market&map&lang=${lang}${dark ? '&dark' : ''}`);
     const market = page.locator('#market');
     if (sidebar) {
       await page.addStyleTag({ content: '#wrap { max-width:320px }' });
@@ -105,6 +105,88 @@ async function check(width, lang, colorScheme, sidebar = false) {
   }
 }
 
+// The HA toolbar plus the iOS status bar occupy more than the configured 56px.
+async function checkPanel(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true, offline: true, reducedMotion: 'reduce' });
+  page.on('pageerror', (error) => errors.push(`mobile ${width}: ${error}`));
+  try {
+    await page.goto(`${demo}?cards=market&map&lang=de&h=calc(100vh%20-%2056px)`);
+    await page.addStyleTag({ content: 'body::before { content:""; display:block; height:103px } #wrap { margin:0; padding:0; --safe-area-inset-bottom:34px }' });
+    const market = page.locator('#market');
+    await market.locator('.routebtn').waitFor();
+    await market.evaluate((card) => {
+      const state = card._state;
+      card.picnicState({ ...state, pantry: [...state.pantry, { name: 'Gouda', status: 'low' }] });
+      window.dispatchEvent(new Event('resize'));
+    });
+    // Scroll all the way down in landscape before returning to portrait.
+    for (const phase of width === 390 ? ['portrait', 'landscape', 'restored'] : ['portrait']) {
+      if (phase !== 'portrait') await page.setViewportSize(phase === 'landscape' ? { width: height, height: width } : { width, height });
+      const issues = await market.evaluate(async (card) => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const issues = [];
+        const root = card.shadowRoot;
+        const body = root.querySelector('#body');
+        const rect = (selector) => root.querySelector(selector).getBoundingClientRect();
+        const inside = (selector, outer) => {
+          const r = rect(selector);
+          if (!r.width || !r.height || r.top < outer.top - 1 || r.bottom > outer.bottom + 1
+            || r.left < outer.left - 1 || r.right > outer.right + 1) issues.push(`${selector} clipped or outside its bounds`);
+        };
+        if (rect('#box').top < 103 || rect('#box').bottom > innerHeight - 34 + 1) issues.push('panel outside safe area');
+        inside('#body', rect('#box'));
+        if (innerHeight > innerWidth) {
+          for (const id of ['meat', 'fish', 'cheese']) inside(`[data-dept="${id}"]`, rect('#body'));
+          for (const badge of ['.b-need', '.b-red']) inside(`[data-dept="cheese"] ${badge}`, rect('[data-dept="cheese"]'));
+        }
+        if (innerHeight >= 844) {
+          if (body.scrollHeight > body.clientHeight + 1) issues.push('unexpected vertical scroll');
+        } else body.scrollTop = body.scrollHeight;
+        inside('.routebtn', rect('#body'));
+        return issues;
+      });
+      issues.forEach((issue) => errors.push(`mobile ${width}×${height} ${phase}: ${issue}`));
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkTour() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, offline: true, reducedMotion: 'reduce' });
+  page.on('pageerror', (error) => errors.push(`tour: ${error}`));
+  try {
+    await page.goto(`${demo}?cards=market&lang=de&h=calc(100vh%20-%2056px)`);
+    const market = page.locator('#market');
+    const departments = (view) => market.locator(`${view} .dept[data-dept]:not(.promo):visible`).evaluateAll((els) => els.map((el) => el.dataset.dept));
+    await market.locator('.tour .checkout').waitFor();
+    assert.equal(await market.locator('.plan.live').count(), 0, 'respect reduced motion on first entry');
+    const seen = new Set();
+    for (let aisle = 0; aisle < 3; aisle++) {
+      if (aisle) await market.locator('[data-turn="1"]').tap();
+      await market.locator('.tour .dept[data-dept]').first().waitFor();
+      await market.locator('.checkout').waitFor();
+      await market.locator('.routebtn').waitFor();
+      for (const id of await departments('.tour')) seen.add(id);
+    }
+    assert.equal(seen.size, 17, 'tour must cover all departments');
+    for (let i = 0; i < 2; i++) await market.locator('[data-turn="-1"]').tap();
+    await market.locator('.tour [data-dept="meat"]').tap();
+    await market.locator('#title').filter({ hasText: /Fleisch/ }).waitFor();
+    await market.locator('#back').tap();
+    await market.locator('.tour [data-dept="meat"]').waitFor();
+    await market.locator('.viewbtn').tap();
+    await market.locator('.floor .checkout').waitFor();
+    assert.deepEqual(new Set(await departments('.floor')), seen, 'overview and tour departments must match');
+    await market.locator('.viewbtn').tap();
+    await market.locator('.tour .checkout').waitFor();
+    await market.locator('.routebtn').tap();
+    await market.locator('#title').filter({ hasText: /Gemüse/ }).waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   for (const lang of ['de', 'en']) {
     for (const mode of ['light', 'dark']) {
@@ -112,8 +194,10 @@ try {
       await check(1100, lang, mode, true);
     }
   }
+  for (const [width, height] of [[390, 844], [430, 932], [375, 667]]) await checkPanel(width, height);
+  await checkTour();
   assert.equal(errors.length, 0, errors.join('\n'));
-  console.log('✔ market layout and keyboard checkout in all 28 configurations');
+  console.log('✔ 28 market layouts with keyboard checkout, 3 mobile panels, rotation and aisle tour');
 } finally {
   await browser.close();
 }

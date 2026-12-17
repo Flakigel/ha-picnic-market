@@ -30,12 +30,15 @@ class BaseEditor extends HTMLElement {
 const ENTRY = { name: 'entry_id', label_key: 'ed_entry', selector: { config_entry: { integration: 'picnic_market' } } };
 
 class MarketEditor extends BaseEditor {
+  setConfig(config) { super.setConfig({ start_in_3d: true, ...config }); }
+
   _schema() {
     const l = lang(this._hass);
     return [
       { name: 'title', label_key: 'ed_title', selector: { text: {} } },
       { name: 'height', label_key: 'ed_height', selector: { text: {} } },
       { name: 'per_shelf', label_key: 'ed_per_shelf', selector: { number: { min: 2, max: 20, mode: 'box' } } },
+      { name: 'start_in_3d', label_key: 'ed_3d', selector: { boolean: {} } },
       { name: 'animations', label_key: 'ed_animations', selector: { boolean: {} } },
       { name: 'budget', label_key: 'ed_budget', selector: { text: {} } },
       { name: 'wish_mode', label_key: 'ed_wish_mode', selector: { boolean: {} } },

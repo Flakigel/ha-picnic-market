@@ -34,7 +34,7 @@ Ideas, issues and pull requests are very welcome.
 
 | | |
 |---|---|
-| 🏪 **Market card** | The store from above as a real floor plan: walls, numbered aisles, cooling counters, checkouts. A yellow mark shows where your pantry is running low. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
+| 🏪 **Market card** | The 3D tour opens at the fresh food counter. Swipe sideways or use the arrows to switch aisles. Tap **Map** for all 17 departments, offers, wishes and recipes. A yellow mark shows where your pantry is running low. Tap a department to stand in front of its shelves – filled with real Picnic products, prices and offers. Tap a product or **hold and drag it into the cart**. |
 | 📦 **Whole assortment** | Every department shows everything Picnic sells there, sorted by category. Home Assistant collects it in the background and rebuilds it every night, so the card never waits for Picnic. |
 | ❤️ **Favourites & all offers** | A heart on every product puts it on your favourites shelf, also on top of its department; "For you" also lists every current offer, department by department. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
@@ -101,6 +101,7 @@ title: Our market                  # optional
 height: calc(100vh - 120px)        # optional, CSS
 hidden: [pets, household]          # optional: departments you never need
 per_shelf: 6                       # optional: products per shelf
+start_in_3d: false                 # optional: start on the map instead of the 3D tour
 animations: false                  # optional: calm market for slow wall displays
 history_back: false                # optional: the phone's back key leaves the card alone
 budget: input_number.grocery_budget # optional: weekly budget, a number or a helper

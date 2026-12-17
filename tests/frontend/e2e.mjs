@@ -6,7 +6,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const demo = (q = '') => `file://${root}/frontend/demo/index.html${q}`;
+// Exercise the full overview here. visual.mjs covers the default entrance and the three aisles.
+const demo = (q = '') => `file://${root}/frontend/demo/index.html${q}${q ? '&' : '?'}map`;
 const shots = process.argv.includes('--shots');
 const executablePath = process.env.CHROME || '/usr/bin/google-chrome';
 let failed = 0;
@@ -110,7 +111,7 @@ const mouseDrag = async (page, from, to) => {
   await market.locator('#q').fill('Spaghetti'); await market.locator('#q').press('Enter');
   await page.waitForTimeout(400);
   ok(await market.locator('[data-jump="pasta"]').count() === 1, 'market: search shows where the product lies');
-  await page.evaluate(() => { const c = document.getElementById('market'); c.setConfig({ height: '700px', animations: false }); c.hass = window.__hass; });
+  await page.evaluate(() => { const c = document.getElementById('market'); c.setConfig({ height: '700px', animations: false, start_in_3d: false }); c.hass = window.__hass; });
   ok((await market.locator('#back').textContent()).includes('Milch'), 'back: the button names where it leads, here the department you searched from');
   await market.locator('#back').click();
   await page.waitForTimeout(300);
@@ -173,7 +174,7 @@ for (const width of [320, 390, 700]) {
   await page.close();
   const kid = await open('?cards=market&h=700px&wish');
   const km = kid.locator('#market');
-  await km.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid.waitForTimeout(100);
+  await km.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false, start_in_3d: false })); await kid.waitForTimeout(100);
   ok(await km.locator('[data-kiosk="recipes"]').count() === 0, 'wishes: recipe purchases are hidden in wish mode');
   await km.locator('.checkout').click();
   ok(await km.locator('.cart-row').count() > 0 && await km.locator('[data-plus],[data-minus]').count() === 0,
@@ -193,7 +194,7 @@ for (const width of [320, 390, 700]) {
   // The whole assortment of a department.
   const all = await open('?cards=market&h=800px&catalog', { width: 900, height: 800 });
   const am = all.locator('#market');
-  await am.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await all.waitForTimeout(100);
+  await am.evaluate((el) => el.setConfig({ height: '800px', animations: false, start_in_3d: false })); await all.waitForTimeout(100);
   await am.locator('[data-dept="drinks"]').click(); await all.waitForTimeout(900);
   ok((await am.locator('.chip').count()) === 8 && (await am.locator('#allbody .board').count()) === 8, 'all: a department is shelf below shelf, one per category, with a sign for each');
   { const n = await am.locator('#allbody .board').first().locator('.p:not(.placeholder)').count(); const rows = await am.locator('#allbody .board').first().locator('[data-vrow]').count();
@@ -235,7 +236,7 @@ for (const width of [320, 390, 700]) {
     // A card taller than the screen: the page scrolls, the cart stays in sight.
     const tall = await open('?cards=market&h=1500px&catalog', { width: 900, height: 700 });
     const tm = tall.locator('#market');
-    await tm.evaluate((c) => { c.setConfig({ height: '1500px', animations: false }); c.hass = window.__hass; });
+    await tm.evaluate((c) => { c.setConfig({ height: '1500px', animations: false, start_in_3d: false }); c.hass = window.__hass; });
     await tm.locator('[data-dept="drinks"]').click(); await tall.waitForTimeout(600);
     const seen = async () => { const b = await tm.locator('#cart').boundingBox(); return b.y >= 0 && b.y + b.height <= 700; };
     ok(await seen(), 'cart: stays on screen when the card is taller than the screen');
@@ -251,7 +252,7 @@ for (const width of [320, 390, 700]) {
     // A department as large as the real drinks department must stay light on a small device.
     const big = await open('?cards=market&h=700px&catalog=big', { width: 800, height: 720 });
     const bm = big.locator('#market');
-    await bm.evaluate((c) => { c.setConfig({ height: '700px', animations: false }); c.hass = window.__hass; });
+    await bm.evaluate((c) => { c.setConfig({ height: '700px', animations: false, start_in_3d: false }); c.hass = window.__hass; });
     await bm.locator('[data-dept="drinks"]').click(); await big.waitForTimeout(800);
     ok((await bm.locator('.chip').count()) === 69, 'big: a department with 69 categories opens');
     let most = 0;
@@ -276,7 +277,7 @@ for (const width of [320, 390, 700]) {
     // A phone: narrow, touch, little memory. Even 130 products in one category never stand there all at once.
     const ph = await open('?cards=market&h=640px&catalog=big', { width: 390, height: 700 }, { touch: true });
     const pm = ph.locator('#market');
-    await pm.evaluate((c) => { c.setConfig({ height: '640px', animations: false }); c.hass = window.__hass; });
+    await pm.evaluate((c) => { c.setConfig({ height: '640px', animations: false, start_in_3d: false }); c.hass = window.__hass; });
     await pm.locator('[data-dept="drinks"]').tap(); await ph.waitForTimeout(800);
     let most = 0; let imgs = 0;
     const height = await pm.locator('#body').evaluate((b) => b.scrollHeight);
@@ -295,7 +296,7 @@ for (const width of [320, 390, 700]) {
     const visit = async () => {
       await pg.goto(demo('?cards=market&h=640px&catalog=big')); await pg.waitForTimeout(500);
       const m = pg.locator('#market');
-      await m.evaluate((c) => { c.setConfig({ height: '640px', animations: false }); c.hass = window.__hass; });
+      await m.evaluate((c) => { c.setConfig({ height: '640px', animations: false, start_in_3d: false }); c.hass = window.__hass; });
       await m.locator('[data-dept="drinks"]').tap(); await pg.waitForTimeout(900);
       return m;
     };
@@ -321,7 +322,7 @@ for (const width of [320, 390, 700]) {
   }
   const slow = await open('?cards=market&h=800px&catalog=slow', { width: 900, height: 800 });
   const sm = slow.locator('#market');
-  await sm.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await slow.waitForTimeout(100);
+  await sm.evaluate((el) => el.setConfig({ height: '800px', animations: false, start_in_3d: false })); await slow.waitForTimeout(100);
   await sm.locator('[data-dept="drinks"]').click(); await slow.waitForTimeout(700);
   ok((await sm.locator('.board').count()) >= 6 && await sm.locator('.allwait').isVisible(), 'all: while the assortment is collected the six drinks shelves stand in');
   await slow.waitForTimeout(4200);
@@ -331,7 +332,7 @@ for (const width of [320, 390, 700]) {
     const outage = await open('?cards=market&h=700px&catalog');
     const om = outage.locator('#market');
     await om.evaluate((el) => {
-      el.setConfig({ height: '700px', animations: false });
+      el.setConfig({ height: '700px', animations: false, start_in_3d: false });
       const call = window.__hass.callWS;
       window.__hass.callWS = async (msg) => {
         if (msg.type === 'picnic_market/catalog/status' && !msg.prepare) {
@@ -367,7 +368,7 @@ for (const width of [320, 390, 700]) {
   // Favourites and all offers.
   const fav = await open('?cards=market&h=800px&fav', { width: 900, height: 800 });
   const fm = fav.locator('#market');
-  await fm.evaluate((el) => el.setConfig({ height: '800px', animations: false })); await fav.waitForTimeout(100);
+  await fm.evaluate((el) => el.setConfig({ height: '800px', animations: false, start_in_3d: false })); await fav.waitForTimeout(100);
   await fm.locator('[data-dept="dairy"]').click(); await fav.waitForTimeout(600);
   await fm.locator('.board[data-board="2"] .p:not(.placeholder) .fav').first().click(); await fav.waitForTimeout(300);
   const pin = (await calls(fav, 'picnic_market/pin'))[0];
@@ -391,7 +392,7 @@ for (const width of [320, 390, 700]) {
   const k2 = kid2.locator('#market');
   await k2.locator('.checkout').click();
   ok(await k2.locator('[data-plus]').count() > 0, 'wishes: regular checkout has quantity buttons');
-  await k2.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid2.waitForTimeout(100);
+  await k2.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false, start_in_3d: false })); await kid2.waitForTimeout(100);
   ok(await k2.locator('#sheet').isHidden() && await k2.locator('[data-plus],[data-minus],[data-kiosk="recipes"]').count() === 0,
     'wishes: changing mode also removes purchase controls from an already open card');
   await k2.locator('[data-dept="sweets"]').click(); await kid2.waitForTimeout(600);

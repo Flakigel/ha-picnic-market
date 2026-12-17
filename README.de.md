@@ -28,7 +28,7 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 
 ## Was es kann
 
-- 🏪 **Markt-Karte** – der Laden von oben als echter Grundriss mit Wänden, nummerierten Gängen, Kühltheken und Kassen. Eine gelbe Marke zeigt, wo im Vorrat etwas zur Neige geht. Abteilung antippen,
+- 🏪 **Markt-Karte** – Der 3D-Rundgang beginnt an der Frischetheke. Wische seitwärts oder tippe auf die Pfeile, um den Gang zu wechseln. Über **Marktplan** erreichst du alle 17 Abteilungen, Angebote, Wünsche und Rezepte. Im Karteneditor kannst du „Direkt im 3D-Rundgang starten“ ausschalten (YAML `start_in_3d: false`). Eine gelbe Marke zeigt, wo im Vorrat etwas zur Neige geht. Abteilung antippen,
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
 - 📦 **Ganzes Sortiment** – Der Markt lädt Abteilungen im Hintergrund, speichert sie auf dem Gerät und aktualisiert sie nachts. Bei einem Ausfall bleiben vorhandene Preise mit einem Hinweis sichtbar. Schlägt das erste Laden fehl, öffne die Abteilung nach fünf Minuten erneut.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).

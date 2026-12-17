@@ -1,4 +1,4 @@
-// Market card: the supermarket seen from above. Tap a department, then tap a product or
+// Market card: overview and aisle tour. Tap a department, then tap a product or
 // hold it and drag it into the cart.
 import { DEPARTMENTS, aisleOf, departmentOf, floorPlan } from './departments.js';
 import { DragController, flyTo } from './drag.js';
@@ -7,11 +7,20 @@ import { VERSION } from './version.js';
 import { MarketCatalog } from './market-catalog.js';
 import { MarketRows } from './market-rows.js';
 import { BASE_CSS, placeholderTiles, noSmallPictures } from './styles.js';
+import { counterArt } from './market-counter.js';
+import { displayArt } from './market-displays.js';
+import { gondolaArt } from './market-gondola.js';
+import { tourPlan, tourRoom, turnAisle, basket, TOUR_CSS } from './market-tour.js';
 import { marketArt } from './market-art.js';
 import { marketIcon } from './market-icons.js';
 import { FLOOR_CSS } from './market-floor.js';
 
 const CSS = `
+  /* The panel scrolls inside the card, including on short landscape screens. */
+  .box .body { min-height:0; }
+  .box.viewport {
+    max-height:max(180px, calc(var(--market-room, 100dvh) - max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))));
+  }
   .wish-row .by { display:block; opacity:.6; font-size:12px; }
   .wish-row button { width:36px; height:36px; border-radius:50%; border:none; cursor:pointer; font-size:17px; flex:0 0 36px; }
   .wish-row .yes { background:#2e9d5b; color:#fff; } .wish-row .no { background:rgba(0,0,0,.08); }
@@ -62,7 +71,6 @@ const CSS = `
   /* rows that fit the width do not scroll sideways: no scroller, no layer of their own on a phone */
   .shelfrow.w { overflow:hidden; -webkit-overflow-scrolling:auto; scroll-snap-type:none; }
   .shelfrow.vrow, .shelfrow.ghost { min-height:206px; box-sizing:border-box; }
-  .ver { text-align:center; font-size:10px; opacity:.35; padding:2px 0 6px; }
   .board { filter:none; }
   /* cooling shelf: white enamel, light strip on top, cold air */
   .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
@@ -121,7 +129,7 @@ const CSS = `
 const COUNTERS = ['meat', 'fish', 'cheese'];
 
 export class PicnicMarketCard extends PicnicBaseCard {
-  static defaults() { return { title: '', height: 'calc(100dvh - 120px)', hidden: [], per_shelf: 6, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
+  static defaults() { return { title: '', height: 'calc(100dvh - 120px)', hidden: [], per_shelf: 6, start_in_3d: true, animations: true, history_back: true, budget: '', wish_mode: false, persons: 4 }; }
   static getConfigElement() { return document.createElement('picnic-market-card-editor'); }
   static getStubConfig() { return { title: '' }; }
   getCardSize() { return 12; }
@@ -129,7 +137,10 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   setConfig(config) {
     const changed = this._config && !!this._config.wish_mode !== !!config?.wish_mode;
+    const start = config?.start_in_3d !== false;
+    if (this._config?.start_in_3d !== start) this._tour = start ? 0 : null;
     super.setConfig(config);
+    if (!changed && this._view === 'market' && !this._walking && !this._routing) this._showMarket();
     // Drop controls and pending routes from the previous mode, including any open cart or recipe sheet.
     if (changed && this._box && this._hass) {
       if (this._sheetOpen()) this.closeSheet();
@@ -139,7 +150,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
           <button class="pill back" id="back" hidden></button>
@@ -173,7 +184,22 @@ export class PicnicMarketCard extends PicnicBaseCard {
     $('next').addEventListener('click', () => this._routeNext());
     $('form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) { $('q').blur(); this._showSearch(q); } });
     $('cart').addEventListener('click', () => this.showCart());
+    // Horizontal swipes in the shop turn the camera. Preserve native vertical scrolling and pinch zoom.
+    let swipe = null;
+    $('body').addEventListener('pointerdown', (e) => {
+      swipe = e.isPrimary && e.pointerType === 'touch' && e.target.closest('.tour') ? e : null;
+    });
+    $('body').addEventListener('pointercancel', () => { swipe = null; });
+    $('body').addEventListener('pointerup', (e) => {
+      const start = swipe; swipe = null;
+      if (!start || e.pointerId !== start.pointerId || this._tour == null || !start.target.isConnected) return;
+      const dx = e.clientX - start.clientX;
+      if (Math.abs(dx) > Math.max(50, Math.abs(e.clientY - start.clientY) * 1.5)) this._turn(dx > 0 ? -1 : 1);
+    });
     $('body').addEventListener('click', (e) => {
+      if (e.target.closest('.viewbtn')) return this._turn(0);
+      const turn = e.target.closest('[data-turn]');
+      if (turn) return this._turn(Number(turn.dataset.turn));
       const d = e.target.closest('[data-dept]');
       if (d) return this._walkTo(d);
       if (e.target.closest('.checkout')) return this.showCart();
@@ -198,6 +224,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     });
     if (window.ResizeObserver) {
       new ResizeObserver(() => {
+        this._pin?.(); // Also measure panels initially mounted in a hidden HA view.
         const narrow = this._box.clientWidth < 640;
         this._box.classList.toggle('narrow', narrow);
         if (narrow !== this._narrow) { this._narrow = narrow; if (this._view === 'market') this._showMarket(); }
@@ -209,6 +236,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (!this._box || !this._hass) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.style.height = this._config.height;
+    this._box.classList.toggle('viewport', /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height));
+    this._pin?.();
     $('q').placeholder = this.t('market_search');
     $('q').setAttribute('aria-label', $('q').placeholder);
     this._backLabel(this._nav[this._nav.length - 2]?.title || this.t('back'));
@@ -256,15 +285,30 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const box = this._box;
     if (!box || !this.isConnected) return;
     const r = box.getBoundingClientRect();
+    if (!r.width) return;
     const vv = window.visualViewport;
-    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const top = vv?.offsetTop || 0;
+    const bottom = top + (vv?.height || window.innerHeight);
+    // A configured 100vh minus the HA toolbar can still extend behind iOS chrome.
+    // Use the real panel position and leave explicitly sized dashboard cards alone.
+    if (box.classList.contains('viewport') && (vv?.scale ?? 1) <= 1) {
+      const room = Math.floor(bottom - Math.max(r.top, top));
+      if (room !== this._panelRoom) {
+        this._panelRoom = room;
+        box.style.setProperty('--market-room', `${room}px`);
+        this._pin(); // Position the floating controls after the height cap takes effect.
+        return;
+      }
+    }
     const lift = Math.max(0, Math.min(Math.round(r.bottom - bottom), r.height - 150));
     if (lift !== this._lift) { this._lift = lift; box.style.setProperty('--lift', `${lift}px`); }
   }
 
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._tick); this._tick = null; window.removeEventListener('popstate', this._pop); this._hist = false;
     window.removeEventListener('scroll', this._pin, { capture: true }); window.removeEventListener('resize', this._pin);
-    window.visualViewport?.removeEventListener('resize', this._pin); window.visualViewport?.removeEventListener('scroll', this._pin); }
+    window.visualViewport?.removeEventListener('resize', this._pin); window.visualViewport?.removeEventListener('scroll', this._pin);
+    if (this._pinRaf) { cancelAnimationFrame(this._pinRaf); this._pinRaf = 0; }
+  }
 
   // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
   _take(p, el) {
@@ -421,7 +465,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   _routeStart() {
     const stops = this._routeStops();
-    if (!stops.length) return;
+    if (!stops.length || this._walking || this._routing) return;
+    this._tour = null;
     this._route = { stops, i: 0 };
     this._routeGo();
   }
@@ -463,21 +508,35 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   // ------------------------------------------------------------------ views
-  _showMarket() {
+  _turn(direction) {
+    if (this._walking || this._routing || this._route || this._view !== 'market') return;
+    const body = this.shadowRoot.getElementById('body');
+    const scrollTop = body.scrollTop;
+    this._tour = direction ? turnAisle(this._tour, direction) : this._tour == null ? 0 : null;
+    this._showMarket(direction);
+    body.scrollTop = direction ? scrollTop : 0;
+    const focus = direction ? '[data-turn="' + direction + '"]' : '.viewbtn';
+    this.shadowRoot.querySelector(focus)?.focus({ preventScroll: true });
+  }
+
+  _showMarket(direction = null) {
+    const $ = (id) => this.shadowRoot.getElementById(id);
+    // Returning from a long aisle must not leave the counters above the screen.
+    if (this._view !== 'market') $('body').scrollTop = 0;
     this._view = 'market';
     this._trailReport();
     this._trail(null);
     this._nav = [];
     this._histSync();
     this._token = (this._token || 0) + 1;
-    const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.classList.remove('in-aisle');
     $('back').hidden = true;
     $('back2').hidden = true;
     $('next').hidden = true;
     $('cart').hidden = true;
     $('title').textContent = this._config.title || this.t('market');
-    const plan = floorPlan(this._narrow, this._hidden);
+    const tour = this._tour != null && !this._route;
+    const plan = tour ? tourPlan(this._tour, this._hidden) : floorPlan(this._narrow, this._hidden);
     const st = this._state || {};
     const staples = {}; const offers = {}; const need = {};
     const route = this._route; const stopsNow = route ? route.stops : [];
@@ -511,7 +570,9 @@ export class PicnicMarketCard extends PicnicBaseCard {
       const label = esc(this._label(d));
       const short = !this._config.departments?.[id]?.label && d.short?.[lang(this._hass)];
       const name = short ? `<span class="full-name">${label}</span><span class="short-name">${esc(short)}</span>` : label;
-      const art = this._config.departments?.[id]?.emoji ? esc(d.emoji) : marketArt(id);
+      const custom = this._config.departments?.[id]?.emoji;
+      const art = custom ? esc(d.emoji) : counterArt(id) || displayArt(id) || gondolaArt(id, box[0] >= 50);
+      const poster = look === 'rear' && !custom ? marketArt(id) : '';
       const badges = `${need[id] ? `<b class="b-need">${esc(this.t('missing_n', { n: need[id] }))}</b>` : ''}${staples[id] ? `<b class="b-light">★ ${staples[id]}</b>` : ''}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ''}`;
       const info = [label, need[id] && this.t('missing_n', { n: need[id] }), offers[id] && this.t('offers_n', { n: offers[id] })].filter(Boolean).join(', ');
       const stop = stopsNow.indexOf(id);
@@ -519,12 +580,32 @@ export class PicnicMarketCard extends PicnicBaseCard {
       const stopNo = stop < 0 ? '' : `<span class="stopno">${stop < route.i ? '✓' : stop + 1}</span>`;
       return `<button class="dept ${d.kind} ${look}${offers[id] ? ' offer' : ''}${this._flash === id ? ' flash' : ''}${stopCls}" data-dept="${id}"
         style="${place(box, i)}" title="${label}" aria-label="${info}">
-        <span class="emo" aria-hidden="true">${art}</span><span class="nm">${name}</span><span class="mini">${badges}</span>${stopNo}${live ? extras[d.kind] || '' : ''}</button>`;
+        <span class="emo" aria-hidden="true">${art}</span><span class="nm">${poster}${name}</span><span class="mini">${badges}</span>${stopNo}${live ? extras[d.kind] || '' : ''}</button>`;
     }).join('');
+    const stops = route ? [] : this._routeStops();
+    // A resize or the first state snapshot may redraw the room as the doors open.
+    // Continue from the same point instead of restarting or discarding the animation.
+    const now = performance.now();
+    if (this._arrival == null || direction === 0) this._arrival = now;
+    if (direction || !tour || !live) this._arrival = -Infinity;
+    const elapsed = direction ? 0 : now - this._arrival;
+    const animation = !live ? '' : tour && elapsed < 850 ? ' entering' : !tour && !this._seen ? ' intro' : '';
+    this._seen = true;
+    this._flash = null;
+    const scene = tour ? tourRoom(this._tour, cells, (key, vars) => this.t(key, vars), direction || 0, elapsed)
+      : this._overview(plan, cells, live, route);
+    const viewButton = route ? '' : `<button type="button" class="viewbtn">${marketIcon(tour ? 'map' : 'cube')}${esc(this.t(tour ? 'map' : 'explore'))}</button>`;
+    const routeButton = stops.length ? `<button class="routebtn">${marketIcon('route')}${esc(this.t('route_start', { n: stops.length }))}${marketIcon('next')}</button>`
+      : `<div class="hint">${esc(this.t('market_hint'))}</div>`;
+    $('body').innerHTML = `<div class="plan${animation}${live ? ' live' : ''}">${scene}<div class="ver">v${VERSION}</div></div>
+      <div class="routebar">${viewButton}${routeButton}</div>`;
+    this._drawSlot(slot);
+  }
+
+  _overview(plan, cells, live, route) {
     const signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t('aisle', { n: i + 1 }))}">${i + 1}</span>`).join('');
     const doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === 'exit' ? '↓' : '↑'}</span></span>`).join('');
     const me = this._me || plan.start;
-    const intro = live && !this._seen; this._seen = true; this._flash = null;
     // Two customers stroll through the aisles (only decoration, they never catch a tap).
     const a = plan.aisles; const ys = plan.walk;
     const walkers = live ? [[a[1], a[2], '#3f7fbf', '#5a3b22', 34, 0], [a[a.length - 1], a[a.length - 2], '#d9603f', '#e8c36a', 41, -17]].map(([p, q, c, hair, t, d]) =>
@@ -547,13 +628,9 @@ export class PicnicMarketCard extends PicnicBaseCard {
       });
       path = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map((q) => q.join(',')).join(' ')}"/></svg>`;
     }
-    const stops = route ? [] : this._routeStops();
     const evening = this._hass.states?.['sun.sun']?.state === 'below_horizon';
-    $('body').innerHTML = `<div class="plan${intro ? ' intro' : ''}${live ? ' live' : ''}${stops.length ? ' has-route' : ''}"><div class="floor${evening ? ' evening' : ''}">${cells}${signs}${doors}${walkers}${path}
-      <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>${marketIcon('cart')}</span></span></div></div>
-      ${stops.length ? `<div class="routebar"><button class="routebtn">${marketIcon('route')}${esc(this.t('route_start', { n: stops.length }))}${marketIcon('next')}</button></div>` : `<div class="hint">${esc(this.t('market_hint'))}</div>`}<div class="ver">v${VERSION}</div>`;
-    // The countdown of the delivery slot stays current while the market is open.
-    this._drawSlot(slot);
+    return `<div class="floor${evening ? ' evening' : ''}"><div class="tiling"></div>${cells}${signs}${doors}${walkers}${path}
+      <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>${marketIcon('cart')}</span></span></div>`;
   }
 
   _checkoutContent(cart, slot) {
@@ -563,9 +640,10 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const bar = budget > 0 ? `<span class="bar${total >= budget ? ' over' : ''}"><i style="width:${Math.max(0, Math.min(100, Math.round((total / budget) * 100)))}%"></i></span>
       <span class="of">${esc(this.t('budget_of', { budget: this.money(budget) }))}</span>`
       : minimum > total ? `<span class="of">${esc(this.t('min_left', { amount: this.money(minimum - total) }))}</span>` : '';
-    const ware = this._live && !this._narrow ? `<span class="ware">${(cart?.lines || []).filter((l) => l.image).slice(0, 3).map((l, k) =>
+    const ware = this._live && !this._narrow && this._tour == null ? `<span class="ware">${(cart?.lines || []).filter((l) => l.image).slice(0, 3).map((l, k) =>
       `<img style="--k:${k}" src="${esc(l.image)}" alt="">`).join('')}</span>` : '';
-    return `<span class="till"></span>${ware}
+    const contents = this._tour == null || this._route ? '' : basket((cart?.lines || []).map((item) => departmentOf(item.name, this._hidden)));
+    return `${contents}<span class="till"></span>${ware}
       <span class="total"><span class="digits">${marketIcon('cart')}<b class="n">${esc(cart?.count ?? '–')}</b>
       <small class="sum">${esc(this.money(cart?.total))}</small></span>${bar}</span>${marketIcon('next')}`;
   }
@@ -583,6 +661,19 @@ export class PicnicMarketCard extends PicnicBaseCard {
   // The cart drives to the department, then its shelves open.
   _walkTo(el) {
     const id = el.dataset.dept;
+    if (this._tour != null && !this._route && this._live) {
+      if (this._walking) return;
+      const token = this._token;
+      this._walking = true;
+      const room = this.shadowRoot.querySelector('.room');
+      room.style.transformOrigin = `${parseFloat(el.style.left) + parseFloat(el.style.width) / 2}% ${parseFloat(el.style.top) + parseFloat(el.style.height) / 2}%`;
+      room.classList.add('visit');
+      setTimeout(() => {
+        this._walking = false;
+        if (token === this._token) this._showDept(id);
+      }, 240);
+      return;
+    }
     const me = this.shadowRoot.querySelector('.me');
     if (this._view !== 'market' || !me || !this._live) { if (me) this._me = [parseFloat(el.style.left) + parseFloat(el.style.width) / 2, Math.min(97, parseFloat(el.style.top) + parseFloat(el.style.height) + 2.5)]; return this._showDept(id); }
     const x = parseFloat(el.style.left) + parseFloat(el.style.width) / 2;
@@ -805,6 +896,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   _showAisle(title, nav, boards, kind, extra = '', after = '') {
     this._view = 'aisle';
+    this._arrival = -Infinity;
     const top = this._nav[this._nav.length - 1];
     if (!top || top.kind !== nav.kind || top.id !== nav.id) this._nav.push({ ...nav, title });
     if (this._nav.length > 12) this._nav.shift();

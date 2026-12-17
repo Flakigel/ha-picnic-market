@@ -231,64 +231,64 @@
     "bread",
     "veg",
     "fruit"
-  ], departmentOf = (name, hidden = []) => MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ""))) || null, P = (id, box2, look = "", aisle = 0) => ({ id, box: box2, look, aisle }), FLOOR = {
+  ], departmentOf = (name, hidden = []) => MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ""))) || null, P = (id, box5, look = "", aisle = 0) => ({ id, box: box5, look, aisle }), FLOOR = {
     wide: {
       items: [
-        P("bread", [0.6, 0.8, 15, 17]),
-        P("meat", [17, 0.8, 21, 11.5], "back"),
-        P("fish", [38.6, 0.8, 19, 11.5], "back"),
-        P("cheese", [58.2, 0.8, 25, 11.5], "back"),
-        P("dairy", [84.6, 0.8, 14.8, 40], "side", 5),
-        P("drinks", [84.6, 42.5, 14.8, 29.5], "", 5),
-        P("veg", [1.6, 21.5, 12.5, 24], "", 1),
-        P("fruit", [1.6, 47.5, 12.5, 24], "", 1),
-        P("breakfast", [19.5, 17, 11, 24], "top", 2),
-        P("baking", [19.5, 47, 11, 24], "end", 2),
-        P("pasta", [35.6, 17, 11, 24], "top", 3),
-        P("cans", [35.6, 47, 11, 24], "end", 3),
-        P("sweets", [51.7, 17, 11, 24], "top", 4),
-        P("snacks", [51.7, 47, 11, 24], "end", 4),
-        P("household", [67.8, 17, 11, 24], "top", 5),
-        P("pets", [67.8, 47, 11, 24], "end", 5),
-        P("frozen", [19.5, 75.5, 59.3, 8.5]),
-        P("promo", [2.5, 74.5, 13, 16.5]),
-        P("checkout", [30, 87.5, 50, 11.5]),
-        P("wishes", [17.5, 88, 10.5, 10.5]),
-        P("recipes", [84.6, 74.5, 14.8, 9.5])
+        P("bread", [1, 2, 14, 19]),
+        P("meat", [17, 1, 22, 16], "back"),
+        P("fish", [39, 1, 22, 16], "back"),
+        P("cheese", [61, 1, 22, 16], "back"),
+        P("dairy", [85, 2, 14, 35], "side", 5),
+        P("drinks", [85, 39, 14, 31], "", 5),
+        P("veg", [1, 23, 14, 22], "", 1),
+        P("fruit", [1, 47, 14, 23], "", 1),
+        P("breakfast", [20.5, 21, 11.5, 21], "top", 2),
+        P("baking", [19, 47, 12.5, 22], "end", 2),
+        P("pasta", [36.5, 21, 11.5, 21], "top", 3),
+        P("cans", [35.5, 47, 12.5, 22], "end", 3),
+        P("sweets", [52, 21, 11.5, 21], "top", 4),
+        P("snacks", [52, 47, 12.5, 22], "end", 4),
+        P("household", [68, 21, 11.5, 21], "top", 5),
+        P("pets", [68.5, 47, 12.5, 22], "end", 5),
+        P("frozen", [19, 73, 62, 11]),
+        P("promo", [1, 74, 14, 18]),
+        P("checkout", [31, 86.5, 49, 12.5]),
+        P("wishes", [17, 87, 12, 12]),
+        P("recipes", [85, 74, 14, 12])
       ],
-      aisles: [[16.8, 44], [33, 44], [49.2, 44], [65.3, 44], [81.7, 44]],
-      walk: [15, 44, 72.5],
-      start: [16.8, 80],
+      aisles: [[17, 44.5], [33.8, 44.5], [50, 44.5], [66.2, 44.5], [83, 44.5]],
+      walk: [19, 44.5, 71],
+      start: [17, 80],
       route: ["fruit", "veg", "bread", "meat", "fish", "cheese", "breakfast", "baking", "cans", "pasta", "sweets", "snacks", "pets", "household", "dairy", "drinks", "frozen"],
       doors: { entrance: [3, 12], exit: [85, 12] }
     },
     narrow: {
       items: [
-        P("meat", [0.8, 0.6, 32, 8.5], "back"),
-        P("fish", [34, 0.6, 32, 8.5], "back"),
-        P("cheese", [67.2, 0.6, 32, 8.5], "back"),
-        P("bread", [0.8, 10.5, 22, 13], "", 1),
-        P("veg", [2, 26, 20.5, 17], "", 1),
-        P("fruit", [2, 44.5, 20.5, 17], "", 1),
-        P("dairy", [77.2, 10.5, 22, 25], "side", 3),
-        P("drinks", [77.2, 37, 22, 24.5], "", 3),
-        P("breakfast", [28, 12, 20, 10.7], "top", 2),
-        P("baking", [28, 24, 20, 11.5], "end", 2),
-        P("pasta", [28, 39.5, 20, 10.7], "top", 2),
-        P("cans", [28, 51.5, 20, 11.5], "end", 2),
-        P("sweets", [53, 12, 20, 10.7], "top", 3),
-        P("snacks", [53, 24, 20, 11.5], "end", 3),
-        P("household", [53, 39.5, 20, 10.7], "top", 3),
-        P("pets", [53, 51.5, 20, 11.5], "end", 3),
-        P("frozen", [6, 66.5, 88, 7.5]),
-        P("promo", [4, 77.5, 24, 15.5]),
-        P("checkout", [46, 80.5, 51, 17]),
-        P("recipes", [31, 78, 12, 7.5]),
-        P("wishes", [31, 87.5, 12, 7.5])
+        P("meat", [2, 0.6, 32, 12], "back"),
+        P("fish", [34, 0.6, 32, 12], "back"),
+        P("cheese", [66, 0.6, 32, 12], "back"),
+        P("bread", [2, 15, 21.5, 14.5], "", 1),
+        P("veg", [1, 31, 22, 16], "", 1),
+        P("fruit", [0.4, 49, 22, 16], "", 1),
+        P("dairy", [77, 15, 21, 24.5], "side", 3),
+        P("drinks", [77.6, 41, 22, 24], "", 3),
+        P("breakfast", [29, 16, 19, 10.5], "top", 2),
+        P("baking", [28, 28, 20, 10.5], "end", 2),
+        P("pasta", [27.5, 42, 20, 10.5], "top", 2),
+        P("cans", [26.5, 54, 21, 11], "end", 2),
+        P("sweets", [52, 16, 19, 10.5], "top", 3),
+        P("snacks", [52, 28, 20, 10.5], "end", 3),
+        P("household", [52.5, 42, 20, 10.5], "top", 3),
+        P("pets", [52.5, 54, 21, 11], "end", 3),
+        P("frozen", [6, 68, 88, 9.5]),
+        P("promo", [2, 80, 24, 15]),
+        P("checkout", [44, 81, 54.5, 15]),
+        P("recipes", [29, 79.5, 12, 8.5]),
+        P("wishes", [29, 89.5, 12, 8.5])
       ],
-      aisles: [[25.2, 37.5], [50.5, 37.5], [75, 37.5]],
-      walk: [10.5, 37.5, 64.5],
-      start: [3, 75.6],
+      aisles: [[25.25, 40], [50, 40], [74.75, 40]],
+      walk: [14, 40, 66.5],
+      start: [3, 77],
       route: ["fruit", "veg", "bread", "meat", "fish", "cheese", "breakfast", "baking", "pasta", "cans", "pets", "household", "snacks", "sweets", "dairy", "drinks", "frozen"],
       doors: { entrance: [8, 24], exit: [70, 24] }
     }
@@ -352,6 +352,14 @@
       search_placeholder: "What are you looking for?",
       back: "Market",
       close: "Close",
+      ed_3d: "Open in the 3D tour",
+      explore: "3D tour",
+      map: "Map",
+      previous_aisle: "Previous aisle",
+      next_aisle: "Next aisle",
+      fresh_market: "Fresh market",
+      pantry_market: "Pantry",
+      more_market: "Frozen & more",
       entrance: "Entrance",
       exit: "Exit",
       aisle: "Aisle {n}",
@@ -504,6 +512,14 @@
       search_placeholder: "Was suchst du?",
       back: "Markt",
       close: "Schlie\xDFen",
+      ed_3d: "Direkt im 3D-Rundgang starten",
+      explore: "3D-Rundgang",
+      map: "Marktplan",
+      previous_aisle: "Voriger Gang",
+      next_aisle: "N\xE4chster Gang",
+      fresh_market: "Frischemarkt",
+      pantry_market: "Vorratsregale",
+      more_market: "Tiefk\xFChl & mehr",
       entrance: "Eingang",
       exit: "Ausgang",
       aisle: "Gang {n}",
@@ -650,7 +666,7 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.10.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.11.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]), lang = (hass) => {
@@ -686,7 +702,7 @@
     return (patch.upsert || []).forEach((i) => {
       byUid.has(i.uid) || added.push(i.uid), byUid.set(i.uid, i);
     }), (patch.order || [...items.map((i) => i.uid).filter((uid) => byUid.has(uid)), ...added]).map((uid) => byUid.get(uid)).filter(Boolean);
-  }, SIGN_SECONDS = 7 * 86400, SIGN_REUSE_MS = 5 * 864e5, SIGNED_KEY = "picnic-market:signed", signed = null, signing = /* @__PURE__ */ new Map(), signedPath = (hass, path2, onReady) => {
+  }, SIGN_SECONDS = 7 * 86400, SIGN_REUSE_MS = 5 * 864e5, SIGNED_KEY = "picnic-market:signed", signed = null, signing = /* @__PURE__ */ new Map(), signedPath = (hass, path6, onReady) => {
     if (!signed) {
       signed = readJSON(SIGNED_KEY) || {};
       let now = Date.now();
@@ -694,8 +710,8 @@
         now - signed[p2].t < SIGN_REUSE_MS || delete signed[p2];
       });
     }
-    let hit = signed[path2];
-    return hit ? hit.url : (signing.has(path2) || signing.set(path2, hass.callWS({ type: "auth/sign_path", path: path2, expires: SIGN_SECONDS }).then((r2) => (signed[path2] = { url: r2.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r2.path)).finally(() => signing.delete(path2))), signing.get(path2).then(() => onReady && onReady(), () => {
+    let hit = signed[path6];
+    return hit ? hit.url : (signing.has(path6) || signing.set(path6, hass.callWS({ type: "auth/sign_path", path: path6, expires: SIGN_SECONDS }).then((r2) => (signed[path6] = { url: r2.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r2.path)).finally(() => signing.delete(path6))), signing.get(path6).then(() => onReady && onReady(), () => {
     }), "");
   }, shrinkPhoto = async (file, max = 1600) => {
     try {
@@ -892,7 +908,7 @@
     /** Wish dashboards show quantities without controls that edit the shared cart. */
     showCart() {
       let draw = () => {
-        let cart = this._state?.cart || { lines: [] }, rows = (cart.lines || []).map((l2) => `
+        let cart = this._state?.cart || { lines: [] }, rows2 = (cart.lines || []).map((l2) => `
         <div class="cart-row">
           ${l2.image ? `<img src="${esc(l2.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
           <div class="cart-name">${esc(l2.name)}<small>${esc(l2.unit || "")}</small></div>
@@ -900,7 +916,7 @@
           <span class="cart-price">${this.money(l2.price)}</span>
         </div>`).join("");
         return `<h3>${esc(this.t("cart"))} <span class="muted">${cart.count ?? "\u2013"} \xB7 ${this.money(cart.total)}</span></h3>
-        <div class="cart-list">${rows || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
+        <div class="cart-list">${rows2 || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
         <p class="muted small">${esc(this.t(this._config?.wish_mode ? "wish_cart_hint" : "checkout_hint"))}</p>`;
       };
       this.sheet(draw(), (root) => {
@@ -993,12 +1009,16 @@
       }), this.appendChild(this._form)), this._form.hass = this._hass, this._form.schema = this._schema(), this._form.data = this._config);
     }
   }, ENTRY = { name: "entry_id", label_key: "ed_entry", selector: { config_entry: { integration: "picnic_market" } } }, MarketEditor = class extends BaseEditor {
+    setConfig(config) {
+      super.setConfig({ start_in_3d: !0, ...config });
+    }
     _schema() {
       let l2 = lang(this._hass);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
         { name: "per_shelf", label_key: "ed_per_shelf", selector: { number: { min: 2, max: 20, mode: "box" } } },
+        { name: "start_in_3d", label_key: "ed_3d", selector: { boolean: {} } },
         { name: "animations", label_key: "ed_animations", selector: { boolean: {} } },
         { name: "budget", label_key: "ed_budget", selector: { text: {} } },
         { name: "wish_mode", label_key: "ed_wish_mode", selector: { boolean: {} } },
@@ -1429,12 +1449,12 @@
     }
     // A board as its parts: the rail with the name, then one piece of HTML per shelf.
     _rowsHtml(b, i) {
-      let rail = `<div class="rail"><span>${esc(b.label)}</span></div>`;
-      if (!b.items) return [`${rail}<div class="shelfrow">${placeholderTiles()}</div>`];
-      if (!b.items.length) return [`${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`];
+      let rail2 = `<div class="rail"><span>${esc(b.label)}</span></div>`;
+      if (!b.items) return [`${rail2}<div class="shelfrow">${placeholderTiles()}</div>`];
+      if (!b.items.length) return [`${rail2}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`];
       let key = `b${i}`;
       this._lists[key] = b.items;
-      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles = (from, to) => b.items.slice(from, to).map((p2, k) => tileHtml({
+      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles2 = (from, to) => b.items.slice(from, to).map((p2, k) => tileHtml({
         p: p2,
         i: from + k,
         list: key,
@@ -1443,15 +1463,15 @@
         fav: hearts ? !!(p2.pinned || favs.has(p2.id)) : void 0,
         favLabel: this.t("favourite")
       })).join("");
-      if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
-      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b.items.length / per), rows = [rail];
+      if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail2}<div class="shelfrow">${tiles2(0, b.items.length)}</div>`];
+      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b.items.length / per), rows2 = [rail2];
       if (count <= ROWS_AT_ONCE) {
-        for (let s = 0; s < b.items.length; s += per) rows.push(`<div class="shelfrow w${s ? " next" : ""}">${tiles(s, s + per)}</div>`);
-        return rows;
+        for (let s = 0; s < b.items.length; s += per) rows2.push(`<div class="shelfrow w${s ? " next" : ""}">${tiles2(s, s + per)}</div>`);
+        return rows2;
       }
-      this._rowMake = this._rowMake || {}, this._rowMake[key] = (k) => tiles(k * per, k * per + per);
-      for (let k = 0; k < count; k++) rows.push(`<div class="shelfrow w vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
-      return rows;
+      this._rowMake = this._rowMake || {}, this._rowMake[key] = (k) => tiles2(k * per, k * per + per);
+      for (let k = 0; k < count; k++) rows2.push(`<div class="shelfrow w vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
+      return rows2;
     }
     // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
     _watchRows() {
@@ -1488,71 +1508,400 @@
     }
   };
 
+  // frontend/src/market-counter.js
+  var path = (d, fill, extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`, stroke = (d, color, width = 1) => path(d, "none", `stroke="${color}" stroke-width="${width}"`), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, rect = (x, y, w, h, fill, r2 = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${fill}"/>`, group = (transform, contents) => `<g transform="${transform}">${contents}</g>`, vertical = (id, stops) => `<linearGradient id="${id}" x2="0" y2="1">${stops.map(([offset, color]) => `<stop offset="${offset}%" stop-color="${color}"/>`).join("")}</linearGradient>`, herb = path("M0 0Q-10 1-10-6Q-3-7 0 0M0 0Q-6-9 0-12Q4-8 0 0M0 0Q6-10 11-7Q10 1 0 0", "#238143") + path("M0 0Q-6-1-8-5Q-4-6 0 0M0 0Q-4-9 0-12Q1-6 0 0M0 0Q6-10 11-7Q4-5 0 0", "#9dce32"), lemon = oval(0, 0, 8, 7, "#c37815") + oval(0, -1.5, 8, 6.5, "#ffbe09") + oval(0, -1.5, 6.6, 5.3, "#fffddd") + oval(0, -1.5, 5.6, 4.5, "#ffdc33") + stroke("M-6-1.5H6M0-6V3M-4-5L4 2M4-5L-4 2", "#ffffe4", 0.85);
+  function butcher(put, define) {
+    let steak = "M-17 1C-18-8-10-12-2-9C3-7 20-10 18-1C16 9 2 11-8 10Q-16 9-17 1Z";
+    return define("steak", group("translate(0 3)", path(steak, "#90222a")) + path(steak, "#ffcfad", 'stroke="#aa2b2e"') + path("M-15 0Q-14-10-4-8Q3-5 0 1Q-5 11-12 6Q-15 4-15 0M5-5Q20-7 15 1Q13 7 0 8Q-4 7 3 2Q5 1 5-5", "#ce303a") + path("M-11-3Q-9-8-3-6L-7-3ZM8-4L13-3L6 0Z", "#ff6b5d") + stroke("M-9-7L-10-2L-6 2L-8 6M10-5L6 2L10 5", "#ffad9a", 1.15)), define("link", path("M-17 1Q-12-5 2-4Q19-5 18 2Q17 5 13 5Q-4 1-13 6Q-17 6-17 1", "#902518") + path("M-16 0Q-7-7 14-4Q19-3 17 1Q16 3 10 2Q2-1-13 4Q-17 4-16 0", "#ed7238") + stroke("M-12 0Q-5-4 11-3", "#ffb165", 1.7) + path("M-16 2L-19 1L-18 5ZM17-1L20-2L20 2Z", "#af4025")), define("slice", oval(0, 1, 10, 7, "#aa3730") + oval(0, -1, 10, 7, "#ffe2bd") + oval(0, -1, 8.6, 5.9, "#cd3745") + path("M-6-2l3-1 1 2-3 1ZM0 2l2-2 2 2-3 1ZM1-5l4 1-1 2-3-1ZM-6 1l2 1-1 1Z", "#ffbd9c")), put("herb", 14, 22, -24) + put("steak", 29, 21, -6, 0.95) + put("steak", 26, 34, -12, 1.12) + put("herb", 47, 42, -18, 0.8) + put("herb", 95, 23, 45, 0.85) + put("link", 77, 18, -4) + put("link", 80, 25, -5) + put("link", 82, 32, -4) + put("link", 78, 40, -7, 1.1) + put("herb", 61, 43, -30, 0.65) + put("slice", 119, 20) + put("slice", 132, 18) + put("slice", 143, 21) + put("slice", 119, 29) + put("slice", 132, 27) + put("slice", 143, 30) + put("slice", 119, 38) + put("slice", 132, 36) + put("slice", 143, 39) + put("herb", 150, 43, 42, 0.75);
+  }
+  function fishmonger(put, define) {
+    return define("salmon", path("M-18 2L-11-5L18-3L16 4L-16 7Z", "#a84231") + path("M-18-1L-11-7L16-6Q21-4 16 1L-17 5Z", "#ff734d", 'stroke="#ffb377" stroke-width="1"') + stroke("M-10-6Q-4-4-10 4M-4-6Q2-3-4 3M2-6Q8-3 2 3M8-6Q14-3 8 2", "#ffc49e", 1.5) + stroke("M-17 6L16 3", "#364a5a", 1.4)), define("trout", path("M-21 2L-26-5L-16-2Q-8-7 7-5Q18-4 21 3Q18 7 5 8Q-7 8-16 3L-25 9Z", "#3378a1") + path("M-14-4L-3-11L4-6L-4-3M-10 5L-5 10L0 6Z", "#145373") + path("M-18 0Q5-15 21 1Q6 16-18 0", "#e4fbff", 'stroke="#23516d" stroke-width="1"') + path("M-17 0Q2-12 17-3Q11-4 9 1Q-5-2-17 0", "#118dba") + stroke("M-11-2Q0-8 10-5M10-4Q6 0 11 5", "#1d5775", 1.5) + path("M5 0L-3 4L0 0M19 1L16 1L18 2", "#2c7394") + oval(14, -1.5, 2.45, 2.4, "#fff") + oval(14, -1.5, 1.6, 1.65, "#122a35")), define("prawn", path("M5 4Q-1 8-5 3Q-8-1-4-5Q4-11 10-1L9 5L11 9L5 8L6 5Q9-2 2-3Q-3-3-1 0Q0 2 5 0Z", "#c84334") + path("M4 3Q-5 6-6 0Q-6-9 3-8Q12-7 9 4L7 4Q7-6 0-3Q-5 1 4 0Z", "#ff9361") + stroke("M-5-4L-2-2M0-7L1-4M7-5L5-3", "#fff2bd", 1.7)), put("salmon", 27, 18, -6, 0.96) + put("salmon", 28, 27, -6, 1.04) + put("salmon", 28, 37, -6, 1.13) + put("herb", 15, 42, -38, 0.82) + put("lemon", 19, 38, 20, 0.87) + put("trout", 82, 21, -11, 0.96) + put("trout", 81, 35, -13) + put("herb", 92, 45, 30, 0.85) + put("lemon", 96, 38, -20) + put("prawn", 118, 20, -40, 1.15) + put("prawn", 131, 18, 30) + put("prawn", 142, 22, 98, 1.13) + put("prawn", 118, 35, -62) + put("prawn", 134, 35, 18, 1.28) + put("lemon", 149, 37, 26, 0.83);
+  }
+  function dairy(put, define) {
+    return define("wedge", path("M-17 0L-12-11L17-2V8L-17 11Z", "#ca6814") + path("M-17 0L-12-11L17-2L-17 2Z", "#ffec85") + path("M-15 2L17-2V8L-15 11Z", "#ffbe2d") + stroke("M-15 2L16-2", "#fff9b7", 1.2) + oval(-7, 5, 3.1, 2.5, "#de7617") + oval(8, 3, 2.1, 2, "#d67619") + oval(-6, -4, 3, 1.5, "#ffad0c") + oval(-6, -4, 2.2, 0.8, "#da8d10")), define("brie", path("M-15 0H15V6C14 14-15 14-15 6Z", "#ce984b") + path("M-14-1H14V5C13 12-14 12-14 5Z", "#eed997") + oval(0, -1, 15, 6.5, "#fffbea") + oval(0, -1, 12, 4.9, "#fff3ce") + stroke("M-11 4L-11 7M-8 6V9M-4 6V9M1 7V10M6 6V9M10 5V8", "#fffae8", 1)), define("grapes", oval(-3, -5, 4, 4, "#6d2855") + oval(3, -4, 4.2, 4.1, "#91417b") + oval(-4, 0, 4, 4, "#90356a") + oval(1, 2, 3.7, 4, "#592456") + path("M-6-7l3-1-1 2ZM1-6l3-1-1 2ZM-6-1l3-2-1 3Z", "#ff9bcf")), put("wedge", 28, 23, 6) + put("wedge", 26, 34, -3, 1.15) + put("herb", 44, 43, 46, 0.78) + put("wedge", 71, 22, -19, 0.8) + path("M59 23H101V33C101 48 59 48 59 33Z", "#b62a1b") + path("M60 22H100V31C100 44 60 44 60 31Z", "#ef4026") + oval(80, 22, 21, 10, "#f97932") + oval(80, 22, 19, 8.8, "#ffe366") + path("M81 22L101 26L101 35L81 33L68 42V31Z", "#e7821a") + path("M81 22L100 26V34L81 32Z", "#ffc225") + path("M69 32L81 22V32L69 41Z", "#ffda54") + stroke("M68 31L81 22L100 26", "#fff9c3", 1.4) + oval(74, 19, 3.8, 1.9, "#eab01b") + oval(87, 16, 2.9, 1.6, "#f2ac09") + put("grapes", 96, 39, 14, 0.92) + put("grapes", 88, 42, 12, 0.76) + put("brie", 138, 30, -4, 1.13) + put("brie", 138, 20, 6) + put("brie", 121, 34, 3, 0.92) + put("herb", 118, 26, -32) + put("grapes", 116, 22, -26, 1.15);
+  }
+  function trays(ice2) {
+    return [28, 80, 132].map((x) => group(
+      `translate(${x} 0)`,
+      path("M-21 11H21L26 48H-26Z", "#eefcfe") + path("M-19 12H19L24 45H-24Z", ice2 ? "#94cade" : "#3f4b51") + path("M-19 12H19L20 16H-20Z", ice2 ? "#68a4bd" : "#26343c") + (ice2 ? path("M-22 38L-14 28L-20 21L-10 12L2 17L11 12L19 17L17 25L22 34L14 44L5 40L-5 44L-15 41L-23 45Z", "#e0fbff") + path("M-20 40L-17 30L-11 36ZM12 14L18 17L10 23ZM-5 44L-8 40L2 38ZM21 36L12 32L21 30Z", "#fff") : "") + oval(0, 37, 21.5, 7.5, "#11203745") + path("M-26 48H26L24 51H-24Z", "#8eabb6")
+    )).join("");
+  }
+  function priceCards() {
+    return [28, 80, 132].map((x) => group(
+      `translate(${x} 42)`,
+      path("M-2 0H2V7H-2Z", "#485056") + rect(-9, -3, 18, 8, "#374449", 1.4) + rect(-8, -3, 16, 6.7, "#fffef0", 0.8) + rect(-8, -3, 16, 1.8, "#ef553b") + rect(-6, 0, 6, 1.7, "#485056", 0.6) + rect(4, -0.4, 2.8, 2.5, "#485056", 0.4)
+    )).join("");
+  }
+  var departments = { meat: butcher, fish: fishmonger, cheese: dairy };
+  function counterArt(id) {
+    if (!Object.prototype.hasOwnProperty.call(departments, id)) return "";
+    let prefix = `pm-${id}-`, definitions = [], define = (name, art2) => definitions.push(`<g id="${prefix}${name}">${art2}</g>`), put = (name, x, y, a = 0, scale = 1) => `<use href="#${prefix}${name}" transform="translate(${x} ${y}) rotate(${a}) scale(${scale})"/>`, paint = (name) => `url(#${prefix}${name})`;
+    define("herb", herb), id === "fish" && define("lemon", lemon);
+    let products2 = departments[id](put, define);
+    return `<svg class="counter-art" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 160 72" preserveAspectRatio="none" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      ${definitions.join("")}
+      ${vertical(prefix + "steel", [[0, "#f6ffff"], [19, "#c0d8dd"], [62, "#738e9a"], [83, "#aac2c6"], [100, "#627b87"]])}
+      ${vertical(prefix + "back", [[0, "#153948"], [20, "#689baa"], [48, "#c8e8ee"], [100, "#567986"]])}
+      ${vertical(prefix + "glass", [[0, "#deffff68"], [12, "#aaf1ff20"], [32, "#fbffff00"], [75, "#b7f4ff06"], [93, "#cefaff54"], [100, "#70bbda88"]])}
+    </defs>
+    ${rect(0, 0, 160, 72, "#162d38")}
+    ${rect(0, 0, 160, 5, paint("steel"))}
+    ${rect(0, 5, 160, 47, paint("back"))}
+    ${rect(0, 6, 160, 3.5, "#86daed")}
+    ${rect(0, 6, 160, 2, "#faffff")}
+    ${trays(id === "fish")}${products2}${priceCards()}
+    ${rect(0, 5, 160, 45, paint("glass"))}
+    <g class="counter-glint">
+      ${path("M28 6H49Q27 29 18 50H3Q12 25 28 6M55 6H60Q40 28 31 50H26Q34 28 55 6M128 6H140Q119 28 113 50H102Q110 25 128 6", "#ffffff36")}
+    </g>
+    ${stroke("M0 19Q80 13 160 19M0 47H160", "#f4ffff66", 1.3)}
+    ${path("M0 5H3Q0 26 3 50H0ZM160 5H157Q160 26 157 50H160Z", "#d2f6ff99")}
+    ${rect(0, 50, 160, 6, paint("steel"))}
+    ${rect(0, 57, 160, 12, paint("steel"))}
+    ${rect(5, 59, 150, 8, "#354b55", 1.6)}
+    ${stroke("M7 61H153M7 64H153", "#132734", 1.5)}
+    ${stroke("M7 62H153M7 65H153", "#76929c", 0.7)}
+    ${path("M29 59H32V67H29ZM79 59H82V67H79ZM129 59H132V67H129Z", "#6b858b")}
+  </svg>`;
+  }
+
+  // frontend/src/market-displays.js
+  var box = (x, y, w, h, radius, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}"/>`, oval2 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, path2 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, stroke2 = (d, color, w = 1.5) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`, row = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join(""), white = "#fffdf1", brass = "#ffc767", oak = "#9b5128", shade = "#301e2359";
+  function cabinet(id, size, draw) {
+    let prefix = "pm-display-" + id + "-", defs = [], body = draw({ paint: (key, stops, horizontal = !1) => {
+      let name = prefix + key;
+      return defs.push(`<linearGradient id="${name}" ${horizontal ? "" : 'x2="0" y2="1"'}>` + stops.map((s, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${s}"/>`).join("") + "</linearGradient>"), `url(#${name})`;
+    }, stock: (key, svg) => {
+      let name = prefix + key;
+      return defs.push(`<g id="${name}">${svg}</g>`), (x, y, angle = 0, scale = 1) => `<use href="#${name}" transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})"/>`;
+    } });
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${size}" preserveAspectRatio="none" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round"><defs>${defs.join("")}</defs>${body}</svg>`;
+  }
+  function woodenStand({ paint, stock }, goods) {
+    let wood = paint("pine", ["#fff0ab", "#e6a054", "#ca7736", "#9d4c25"]), post = paint("post", ["#9a552b", "#f4b863", "#d0803d", "#864425"], !0), pin = stock("pin", oval2(0, 0, 1.4, 1.5, "#713c22") + oval2(-0.4, -0.5, 0.8, 0.8, "#d6a071"));
+    return [
+      box(6, 90, 108, 22, 4, "#63371f"),
+      box(12, 93, 96, 15, 2, "#41281f"),
+      path2("M1 88 11 8Q12 4 17 4H103Q108 4 109 8L119 88Z", oak),
+      path2("M3 86 13 8H107L117 86Z", "#543220"),
+      box(12, 4, 96, 8, 3, wood),
+      goods(wood),
+      path2("M0 86 11 8 16 8 8 86ZM120 86 109 8 104 8 112 86Z", post),
+      stroke2("M2 85 12 9M113 85 105 9", "#ffdb8d", 2),
+      box(0, 84, 120, 23, 3, oak),
+      box(0, 84, 120, 11, 2, wood),
+      box(1, 96, 118, 10, 2, wood),
+      stroke2("M1 85H119", "#ffe8a6", 2),
+      stroke2("M18 90Q42 88 58 91M83 100H107M25 102H64", "#94451b55", 1),
+      ...[1, 110].map((x) => box(x, 84, 9, 24, 2, post) + pin(x + 4, 89) + pin(x + 4, 102)),
+      box(46, 91, 28, 8, 4, "#ffdc85"),
+      box(46, 90, 28, 8, 4, "#64351e")
+    ].join("");
+  }
+  function produce(brush, vegetables) {
+    let { paint, stock } = brush, round2 = (name, light, base, dark, crown) => stock(
+      name,
+      oval2(0, 3, 10, 10, shade) + oval2(0, 0, 9.7, 9.5, paint(name + "-skin", [light, base, dark])) + stroke2("M-6-2Q-5-5-3-5", "#fff9ddaa", 2.3) + crown
+    ), leaf2 = path2("M0-7Q-9-6-9-13Q-2-14 0-7", "#427c2e") + stroke2("M0-7 2-12", "#654028", 1.8), red2 = round2("red", "#ff8560", "#f52c24", "#a61227", vegetables ? path2("M0-6 4-11 3-7 8-6 2-5 0-1-2-5-7-6-3-7-4-11Z", "#255e31") : leaf2), pile = (art2, cx, cy) => [[-13, -9], [2, -11], [14, -7], [-8, 0], [8, 1], [-17, 12], [15, 10], [0, 12]].map(([x, y], i) => art2(cx + x, cy + y, i % 2 ? 18 : -13, cy < 50 ? 0.89 : 1)).join(""), back, front;
+    if (vegetables) {
+      let broccoli = stock("broccoli", path2("M-4 12-6 2H6L3 13Z", "#a8d457") + [[-6, -1], [6, -1], [0, 2], [0, -6]].map(([x, y]) => oval2(x, y, 5.8, 6, "#17603d") + oval2(x - 0.5, y - 2, 5.4, 4.5, "#4d9d36") + oval2(x - 2, y - 4, 2.6, 1.5, "#a3d842")).join("")), cucumber = stock("cucumber", box(
+        -6,
+        -20,
+        12,
+        41,
+        6,
+        paint("peel", ["#336f2b", "#96cd4c", "#348c39", "#0d5638"], !0)
+      ) + stroke2("M-2-16V8", "#c4e47c") + stroke2("M2 3V16", "#71b143")), carrot = stock("carrot", path2("M-2-8-12-19-4-16-3-23 1-16 7-22 4-10Z", "#79b942") + path2("M-6-9Q-6-14 5-12Q10-11 3 19Q1 27-1 20Z", paint("root", ["#ffb620", "#f67e0f", "#d94816"], !0)) + stroke2("M-3-8-1 4", "#ffde5b", 2) + stroke2("M4-4H1M4 4H2M-2 10H0", "#cd4717"));
+      back = pile(broccoli, 36, 27) + row(5, (i) => cucumber(69 + i * 8, 26 + i % 2 * 4, 13, 0.86)), front = row(5, (i) => carrot(15 + i * 9, 65 + i % 2 * 4, -15 + 3 * i)) + pile(red2, 85, 66);
+    } else {
+      let orange2 = round2("orange", "#ffe161", "#ff9d14", "#df5c0b", oval2(0, -7, 2, 1.2, "#9a7719")), green2 = round2("apple", "#ebf978", "#9dce32", "#538122", leaf2), banana = stock("banana", path2("M-17-10Q-4 9 15-7Q12 9-4 8Q-15 7-17-10", "#d68811") + path2("M-17-10Q-4 6 15-7Q10 5-3 5Q-14 5-17-10", "#ffdc2f") + stroke2("M-15-6Q-5 6 11-3", "#fff994", 2) + stroke2("M-17-11-16-8M15-8 14-7", "#806128", 2.4));
+      back = pile(orange2, 35, 27) + pile(green2, 84, 27), front = pile(red2, 34, 66) + row(5, (i) => banana(84 + (i % 2 ? 6 : -4), 55 + i * 6, 28 - 14 * i, 1.2));
+    }
+    return woodenStand(brush, (wood) => back + box(8, 43, 104, 7, 1, wood) + front + box(58, 8, 4, 77, 1, "#eab467"));
+  }
+  function bakery(brush) {
+    let { stock, paint } = brush, crust = paint("crust", ["#ad4e18", "#ffcd69", "#e18a28", "#ab471b"], !0), baked = paint("baked", ["#ffda78", "#ef932f", "#9c3619"]), baguette = stock("baguette", box(-7, 0, 15, 51, 7.5, crust) + row(4, (i) => stroke2(`M-4 ${10 + 9 * i}l7-4`, "#aa521c", 3.8) + stroke2(`M-4 ${9 + 9 * i}l7-4`, "#ffeba6", 2.7))), loaf = stock("loaf", oval2(0, 2, 17, 12, "#7b3218") + oval2(0, 0, 17, 12, baked) + row(3, (i) => stroke2(`M${-10 + i * 8} -3q5-8 10-5`, "#fff3b7", 2.8))), roll = stock("roll", oval2(0, 1, 11, 10, "#904422") + oval2(0, 0, 11, 10, baked) + stroke2("M-6-4Q0 3 6-5M-4 4Q0-3 3-7", "#fff2b5", 2.3));
+    return woodenStand(brush, (wood) => row(4, (i) => baguette(16 + i * 14, 3 + i % 2 * 5, -12 + i * 6)) + loaf(82, 16, -14) + loaf(91, 32, -19) + loaf(72, 39, 9, 0.88) + box(8, 43, 104, 8, 1, wood) + box(58, 11, 5, 33, 1, wood) + path2("M11 52H109L113 85H7Z", "#f8dbac") + row(5, (i) => roll(19 + i * 20, 60, 16 * i, 0.95)) + row(4, (i) => roll(24 + i * 24, 76, -24 * i, 1.15)));
+  }
+  function steel({ paint }) {
+    return paint("steel", ["#62848f", "#c4e3e5", "#fcfff9", "#accad0", "#567e90"], !0);
+  }
+  function milkCase({ stock, paint }) {
+    let carton = (key, color) => stock(key, box(-9, -31, 18, 31, 1, white) + path2("M-9-31-5-38H7L9-31Z", color) + path2("M5-31 7-38 9-31V0H5Z", "#6190a8") + path2("M-9-6Q-3-10 5-6V0H-9Z", color) + box(-5, -40, 12, 2, 1, white) + path2("M-2-26Q-11-14-2-13Q7-14-2-26Z", color) + oval2(-3, -17, 1, 1.5, "#fff8")), blue3 = carton("milk", "#288cc9"), green2 = carton("organic", "#42a06a"), yoghurt = (key, color) => stock(
+      key,
+      path2("M-11-18H11L8 0H-8Z", "#c5d9de") + path2("M-11-18H7L5 0H-8Z", white) + oval2(0, -18, 12, 3, color) + box(-12, -18, 24, 3, 1, color) + oval2(-1, -8, 4, 4, color) + path2("M-1-11Q-1-16 5-14Q4-10-1-11Z", "#539338")
+    ), berry = yoghurt("berry", "#eb4264"), mango = yoghurt("mango", "#ffad1b"), egg3 = stock("egg", path2("M0-15C-9-15-12 5 0 5S9-15 0-15Z", paint("shell", ["#fff3d4", "#edaa59", "#bf6832"], !0))), tray = stock("tray", box(-21, -22, 42, 18, 4, "#a79c76") + row(3, (i) => egg3(-14 + 14 * i, -14, 0, 0.9)) + row(3, (i) => egg3(-14 + 14 * i, -5)) + path2("M-22-9H22L19 0H-19Z", "#d2c49b") + stroke2("M-21-9H21", "#fff0c7", 2) + stroke2("M-9-6-8-2M9-6 8-2", "#918769", 3));
+    return [
+      ...[21, 42, 74, 95].map((x, i) => (i < 2 ? blue3 : green2)(x, 59)),
+      row(4, (i) => (i % 2 ? berry : mango)(23 + i * 24, 84)),
+      row(4, (i) => (i % 2 ? mango : berry)(23 + i * 24, 101)),
+      tray(34, 143),
+      tray(86, 143)
+    ].join("");
+  }
+  function bottles({ stock, paint }) {
+    let bottle = (name, liquid, label, cap2) => stock(
+      name,
+      path2(
+        "M-4-36H4V-28Q4-26 8-22V-3Q8 0 5 0H-5Q-8 0-8-3V-22Q-4-26-4-28Z",
+        paint(name + "-glass", liquid, !0)
+      ) + box(-4.5, -38, 9, 4, 1, cap2) + box(-8, -20, 16, 13, 1, label) + path2("M3-20H8V-7H4Z", "#102f4638") + oval2(-1, -14, 4, 4, cap2) + stroke2("M-2-32V-28L-5-23M-5-18V-9M-5-5V-3", "#ffffff96", 2)
+    ), juice = bottle("juice", ["#c86a10", "#ffcb35", "#f28212", "#b34715"], "#fff7b2", "#58a43c"), cola = bottle("cola", ["#2f1e25", "#86442d", "#432123", "#201920"], "#e63023", "#ffe8c7"), water = bottle("water", ["#408d9d", "#b9fdfe", "#52b9da", "#2d6898"], "#ecfeff", "#146aaa"), lime3 = bottle("lime", ["#176441", "#93cb44", "#349345", "#15683a"], "#f9da55", "#15766b"), pop = bottle("pop", ["#9d2533", "#ff7541", "#e32f32", "#b6172a"], "#fffaf0", "#ef4633");
+    return [[juice, juice, juice, pop, pop], [lime3, lime3, cola, cola, cola], [water, water, water, lime3, lime3]].map((shelf, j) => shelf.map((make, i) => make(22 + i * 19, 59 + 42 * j, 0, i < 2 && j === 1 ? 0.9 : 1)).join("")).join("");
+  }
+  function upright(brush, chilled) {
+    let { paint } = brush, trim = steel(brush), led = paint("led", ["#ffffff", "#c5f8ff", "#6fa6c3"]), inside = paint("well", chilled ? ["#6cabbf", "#164664"] : ["#638085", "#233b42"]), rail2 = paint("rail", ["#f9ffff", "#8caab2", "#527689"]), reflection = '<g class="display-glint">' + path2("M11 45 32 19H48L11 83ZM11 96 53 24 11 109ZM68 140 109 71V96L81 140Z", "#ffffff26") + "</g>";
+    return [
+      box(3, 10, 114, 164, 5, "#243e49"),
+      path2("M0 13 9 2Q10 0 14 0H106Q110 0 111 2L120 13Z", "#cbe0dc"),
+      stroke2("M9 4H110M12 1H108", "#fff", 1.8),
+      box(0, 9, 120, 159, 4, trim),
+      box(6, 14, 108, 136, 2, "#183a49"),
+      ...[17, 64, 106].map((y, i) => box(10, y, 100, i ? 40 : 45, 1, inside) + box(11, y, 98, 4, 1, led)),
+      ...[59, 101, 143].map((y) => path2(`M9 ${y}l7-7h88l7 7Z`, "#65909d")),
+      chilled ? milkCase(brush) : bottles(brush),
+      ...[59, 101, 143].map((y) => box(8, y, 104, 6, 1, rail2) + box(22, y, 12, 5, 1, brass) + box(77, y, 14, 5, 1, white)),
+      chilled ? reflection + box(56, 16, 7, 133, 1, trim) + box(51, 65, 4, 36, 2, "#365362") + box(65, 65, 4, 36, 2, "#365362") + stroke2("M52 67V96M66 67V96", "#d9f9ff") : "",
+      box(2, 9, 116, 9, 3, rail2),
+      box(7, 12, 106, 5, 2, led),
+      box(7, 153, 106, 10, 3, "#415f69"),
+      row(22, (i) => box(10 + i * 4.6, 154, 2, 8, 1, "#1e3342"))
+    ].join("");
+  }
+  function chest(brush) {
+    let { paint, stock } = brush, trim = steel(brush), face = paint("face", ["#e9ffff", "#9fdcde", "#5397ae"]), glass2 = paint("glass", ["#17576c", "#9ddfe5", "#528a9e"]), packet = (id, fill, art2) => stock(
+      id,
+      box(-17, -11, 34, 24, 2, "#163e54") + box(-17, -13, 34, 23, 2, fill) + path2("M-16-12H16V-9H-16Z", "#fff6") + art2 + box(6, 4, 8, 4, 1, white)
+    ), pizza = packet("pizza", "#c84337", oval2(0, -1, 12, 8, "#ffd967") + stroke2("M-4-5h1M5-1h1M-5 2h1", "#d64b38", 4)), peas = packet("peas", "#409d63", oval2(-3, 0, 9, 6, "#daed69") + oval2(3, -3, 5, 4, "#abdb27")), fish = packet("fish", "#267bbd", path2("M-13-6-6-3Q3-10 12-1Q4 7-6 1L-13 5Z", "#e8ffff")), ice2 = packet("ice", "#cc6193", oval2(-6, -2, 7, 6, "#ffe2bc") + oval2(3, -1, 6, 7, "#fff")), snow = stock("crystal", row(3, (i) => `<g transform="rotate(${i * 60})">` + stroke2("M0-7V7M-2-5 0-3 2-5M-2 5 0 3 2 5", white, 1.4) + "</g>")), door2 = (x, goods) => [
+      box(x, 6, 144, 36, 3, glass2),
+      ...goods.map((item, i) => item(x + 21 + i * 34, 21, i % 2 ? -7 : 6)),
+      box(x, 7, 144, 34, 3, "#c6f7ff47"),
+      `<g class="display-glint" transform="translate(${x} 7)">`,
+      path2("M7 32 27 0H52L32 32ZM39 32 59 0H64L44 32ZM99 32 119 0H131L111 32Z", "#fff6"),
+      "</g>",
+      box(x + 1, 6, 142, 3, 1, "#efffff"),
+      box(x + 52, 33, 40, 6, 3, "#537285"),
+      box(x + 53, 32, 38, 4, 2, white)
+    ].join("");
+    return [
+      box(7, 42, 466, 30, 5, "#2b4d60"),
+      path2("M0 44 11 4Q12 0 17 0H463Q468 0 469 4L480 44Z", trim),
+      path2("M5 44 16 3H464L475 44Z", "#c3e6ee"),
+      door2(16, [pizza, pizza, pizza, peas]),
+      door2(168, [peas, peas, fish, fish]),
+      door2(320, [fish, ice2, ice2, ice2]),
+      box(0, 41, 480, 26, 4, face),
+      box(0, 42, 480, 5, 2, "#f4ffff"),
+      row(2, (i) => box(153 + 157 * i, 48, 4, 19, 1, trim)),
+      ...[30, 240, 450].map((x) => snow(x, 56)),
+      ...[48, 371].map((x) => box(x, 51, 61, 11, 2, "#447487") + row(11, (i) => box(x + 4 + 5.2 * i, 53, 2, 7, 1, "#204a61")))
+    ].join("");
+  }
+  function displayArt(id) {
+    switch (id) {
+      case "fruit":
+      case "veg":
+        return cabinet(id, "120 112", (brush) => produce(brush, id === "veg"));
+      case "bread":
+        return cabinet(id, "120 112", bakery);
+      case "dairy":
+      case "drinks":
+        return cabinet(id, "120 174", (brush) => upright(brush, id === "dairy"));
+      case "frozen":
+        return cabinet(id, "480 72", chest);
+      default:
+        return "";
+    }
+  }
+
+  // frontend/src/market-gondola.js
+  var path3 = (d, fill = "currentColor") => `<path d="${d}" fill="${fill}"/>`, cream = "#fff8dd", sheen = "#ffffff73", shade2 = "#2c122c4d", box2 = path3("M1 0H18V24H1Z") + path3("M1 0H18V2H3V22H1Z", sheen) + path3("M15 0H18V24H15Z", shade2), bag = path3("M0 0H18L17 4Q20 11 17 20L18 24H0L1 20Q-1 10 1 4Z") + path3("M0 1H18V3H0ZM2 5H4V18L2 20Z", sheen) + path3("M16 3L17 4Q20 11 17 20L18 23H0V21H14Z", shade2), wrap = path3("M0 8H18V19H0Z", cream), glass = path3("M2 5H5V21H2Z", sheen) + path3("M13 4H17V23H12Z", shade2), jar = path3("M1 22V10L4 6H14L17 10V22Q17 24 15 24H3Q1 24 1 22") + path3("M2 4H16V8H2Z", cream) + path3("M1 12H17V20H1Z", "#ffedb9") + glass, tin = path3("M1 2H17V23H1Z") + wrap + glass + path3("M0 1Q9-1 18 1V4H0ZM0 21H18V24H0Z", "#cedadd") + path3("M2 1H14V2H2ZM1 21H7V23H1Z", "#fff"), tomato = path3("M4 13a5 5 0 1 0 10 0a5 5 0 1 0-10 0", "#f53526") + path3("M4 9H8L10 6V9H14L8 12Z", "#20712b"), rows = /* @__PURE__ */ new Map([
+    ["breakfast", [
+      [box2 + path3("M3 5L13 3V7L3 9ZM3 14H14Q9 26 3 14", cream) + path3("M4 14Q8 7 13 14Z", "#ffda42"), "#ef6430", "#178aae"],
+      [jar + path3("M5 15Q9 11 13 15Q9 24 5 15"), "#bb1746", "#83422b"]
+    ]],
+    ["baking", [
+      [bag + path3("M1 7Q9 4 17 7V20H1Z", cream) + path3("M9 19L4 14L8 15L5 10L8 11L9 7L11 11L14 10L11 15L15 14Z", "#d48520"), "#cb5d3c", "#52afbd"],
+      [path3("M6 3H12V8L16 12V24H2V12L6 8Z") + path3("M5 0H13V4H5ZM2 14H16V21H2Z", cream) + path3("M5 20Q6 14 12 15Q11 20 5 20", "#50841e") + glass, "#e99d15", "#6c952a"]
+    ]],
+    ["sweets", [
+      [box2 + path3("M3 1H15V12H3Z", "#713726") + path3("M3 1H8V5H3ZM10 1H15V5H10ZM3 7H8V11H3Z", "#b66943") + path3("M1 10L16 14L7 18Z", cream), "#f64382", "#9d4ccd"],
+      [bag + path3("M1 8L5 10Q9 3 13 10L17 8V16L13 14Q9 21 5 14L1 16Z", cream), "#ef3384", "#269bd0"]
+    ]],
+    ["snacks", [
+      [bag + path3("M2 9L16 6V10L2 13Z", cream) + path3("M4 19Q3 12 11 13Q10 19 4 19M9 19Q15 12 16 17Q15 21 9 19", "#ffdc51"), "#e3381a", "#f78b14"],
+      [bag + path3("M2 12Q9-1 16 12Q9 25 2 12", "#ffd825") + path3("M1 11L17 9V13L1 15Z", cream), "#e33521", "#34853d"]
+    ]],
+    ["household", [
+      [path3("M6 3H12V8Q20 15 16 24H2Q0 14 6 8Z") + path3("M5 0H13V5H5Z", "#ff7553") + path3("M9 10Q-2 22 9 22Q20 22 9 10", cream), "#37cacc", "#3799ef"],
+      [path3("M3 4H10V7Q18 7 18 13V24H1V11L3 9ZM12 10V16H15Q16 10 12 10") + path3("M2 0H11V5H2Z", "#ffd453") + path3("M1 15Q7 6 13 15Q7 28 1 15", cream), "#179a87", "#3879de"]
+    ]],
+    ["pets", [
+      [bag + path3("M4 18Q9 5 14 18Q9 20 4 18M2 9H6V13H2ZM7 6H11V11H7ZM12 9H16V13H12Z", cream), "#9236b6", "#db9141"],
+      [box2 + path3("M5 12L11 9Q12 4 15 8L16 12L13 13L7 16Q6 21 3 17L2 13Z", cream), "#dd5d34", "#813dac"]
+    ]],
+    ["pasta", [
+      [box2 + path3("M4 0H13V22H4Z", "#ffc64a") + path3("M6 0H7V22H6ZM9 0H10V22H9Z", cream) + path3("M1 11H15V17H1Z") + path3("M4 13H12V15H4Z", "#ef3426"), "#1554a4", "#19815d"],
+      [jar + tomato, "#bf3421", "#639638"]
+    ]],
+    ["cans", [
+      [tin + tomato, "#ea382d", "#189978"],
+      [tin + path3("M4 11H8V15H4ZM9 13H13V17H9ZM10 9H14V12H10Z"), "#80a323", "#db8e16"]
+    ]]
+  ]), rail = path3("M0 0H104V7H0Z", "#94a1a0") + path3("M0 0H104V2H0Z", "#fffae5") + path3("M0 6H104V8H0Z", "#443331") + path3("M9 1H24V7H9ZM70 1H85V7H70Z", "#ffcf45") + path3("M42 1H57V7H42Z", "#fff") + path3("M12 3H19V5H12ZM45 3H52V5H45ZM73 3H80V5H73Z", "#6d4930");
+  function gondolaArt(id, right = !1) {
+    let stock = rows.get(id);
+    if (!stock) return "";
+    let prefix = "pm-gondola-" + id, shelves = stock.map(([pack, a, b], level) => {
+      let key = prefix + level, items = (level ? [b, b, a, a, a] : [a, a, a, b, b]).map((color, i) => `<use href="#${key}" x="${5 + i * 19}" color="${color}"/>`).join("");
+      return `<g transform="translate(0 ${13 + 32 * level})"><defs><g id="${key}">${pack}</g></defs>${items}` + path3("M4 0H100V24H4Z", `url(#${prefix}-light)`) + `<g transform="translate(0 24)">${rail}</g></g>`;
+    }).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="gondola-art" aria-hidden="true" focusable="false" width="100%" height="100%" viewBox="0 0 120 80" preserveAspectRatio="none"><defs><linearGradient id="${prefix}-light" x2="0" y2="1"><stop stop-color="#36112055"/><stop offset=".23" stop-color="#fff5c820"/><stop offset=".73" stop-color="#fff5c800"/><stop offset="1" stop-color="#35102766"/></linearGradient></defs><g transform="${right ? "translate(120 0) scale(-1 1)" : "translate(0 0)"}">` + path3("M0 9L16 0H120V68L102 80H2V77H0Z", "#3b302b") + path3("M0 9L16 0H120L104 9Z", "#efbd7c") + path3("M5 8L16 2H113L103 8Z", "#ffd997") + path3("M104 9L120 0V64L104 77Z", "#9b5b36") + path3("M107 13L117 7V62L107 70Z", "#703c2c") + path3("M104 37L120 26V32L104 44ZM104 69L120 57V63L104 76Z", "#bd8157") + path3("M0 9H104V14H0ZM0 14H4V74H0ZM100 14H104V74H100Z", "#ce873f") + path3("M0 9H104V11H0ZM1 13H3V72H1ZM101 13H103V72H101Z", "#ffe6ad") + shelves + "</g></svg>";
+  }
+
+  // frontend/src/market-architecture.js
+  var path4 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, line = (d, stroke3, w = 1) => `<path d="${d}" fill="none" stroke="${stroke3}" stroke-width="${w}"/>`, box3 = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`, oval3 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, pair = (art2) => art2 + `<g transform="translate(400 0) scale(-1 1)">${art2}</g>`, round = (n) => Math.round(n * 10) / 10;
+  function tiles() {
+    let joints = "", highlights = "", previous = 45;
+    for (let row2 = 1; row2 <= 13; row2++) {
+      let depth = Math.min(360, 45 / (1 - row2 * 0.068)), a = round(240 + previous), b = round(240 + depth), x = (n, d) => round(200 + (n - 0.5) * 0.39 * d);
+      joints += `M0 ${a}H400`;
+      for (let n = -11; n <= 12; n++)
+        (n + row2) % 2 !== 0 || x(n + 1, previous) < 0 || x(n, previous) > 400 || (highlights += `M${x(n, previous)} ${a}H${x(n + 1, previous)}L${x(n + 1, depth)} ${b}H${x(n, depth)}Z`);
+      previous = depth;
+    }
+    for (let n = -11.5; n <= 11.5; n++)
+      joints += `M${round(200 + 17.55 * n)} 285L${round(200 + 140.4 * n)} 600`;
+    return path4(highlights, "#fff8e816") + line(joints, "#162c3538", 1.15) + `<g transform="translate(0 1)">${line(joints, "#fffdf043", 0.7)}</g>`;
+  }
+  var ceramic = tiles();
+  function interior() {
+    let prefix = "pm-room-", paint = (key) => `url(#${prefix}${key})`, use = (key, x, y, scale = 1) => `<use href="#${prefix}${key}" transform="translate(${x} ${y}) scale(${scale})"/>`, gradient = (name, colors, direction = "vertical") => {
+      let tag = direction === "radial" ? "radialGradient" : "linearGradient";
+      return `<${tag} id="${prefix}${name}" ${direction === "vertical" ? 'x2="0" y2="1"' : ""}>` + colors.map((color, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${color}"/>`).join("") + `</${tag}>`;
+    }, beam = "var(--pm-beam, #606863)", rim = "var(--pm-rim, #d5d4bd)", black = "var(--pm-black, #293c3d)", lights = `
+    <g id="${prefix}lamp">
+      ${oval3(0, 9, 54, 51, paint("aura"))}
+      ${path4("M-16 0L-37 74H37L16 0Z", paint("cone"))}
+      ${box3(-4, -26, 8, 12, paint("enamel"))}
+      ${box3(-4, -23, 8, 2, "#c18b43")}
+      ${path4("M-20 1Q-20-4-15-6Q-10-10-8-17Q-5-20 7-18Q10-10 15-6Q20-4 20 1Z", paint("enamel"))}
+      ${path4("M-16-5Q-10-8-8-16L-4-17Q-5-11-8-7Z", "#d2f3dd48")}
+      ${oval3(0, 1, 21, 4.7, "#132c2c")}
+      ${oval3(0, 1.8, 20, 4.2, "#edb255")}
+      ${oval3(0, 2, 17.5, 3.25, "#fffce9")}
+      ${oval3(0, 2.5, 19, 8, paint("aura"))}
+    </g>`, plants = `
+    <g id="${prefix}sprig">
+      ${line("M0 0Q-5 12 0 21T-1 48", "#335529", 1.7)}
+      ${path4("M-2 14Q-16 17-17 1Q-6 1-2 14M-2 17Q0 3 12 5Q9 18-2 17M1 29Q-10 33-14 19Q-3 17 1 29M0 37Q-1 25 11 23Q12 33 0 37M0 41Q6 48-1 56Q-9 49 0 41", "#255936")}
+      ${path4("M-2 14Q-6 2-17 1L-2 14M-2 17Q1 3 12 5L-2 17M1 29Q-2 17-14 19ZM0 37Q1 24 11 23ZM0 41Q-9 49-1 56Z", "#71a23e")}
+    </g>
+    <g id="${prefix}pot">
+      ${line("M-12 0L0-39L12 0", black, 1.4)}
+      ${path4("M-15 0H15L11 17Q0 21-11 17Z", paint("enamel"))}
+      ${box3(-15, 0, 30, 2, "#bb914e")}
+      ${use("sprig", -9, -6, 0.82)}${use("sprig", 10, -5, 0.61)}${use("sprig", 1, -8, 0.47)}
+      ${path4("M0-2Q-8-19-19-14Q-15-5 0-2M-2-2Q4-20 17-14Q11-4-2-2M-1-2Q-11-14-1-23Q9-13-1-2", "#498534")}
+      ${path4("M-1-2Q-11-14-1-23ZM-2-2Q4-20 17-14ZM0-2Q-8-19-19-14Z", "#9ac748")}
+    </g>`, defs = [
+      gradient("roof", ["var(--roof0, #686d68)", "var(--roof1, #a6a99b)", "var(--roof2, #d4cbb6)"]),
+      gradient("oak", ["var(--oak0, #d79246)", "var(--oak1, #edb874)", "var(--oak2, #c98443)", "var(--oak3, #975332)"]),
+      gradient("tile", ["var(--tile0, #c5b396)", "var(--tile1, #e3dace)", "var(--tile2, #b6b7ab)"]),
+      gradient("enamel", ["#143731", "#387663", "#225046", "#113332", "#0b2627"], "horizontal"),
+      gradient("aura", ["#fff8cfd9", "#ffda841f", "#ffdb9800"], "radial"),
+      gradient("cone", ["#fff7c247", "#ffe1a014", "#ffd77d00"]),
+      gradient("strip", ["#fffed2", "#ffdf9588", "#ffd88700"]),
+      gradient("pool", ["#fffcec9c", "#fff9d04d", "#ffecd500"], "radial"),
+      gradient("reflection", ["#ffffed00", "#fdfbf249", "#fff6db95", "#fffbe120", "#f9fefc00"]),
+      gradient("side", ["var(--side0, #40323992)", "var(--side1, #654b422e)", "var(--side2, #76433500)"], "horizontal"),
+      `<pattern id="${prefix}slats" width="21" height="160" patternUnits="userSpaceOnUse">
+      ${path4("M1 0H10V160H1Z", "#ffeca31b")}
+      ${line("M1 0V160M11 0V160", "#492816ad", 1.7)}
+      ${line("M2.5 0V160M12.5 0V160", "#ffdf8a7a", 1)}
+      ${line("M8 0Q6 72 8 160M17 0Q16 90 18 160", "#7c441e45", 0.6)}
+    </pattern>`,
+      lights,
+      plants
+    ].join(""), rails = pair(
+      path4("M60 0H76L143 128H135Z", black) + path4("M62 0H72L141 128H136Z", rim) + path4("M105 0H118L162 128H156Z", beam) + path4("M9 0H13L113 128H111Z", black) + path4("M151 0H156L180 128H177Z", black)
+    ), crossing = [[18, 8], [62, 6], [91, 4], [113, 3]].map(
+      ([y, h]) => box3(0, y, 400, h, beam) + box3(0, y, 400, h / 4, rim) + box3(0, y + h, 400, h * 0.62, black)
+    ).join(""), lamps = pair(
+      path4("M107 0H131L168 121H154Z", "#fff5c225") + path4("M111 0H126L164 119H156Z", black) + path4("M114 0H124L163 119H158Z", "#ffedb9") + path4("M115 0H122L162 119H159Z", "#fffff4") + path4("M5 0H16L115 121H108Z", "#fffedbce") + line("M49 0V54M88 28V100", black, 1.5) + box3(43, 0, 12, 4, black) + box3(84, 28, 8, 3, black) + use("lamp", 88, 106, 0.63) + use("lamp", 49, 67, 1.14)
+    ), wallFace = "M0 100H400V297L360 285H40L0 297Z", walls = path4(wallFace, paint("oak")) + path4(wallFace, paint("slats")) + pair(path4("M0 100L40 128V285L0 297Z", "#47251963") + path4("M0 101L40 128V137L0 113Z", black) + path4("M0 113L40 137V139L0 116Z", "#ffefbc") + path4("M0 115L40 139V187L0 176Z", paint("cone")) + box3(38, 128, 4, 157, "#5231228f")) + box3(40, 128, 320, 9, black) + box3(40, 131, 320, 1, beam) + box3(40, 137, 320, 2, "#fffaee") + box3(40, 139, 320, 19, paint("strip")) + [65, 155, 245, 335].map((x) => oval3(x, 146, 54, 44, paint("aura"))).join("") + box3(40, 274, 320, 11, black) + pair(path4("M0 284L40 274V285L0 297Z", black)), ceiling = path4("M0 0H400V100L360 128H40L0 100Z", paint("roof")) + `<clipPath id="${prefix}ceiling"><path d="M0 0H400V100L360 128H40L0 100Z"/></clipPath><g clip-path="${paint("ceiling")}">${rails}${crossing}</g>` + lamps + pair(line("M20 68V119", black, 1.5) + use("pot", 20, 157, 1)), floor = box3(0, 285, 400, 315, paint("tile")) + oval3(200, 356, 161, 122, paint("pool")) + pair(path4("M0 285H123L43 600H0Z", paint("side")) + path4("M177 300H184L101 600H52Z", paint("reflection")) + path4("M164 308H171L104 481H79Z", paint("reflection")) + path4("M190 312H193L166 597H146Z", "#fffde21a") + oval3(163, 382, 21, 5, paint("pool")) + oval3(146, 448, 32, 7, paint("pool"))) + box3(0, 287, 400, 30, paint("cone")) + ceramic;
+    return `<svg class="interior" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"
+      viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <defs>${defs}</defs>${floor}${walls}${ceiling}
+  </svg>`;
+  }
+
   // frontend/src/market-art.js
-  var path = (d, fill, stroke = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`, line = (d, stroke, w = 2) => path(d, "none", stroke, w), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r2, color) => oval(x, y, r2, r2, color), box = (x, y, w, h, r2, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${color}"/>`, group = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white = "#fffdf1", cream = "#ffefc0", pine = "#12523f", leaf = "#389748", lime = "#90cb38", gold = "#ffbe24", orange = "#ef7916", red = "#ee3c31", cherry = "#b81f3b", blue = "#2077ac", navy = "#18466b", leaves = group("rotate(-10)", [
-    path("M0 0Q-16 2-17-12Q-2-13 0 0", leaf),
-    path("M0 0Q1-17 18-13Q15 1 0 0", lime),
-    line("M-11-8L0 0 12-10", pine, 1.4)
-  ].join("")), tomato = [
-    oval(0, 0, 14, 12, cherry),
-    oval(-2, -2, 12, 10, red),
-    path("M0-12L8-15 5-11 11-8 3-9 0-5-2-9-10-8-5-12-7-15Z", pine),
-    line("M-10-2Q-10-4-8-5", "#ffb28e", 2.5)
+  var path5 = (d, fill, stroke3 = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, line2 = (d, stroke3, w = 2) => path5(d, "none", stroke3, w), oval4 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r2, color) => oval4(x, y, r2, r2, color), box4 = (x, y, w, h, r2, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${color}"/>`, group2 = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white2 = "#fffdf1", cream2 = "#ffefc0", pine = "#12523f", leaf = "#389748", lime = "#90cb38", gold = "#ffbe24", orange = "#ef7916", red = "#ee3c31", cherry = "#b81f3b", blue = "#2077ac", navy = "#18466b", leaves = group2("rotate(-10)", [
+    path5("M0 0Q-16 2-17-12Q-2-13 0 0", leaf),
+    path5("M0 0Q1-17 18-13Q15 1 0 0", lime),
+    line2("M-11-8L0 0 12-10", pine, 1.4)
+  ].join("")), tomato2 = [
+    oval4(0, 0, 14, 12, cherry),
+    oval4(-2, -2, 12, 10, red),
+    path5("M0-12L8-15 5-11 11-8 3-9 0-5-2-9-10-8-5-12-7-15Z", pine),
+    line2("M-10-2Q-10-4-8-5", "#ffb28e", 2.5)
   ].join(""), citrus = [
     dot(0, 0, 14, orange),
     dot(0, -1, 13, gold),
-    dot(0, -1, 11, white),
+    dot(0, -1, 11, white2),
     dot(0, -1, 9.5, "#ffb31e"),
-    line("M-10-1H10M0-11V9M-7-8L7 6M-7 6L7-8", white, 1.5),
-    dot(0, -1, 2.5, white)
+    line2("M-10-1H10M0-11V9M-7-8L7 6M-7 6L7-8", white2, 1.5),
+    dot(0, -1, 2.5, white2)
   ].join(""), egg = [
-    path("M0-13C-10-13-17 12 0 12C17 12 10-13 0-13", "#d78140"),
-    oval(-2, -2, 8, 11, "#f4b672"),
-    oval(-5, -5, 2, 3.5, cream)
+    path5("M0-13C-10-13-17 12 0 12C17 12 10-13 0-13", "#d78140"),
+    oval4(-2, -2, 8, 11, "#f4b672"),
+    oval4(-5, -5, 2, 3.5, cream2)
   ].join(""), art = {
     fruit: [
       // Pear, apple and a little bunch of blueberries.
-      line("M61 18Q61 10 69 5", "#744120", 3),
-      path("M63 11Q54 13 49 2Q63 0 63 11", leaf),
-      path("M65 13C53 10 54 26 47 32C34 46 50 58 66 55C82 53 89 41 78 30C69 23 75 17 65 13Z", "#78a92a", "#55862e"),
-      path("M64 13C52 12 57 23 46 33C34 53 65 60 72 43C78 32 67 27 68 18Q67 14 64 13Z", "#c4dc35"),
-      line("M62 18L59 24", "#fcf5af", 3),
-      path("M34 22C11 9 2 37 19 53C25 59 29 55 35 55C42 58 49 57 54 44C61 27 52 15 34 22Z", cherry, "#992136"),
-      path("M33 23C10 10 5 41 24 51C46 60 60 21 43 21Z", "#f83c34"),
-      path("M33 18Q18 19 14 6Q30 4 33 18Z", "#148546"),
-      line("M34 23Q31 10 41 6", "#62381e", 3),
-      line("M17 34Q18 28 23 27", "#ffb390", 4),
-      ...[[61, 49], [77, 49], [69, 55]].map(([x, y]) => group(
+      line2("M61 18Q61 10 69 5", "#744120", 3),
+      path5("M63 11Q54 13 49 2Q63 0 63 11", leaf),
+      path5("M65 13C53 10 54 26 47 32C34 46 50 58 66 55C82 53 89 41 78 30C69 23 75 17 65 13Z", "#78a92a", "#55862e"),
+      path5("M64 13C52 12 57 23 46 33C34 53 65 60 72 43C78 32 67 27 68 18Q67 14 64 13Z", "#c4dc35"),
+      line2("M62 18L59 24", "#fcf5af", 3),
+      path5("M34 22C11 9 2 37 19 53C25 59 29 55 35 55C42 58 49 57 54 44C61 27 52 15 34 22Z", cherry, "#992136"),
+      path5("M33 23C10 10 5 41 24 51C46 60 60 21 43 21Z", "#f83c34"),
+      path5("M33 18Q18 19 14 6Q30 4 33 18Z", "#148546"),
+      line2("M34 23Q31 10 41 6", "#62381e", 3),
+      line2("M17 34Q18 28 23 27", "#ffb390", 4),
+      ...[[61, 49], [77, 49], [69, 55]].map(([x, y]) => group2(
         `translate(${x} ${y})`,
         dot(0, 0, 6.8, "#3f3678") + dot(-1, -1, 5.5, "#625db8") + dot(-2, -3, 1.6, "#bbc9ff")
       ))
     ],
     veg: [
-      path("M30 51L14 27 27 28 31 35 31 16 41 18 39 35 49 24 53 28 39 52Z", lime, leaf),
-      line("M30 48L35 53 42 46", leaf, 3),
-      ...[[20, 24, 12], [27, 16, 11], [36, 19, 15], [50, 21, 11], [31, 27, 10]].map(([x, y, r2]) => oval(x, y + 2, r2, r2, "#136c43") + dot(x - 2, y - 2, r2 - 2, leaf) + oval(x - 5, y - 6, 3, 2, "#83c43a")),
-      group("translate(68 29) rotate(47)", [
-        path("M-4 0Q-26-19-8-15L-6-10Q-9-30 2-23L3-11Q11-23 15-15L5 0Z", "#188246"),
-        path("M-4 0Q-15-12-10-12L-3-7Q-5-22 0-18L1-6Q8-17 9-11L3 0Z", lime),
-        path("M-11 3C-11-5 11-5 11 3Q10 19 2 39Q0 42-2 39Q-11 17-11 3", orange, "#c35b16"),
-        path("M-10 4Q-7-2 5 0Q5 16 0 36Z", "#ffa927"),
-        line("M-8 9H-2M3 16H8M-5 23H0", "#c55a15")
+      path5("M30 51L14 27 27 28 31 35 31 16 41 18 39 35 49 24 53 28 39 52Z", lime, leaf),
+      line2("M30 48L35 53 42 46", leaf, 3),
+      ...[[20, 24, 12], [27, 16, 11], [36, 19, 15], [50, 21, 11], [31, 27, 10]].map(([x, y, r2]) => oval4(x, y + 2, r2, r2, "#136c43") + dot(x - 2, y - 2, r2 - 2, leaf) + oval4(x - 5, y - 6, 3, 2, "#83c43a")),
+      group2("translate(68 29) rotate(47)", [
+        path5("M-4 0Q-26-19-8-15L-6-10Q-9-30 2-23L3-11Q11-23 15-15L5 0Z", "#188246"),
+        path5("M-4 0Q-15-12-10-12L-3-7Q-5-22 0-18L1-6Q8-17 9-11L3 0Z", lime),
+        path5("M-11 3C-11-5 11-5 11 3Q10 19 2 39Q0 42-2 39Q-11 17-11 3", orange, "#c35b16"),
+        path5("M-10 4Q-7-2 5 0Q5 16 0 36Z", "#ffa927"),
+        line2("M-8 9H-2M3 16H8M-5 23H0", "#c55a15")
       ].join("")),
-      group("translate(25 46)", tomato)
+      group2("translate(25 46)", tomato2)
     ],
     bread: [
-      group("translate(55 29) rotate(47)", [
-        box(-10, -32, 21, 65, 11, "#aa4e1b"),
-        box(-10, -33, 17, 63, 9, "#f5a134"),
-        ...[-21, -8, 5, 18].map((y) => group(`translate(0 ${y})`, path("M-9 4Q-4-6 7-5Q3 3-9 4", cream)))
+      group2("translate(55 29) rotate(47)", [
+        box4(-10, -32, 21, 65, 11, "#aa4e1b"),
+        box4(-10, -33, 17, 63, 9, "#f5a134"),
+        ...[-21, -8, 5, 18].map((y) => group2(`translate(0 ${y})`, path5("M-9 4Q-4-6 7-5Q3 3-9 4", cream2)))
       ].join("")),
-      path("M9 42Q11 19 35 21Q54 19 65 36L64 48Q57 57 30 58Q9 57 9 42Z", "#aa4e1b", "#8e431d"),
-      path("M10 41Q14 19 34 21Q53 19 65 36Q59 50 32 50Q10 50 10 41", "#ea8f21"),
-      path("M12 37Q22 14 47 24Q22 26 12 37", "#ffbd47"),
-      ...[21, 32, 43].map((x) => group(`translate(${x} 23)`, path("M-2 2Q10 1 10 17Q4 7-2 2", cream))),
-      group("translate(68 44) rotate(-8)", [
-        path("M-12-7C-17-18 17-20 15-5L13 12Q0 16-14 11Z", "#ab5119", "#8a4319"),
-        path("M-9-5C-16-14 13-16 12-6L10 9Q0 12-11 9Z", cream),
+      path5("M9 42Q11 19 35 21Q54 19 65 36L64 48Q57 57 30 58Q9 57 9 42Z", "#aa4e1b", "#8e431d"),
+      path5("M10 41Q14 19 34 21Q53 19 65 36Q59 50 32 50Q10 50 10 41", "#ea8f21"),
+      path5("M12 37Q22 14 47 24Q22 26 12 37", "#ffbd47"),
+      ...[21, 32, 43].map((x) => group2(`translate(${x} 23)`, path5("M-2 2Q10 1 10 17Q4 7-2 2", cream2))),
+      group2("translate(68 44) rotate(-8)", [
+        path5("M-12-7C-17-18 17-20 15-5L13 12Q0 16-14 11Z", "#ab5119", "#8a4319"),
+        path5("M-9-5C-16-14 13-16 12-6L10 9Q0 12-11 9Z", cream2),
         dot(-6, -5, 2, "#e6b365"),
         dot(5, 4, 2.4, "#e6b365"),
         dot(4, -5, 1.6, "#e6b365"),
@@ -1560,213 +1909,213 @@
       ].join(""))
     ],
     dairy: [
-      path("M15 18L24 9V4H51V9L60 18V51L44 56H15Z", "#d6f1ff", blue),
-      path("M44 18L51 9 60 18V51L44 56Z", "#79bfe1"),
-      box(24, 4, 27, 6, 1, blue),
-      path("M15 18L24 10H51L44 18Z", "#80d4f4"),
-      path("M15 23H44V47H15Z", "#228bc7"),
-      path("M44 23L60 22V43L44 47Z", "#185a9a"),
-      path("M29 26C26 32 22 34 22 38A7 7 0 0 0 36 38Q36 34 29 26Z", white),
-      line("M18 20V50", white, 2),
-      group("translate(65 39) rotate(-15)", egg),
-      path("M37 33H60L58 53Q48 60 39 54Z", "#e3f7ff", "#589cbf"),
-      path("M39 39H59L57 53Q48 58 41 53Z", white),
-      oval(49, 39, 10, 2.5, "#ffecb4"),
-      line("M42 37L43 50", white),
-      group("translate(75 47) rotate(22)", egg)
+      path5("M15 18L24 9V4H51V9L60 18V51L44 56H15Z", "#d6f1ff", blue),
+      path5("M44 18L51 9 60 18V51L44 56Z", "#79bfe1"),
+      box4(24, 4, 27, 6, 1, blue),
+      path5("M15 18L24 10H51L44 18Z", "#80d4f4"),
+      path5("M15 23H44V47H15Z", "#228bc7"),
+      path5("M44 23L60 22V43L44 47Z", "#185a9a"),
+      path5("M29 26C26 32 22 34 22 38A7 7 0 0 0 36 38Q36 34 29 26Z", white2),
+      line2("M18 20V50", white2, 2),
+      group2("translate(65 39) rotate(-15)", egg),
+      path5("M37 33H60L58 53Q48 60 39 54Z", "#e3f7ff", "#589cbf"),
+      path5("M39 39H59L57 53Q48 58 41 53Z", white2),
+      oval4(49, 39, 10, 2.5, "#ffecb4"),
+      line2("M42 37L43 50", white2),
+      group2("translate(75 47) rotate(22)", egg)
     ],
     cheese: [
-      group("translate(29 26) rotate(-20)", leaves),
-      path("M14 30L53 9Q77 9 84 23V45L14 55Z", "#d5690e", "#b75912"),
-      path("M14 30L83 23V41Q78 42 79 46L14 52Z", "#ffb71c"),
-      path("M14 30L53 9Q63 9 65 12Q64 16 70 16L74 15Q79 17 84 23Z", "#ffe569", "#dda01b"),
-      ...[[26, 37, 3, 3], [46, 42, 6, 5], [63, 31, 4, 4], [73, 39, 3, 3], [53, 18, 6, 3], [34, 24, 4, 2]].map(([x, y, w, h]) => oval(x, y + 1, w, h, "#ffef9d") + oval(x, y, w, h, "#dc7710") + oval(x + 1, y + 1, w - 1, h - 1, "#eb9116")),
-      line("M16 31L80 24", cream, 1.5),
+      group2("translate(29 26) rotate(-20)", leaves),
+      path5("M14 30L53 9Q77 9 84 23V45L14 55Z", "#d5690e", "#b75912"),
+      path5("M14 30L83 23V41Q78 42 79 46L14 52Z", "#ffb71c"),
+      path5("M14 30L53 9Q63 9 65 12Q64 16 70 16L74 15Q79 17 84 23Z", "#ffe569", "#dda01b"),
+      ...[[26, 37, 3, 3], [46, 42, 6, 5], [63, 31, 4, 4], [73, 39, 3, 3], [53, 18, 6, 3], [34, 24, 4, 2]].map(([x, y, w, h]) => oval4(x, y + 1, w, h, "#ffef9d") + oval4(x, y, w, h, "#dc7710") + oval4(x + 1, y + 1, w - 1, h - 1, "#eb9116")),
+      line2("M16 31L80 24", cream2, 1.5),
       ...[[59, 49], [72, 48], [80, 54], [66, 55]].map(([x, y]) => dot(x, y, 6, "#74336d") + dot(x - 1, y - 2, 4, "#9b498c") + dot(x - 2, y - 3, 1.4, "#f7abdb")),
-      group("translate(77 45) scale(.6)", leaves)
+      group2("translate(77 45) scale(.6)", leaves)
     ],
     meat: [
-      path("M10 42C7 17 39 2 61 10C76 15 71 24 81 33C95 50 72 59 50 55C31 51 15 64 10 42Z", "#9d2941", "#89213b"),
-      path("M10 36C7 17 39 0 61 8C76 13 71 22 81 31C93 48 69 54 50 49C31 45 12 60 10 36Z", "#ffded1", "#c46259"),
-      path("M15 34C17 17 49 4 61 14C67 21 61 29 52 31C36 33 33 49 20 43Q14 41 15 34Z", "#ec4949"),
-      path("M40 43C48 34 67 37 68 23L78 33C86 43 70 48 61 46Z", "#cc3546"),
-      line("M24 24Q29 28 30 39M31 19Q37 22 40 33M43 14Q45 21 50 27M52 39Q62 39 62 44", "#ff9984", 2.5),
-      oval(32, 32, 7, 6, "#ffcfbd"),
-      oval(32, 32, 4, 3.8, "#a8433d"),
-      group("translate(56 54) rotate(-21)", line("M-15 0H30", pine, 2.2) + [-7, 1, 9, 17].map((x) => group(`translate(${x} 0)`, path("M0 0L10-8 7 0 12 7Z", leaf))).join(""))
+      path5("M10 42C7 17 39 2 61 10C76 15 71 24 81 33C95 50 72 59 50 55C31 51 15 64 10 42Z", "#9d2941", "#89213b"),
+      path5("M10 36C7 17 39 0 61 8C76 13 71 22 81 31C93 48 69 54 50 49C31 45 12 60 10 36Z", "#ffded1", "#c46259"),
+      path5("M15 34C17 17 49 4 61 14C67 21 61 29 52 31C36 33 33 49 20 43Q14 41 15 34Z", "#ec4949"),
+      path5("M40 43C48 34 67 37 68 23L78 33C86 43 70 48 61 46Z", "#cc3546"),
+      line2("M24 24Q29 28 30 39M31 19Q37 22 40 33M43 14Q45 21 50 27M52 39Q62 39 62 44", "#ff9984", 2.5),
+      oval4(32, 32, 7, 6, "#ffcfbd"),
+      oval4(32, 32, 4, 3.8, "#a8433d"),
+      group2("translate(56 54) rotate(-21)", line2("M-15 0H30", pine, 2.2) + [-7, 1, 9, 17].map((x) => group2(`translate(${x} 0)`, path5("M0 0L10-8 7 0 12 7Z", leaf))).join(""))
     ],
     fish: [
-      path("M23 27L6 15Q12 31 6 46L24 37M36 17L45 6Q54 7 59 17M37 44L51 54 56 41", "#238eb6", navy),
-      path("M20 31C40 6 72 10 86 31C76 51 35 56 20 31Z", "#51c6ce", navy, 2),
-      path("M21 31C44 26 67 16 85 31Q59-2 21 31Z", blue),
-      path("M23 33Q48 44 85 31C77 49 36 54 23 33Z", "#e1faf0"),
-      line("M65 18Q53 30 66 43M32 24L38 32M41 20L47 28M51 17L55 24", "#246b8c", 2.5),
-      path("M53 32L39 35Q48 45 53 32Z", blue),
-      dot(72, 27, 5, white),
+      path5("M23 27L6 15Q12 31 6 46L24 37M36 17L45 6Q54 7 59 17M37 44L51 54 56 41", "#238eb6", navy),
+      path5("M20 31C40 6 72 10 86 31C76 51 35 56 20 31Z", "#51c6ce", navy, 2),
+      path5("M21 31C44 26 67 16 85 31Q59-2 21 31Z", blue),
+      path5("M23 33Q48 44 85 31C77 49 36 54 23 33Z", "#e1faf0"),
+      line2("M65 18Q53 30 66 43M32 24L38 32M41 20L47 28M51 17L55 24", "#246b8c", 2.5),
+      path5("M53 32L39 35Q48 45 53 32Z", blue),
+      dot(72, 27, 5, white2),
       dot(73, 27, 3, navy),
-      dot(74, 26, 1, white),
-      line("M77 34Q79 36 83 34", navy, 1.6),
-      group("translate(68 48) rotate(20)", citrus)
+      dot(74, 26, 1, white2),
+      line2("M77 34Q79 36 83 34", navy, 1.6),
+      group2("translate(68 48) rotate(20)", citrus)
     ],
     frozen: [
-      ...[[68, 31, 12], [27, 40, -15], [55, 45, 7]].map(([x, y, a]) => group(`translate(${x} ${y}) rotate(${a})`, [
-        path("M-14-10L-5-15H15V8L7 14H-14Z", "#83d9ec", "#448ec8"),
-        path("M-14-10L-5-15H15L7-10Z", "#e7ffff"),
-        path("M7-10L15-15V8L7 14Z", "#428fc9"),
-        line("M-10 4V-6H-2M-3 6L2 1", white, 2.5)
+      ...[[68, 31, 12], [27, 40, -15], [55, 45, 7]].map(([x, y, a]) => group2(`translate(${x} ${y}) rotate(${a})`, [
+        path5("M-14-10L-5-15H15V8L7 14H-14Z", "#83d9ec", "#448ec8"),
+        path5("M-14-10L-5-15H15L7-10Z", "#e7ffff"),
+        path5("M7-10L15-15V8L7 14Z", "#428fc9"),
+        line2("M-10 4V-6H-2M-3 6L2 1", white2, 2.5)
       ].join(""))),
-      group("translate(43 24)", [0, 60, 120, 180, 240, 300].map((a) => group(`rotate(${a})`, line("M0 0V-21M-6-17L0-11 6-17", blue, 4.5))).join("") + [0, 60, 120, 180, 240, 300].map((a) => group(`rotate(${a})`, line("M0 0V-21M-6-17L0-11 6-17", white, 1.9))).join("") + dot(0, 0, 5, white)),
-      path("M13 11L16 17 22 19 16 21 13 27 11 21 5 19 11 17ZM81 4L83 10 89 12 83 14 81 20 79 14 73 12 79 10", blue)
+      group2("translate(43 24)", [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", blue, 4.5))).join("") + [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", white2, 1.9))).join("") + dot(0, 0, 5, white2)),
+      path5("M13 11L16 17 22 19 16 21 13 27 11 21 5 19 11 17ZM81 4L83 10 89 12 83 14 81 20 79 14 73 12 79 10", blue)
     ],
     pasta: [
-      group("translate(30 34) rotate(-10)", [
-        ...Array.from({ length: 10 }, (_, i) => line(`M${i * 1.8 - 8} 19L${i * 3 - 14} ${-27 + i % 3 * 3}`, i % 2 ? "#e79215" : "#ffc83a", 3)),
-        path("M-13-5H13L11 21H-11Z", blue, navy),
-        line("M-10-2H10M-9 17H9", cream, 2),
-        oval(0, 7, 8, 6, white),
-        line("M-4 9Q0 3 4 6", orange, 3)
+      group2("translate(30 34) rotate(-10)", [
+        ...Array.from({ length: 10 }, (_, i) => line2(`M${i * 1.8 - 8} 19L${i * 3 - 14} ${-27 + i % 3 * 3}`, i % 2 ? "#e79215" : "#ffc83a", 3)),
+        path5("M-13-5H13L11 21H-11Z", blue, navy),
+        line2("M-10-2H10M-9 17H9", cream2, 2),
+        oval4(0, 7, 8, 6, white2),
+        line2("M-4 9Q0 3 4 6", orange, 3)
       ].join("")),
-      box(47, 20, 30, 35, 6, cherry),
-      path("M48 27Q48 23 54 23H69V53H53Q48 52 48 48Z", red),
-      box(47, 30, 30, 17, 1, cream),
-      box(48, 15, 28, 8, 2, pine),
-      line("M51 17H70", "#509b64"),
-      group("translate(62 40) scale(.5)", tomato),
-      group("translate(76 46) rotate(25) scale(.8)", leaves),
-      group("translate(74 50) scale(.8)", tomato)
+      box4(47, 20, 30, 35, 6, cherry),
+      path5("M48 27Q48 23 54 23H69V53H53Q48 52 48 48Z", red),
+      box4(47, 30, 30, 17, 1, cream2),
+      box4(48, 15, 28, 8, 2, pine),
+      line2("M51 17H70", "#509b64"),
+      group2("translate(62 40) scale(.5)", tomato2),
+      group2("translate(76 46) rotate(25) scale(.8)", leaves),
+      group2("translate(74 50) scale(.8)", tomato2)
     ],
     cans: [
-      ...[[30, 32, 1, red, cherry], [64, 39, 0.84, "#53aa61", pine]].map(([x, y, s, color, dark], i) => group(`translate(${x} ${y}) scale(${s})`, [
-        oval(0, 20, 19, 6, "#557276"),
-        box(-19, -20, 38, 41, 2, "#88a4a8"),
-        oval(0, 18, 19, 6, "#c9dddd"),
-        path("M-19-15Q0-8 19-15V17Q0 24-19 17Z", dark),
-        path("M-19-15Q-7-10 10-13V19Q-7 22-19 17Z", color),
-        oval(0, -20, 19, 6, "#def0f2"),
-        oval(0, -20, 15, 4, "#779296"),
-        oval(0, -19, 13, 3, "#b7d0d1"),
-        line("M-3-19L5-20", "#486968", 2.5),
-        line("M-15-10V13", "#fff9", 2),
-        oval(0, 3, 12, 12, cream),
-        i ? dot(-3, 0, 4, leaf) + dot(5, 2, 4, lime) + dot(-1, 9, 4, leaf) : group("translate(0 5) scale(.71)", tomato)
+      ...[[30, 32, 1, red, cherry], [64, 39, 0.84, "#53aa61", pine]].map(([x, y, s, color, dark], i) => group2(`translate(${x} ${y}) scale(${s})`, [
+        oval4(0, 20, 19, 6, "#557276"),
+        box4(-19, -20, 38, 41, 2, "#88a4a8"),
+        oval4(0, 18, 19, 6, "#c9dddd"),
+        path5("M-19-15Q0-8 19-15V17Q0 24-19 17Z", dark),
+        path5("M-19-15Q-7-10 10-13V19Q-7 22-19 17Z", color),
+        oval4(0, -20, 19, 6, "#def0f2"),
+        oval4(0, -20, 15, 4, "#779296"),
+        oval4(0, -19, 13, 3, "#b7d0d1"),
+        line2("M-3-19L5-20", "#486968", 2.5),
+        line2("M-15-10V13", "#fff9", 2),
+        oval4(0, 3, 12, 12, cream2),
+        i ? dot(-3, 0, 4, leaf) + dot(5, 2, 4, lime) + dot(-1, 9, 4, leaf) : group2("translate(0 5) scale(.71)", tomato2)
       ].join(""))),
-      group("translate(48 55) scale(.64)", leaves)
+      group2("translate(48 55) scale(.64)", leaves)
     ],
     breakfast: [
-      group("translate(65 29) rotate(13)", [
-        path("M-17 19V-4C-32-31 31-31 17-4V19Q0 23-17 19", "#bd5d19", "#944523"),
-        path("M-13 15V-6C-24-24 23-24 13-6V15Z", cream),
-        box(-9, -7, 18, 17, 4, "#f99e37"),
-        path("M-6 2Q-4-10 7-5Q12 6 1 7Q-8 9-6 2", red)
+      group2("translate(65 29) rotate(13)", [
+        path5("M-17 19V-4C-32-31 31-31 17-4V19Q0 23-17 19", "#bd5d19", "#944523"),
+        path5("M-13 15V-6C-24-24 23-24 13-6V15Z", cream2),
+        box4(-9, -7, 18, 17, 4, "#f99e37"),
+        path5("M-6 2Q-4-10 7-5Q12 6 1 7Q-8 9-6 2", red)
       ].join("")),
-      oval(36, 52, 31, 6, "#20787d"),
-      oval(36, 50, 31, 5, "#8edbd7"),
-      line("M50 29C74 18 70 48 49 43", "#187b87", 6),
-      path("M12 24Q11 55 33 54Q55 55 55 24Z", "#147981"),
-      path("M12 24Q12 51 31 51Q45 50 46 27Z", "#30b1ae"),
-      oval(33.5, 24, 21.5, 7, white),
-      oval(34, 25, 18, 5, "#653323"),
-      oval(34, 26, 15, 3.8, "#975239"),
-      line("M18 33L21 40", "#8ce4dd", 3),
-      line("M26 16C31 10 20 9 25 4M38 15C43 10 32 9 37 4", "#b78b6f", 2.7),
-      group("translate(74 50) rotate(-37)", oval(0, 0, 9, 6, "#632e1d") + line("M-7 0Q-2-2 0 0T7 0", "#bd8554"))
+      oval4(36, 52, 31, 6, "#20787d"),
+      oval4(36, 50, 31, 5, "#8edbd7"),
+      line2("M50 29C74 18 70 48 49 43", "#187b87", 6),
+      path5("M12 24Q11 55 33 54Q55 55 55 24Z", "#147981"),
+      path5("M12 24Q12 51 31 51Q45 50 46 27Z", "#30b1ae"),
+      oval4(33.5, 24, 21.5, 7, white2),
+      oval4(34, 25, 18, 5, "#653323"),
+      oval4(34, 26, 15, 3.8, "#975239"),
+      line2("M18 33L21 40", "#8ce4dd", 3),
+      line2("M26 16C31 10 20 9 25 4M38 15C43 10 32 9 37 4", "#b78b6f", 2.7),
+      group2("translate(74 50) rotate(-37)", oval4(0, 0, 9, 6, "#632e1d") + line2("M-7 0Q-2-2 0 0T7 0", "#bd8554"))
     ],
     baking: [
-      path("M13 16L10 6H49L45 16Q53 28 51 53L8 54Q5 29 13 16Z", "#d2a463", "#aa692c"),
-      path("M14 16L12 8H41L37 16Q45 37 42 51H10Q7 30 14 16Z", cream),
-      line("M13 14H44", red, 4),
-      path("M10 24H43V46H9Z", "#cf5238"),
-      line("M25 42V28M25 35L19 30M25 40L31 35M25 31L29 27", cream, 3),
-      group("translate(65 30) rotate(36)", [
-        line("M0 5Q-25-24 0-25Q25-24 0 5M0 5Q-11-25 0-25Q11-25 0 5V-25", "#496e84", 2.2),
-        box(-4, 3, 8, 28, 4, pine),
-        box(-4, 4, 8, 6, 1, "#73bfaa")
+      path5("M13 16L10 6H49L45 16Q53 28 51 53L8 54Q5 29 13 16Z", "#d2a463", "#aa692c"),
+      path5("M14 16L12 8H41L37 16Q45 37 42 51H10Q7 30 14 16Z", cream2),
+      line2("M13 14H44", red, 4),
+      path5("M10 24H43V46H9Z", "#cf5238"),
+      line2("M25 42V28M25 35L19 30M25 40L31 35M25 31L29 27", cream2, 3),
+      group2("translate(65 30) rotate(36)", [
+        line2("M0 5Q-25-24 0-25Q25-24 0 5M0 5Q-11-25 0-25Q11-25 0 5V-25", "#496e84", 2.2),
+        box4(-4, 3, 8, 28, 4, pine),
+        box4(-4, 4, 8, 6, 1, "#73bfaa")
       ].join("")),
-      group("translate(47 46) rotate(25)", egg),
-      path("M56 45Q64 25 76 41Q80 41 86 48Z", white, "#dbad6c"),
-      path("M54 45H89Q85 59 71 59Q57 59 54 45Z", blue),
-      line("M56 48H87", "#81d8f8", 2.5)
+      group2("translate(47 46) rotate(25)", egg),
+      path5("M56 45Q64 25 76 41Q80 41 86 48Z", white2, "#dbad6c"),
+      path5("M54 45H89Q85 59 71 59Q57 59 54 45Z", blue),
+      line2("M56 48H87", "#81d8f8", 2.5)
     ],
     sweets: [
-      line("M67 21L59 55", "#986552", 5),
-      line("M67 21L59 55", white, 3),
+      line2("M67 21L59 55", "#986552", 5),
+      line2("M67 21L59 55", white2, 3),
       dot(68, 20, 17, cherry),
       dot(68, 19, 16, "#fc5b90"),
-      line("M68 19Q72 14 74 20C76 31 55 29 58 16C60 3 83 5 82 22", white, 3.6),
-      group("translate(31 32) rotate(-19)", [
-        box(-17, -27, 34, 52, 3, "#542c25"),
-        ...[-24, -12, 0].flatMap((y) => [-14, 1].map((x) => box(x, y, 13, 10, 1.5, "#99532f") + line(`M${x + 2} ${y + 7}v-5h8`, "#d58b58"))),
-        path("M-18-6L-7-2 0-4 9 1 18-3V21H-18Z", white),
-        path("M-19-1L19 6V25H-19Z", "#d42c66"),
-        path("M-19-1L10 5V25H-19Z", "#fa4274"),
-        line("M-14 17L-8 10-2 17 4 11", cream, 3)
+      line2("M68 19Q72 14 74 20C76 31 55 29 58 16C60 3 83 5 82 22", white2, 3.6),
+      group2("translate(31 32) rotate(-19)", [
+        box4(-17, -27, 34, 52, 3, "#542c25"),
+        ...[-24, -12, 0].flatMap((y) => [-14, 1].map((x) => box4(x, y, 13, 10, 1.5, "#99532f") + line2(`M${x + 2} ${y + 7}v-5h8`, "#d58b58"))),
+        path5("M-18-6L-7-2 0-4 9 1 18-3V21H-18Z", white2),
+        path5("M-19-1L19 6V25H-19Z", "#d42c66"),
+        path5("M-19-1L10 5V25H-19Z", "#fa4274"),
+        line2("M-14 17L-8 10-2 17 4 11", cream2, 3)
       ].join("")),
-      group("translate(69 49) rotate(14)", path("M-4 0L-18-7V7ZM4 0L18-7V7Z", "#683ca3") + dot(0, 0, 10, "#9166d5") + line("M-6-4L1-7M-6 3L6-2M0 8L6 5", white, 3))
+      group2("translate(69 49) rotate(14)", path5("M-4 0L-18-7V7ZM4 0L18-7V7Z", "#683ca3") + dot(0, 0, 10, "#9166d5") + line2("M-6-4L1-7M-6 3L6-2M0 8L6 5", white2, 3))
     ],
     snacks: [
-      group("translate(39 31) rotate(-9)", [
-        path("M-23-25H23Q18-8 23 3L20 21 24 27H-23L-19 20Q-27 4-20-18Z", "#bd2836", "#a02323"),
-        path("M-21-22H16Q11 1 15 22H-18Q-26 7-19-15Z", red),
-        line("M-20-21H20M-19 21H19", "#ff9965", 2.6),
-        path("M-22-9Q3-2 21-14L22 4Q1 14-22 8Z", gold),
-        path("M-11-3Q1-13 12-4Q8 10-11 5Z", cream),
-        line("M-7 1L4-3", orange, 2.4)
+      group2("translate(39 31) rotate(-9)", [
+        path5("M-23-25H23Q18-8 23 3L20 21 24 27H-23L-19 20Q-27 4-20-18Z", "#bd2836", "#a02323"),
+        path5("M-21-22H16Q11 1 15 22H-18Q-26 7-19-15Z", red),
+        line2("M-20-21H20M-19 21H19", "#ff9965", 2.6),
+        path5("M-22-9Q3-2 21-14L22 4Q1 14-22 8Z", gold),
+        path5("M-11-3Q1-13 12-4Q8 10-11 5Z", cream2),
+        line2("M-7 1L4-3", orange, 2.4)
       ].join("")),
-      ...[[68, 32, 19], [70, 41, -14], [56, 49, 22]].map(([x, y, a]) => group(
+      ...[[68, 32, 19], [70, 41, -14], [56, 49, 22]].map(([x, y, a]) => group2(
         `translate(${x} ${y}) rotate(${a})`,
-        path("M-14 2Q-5-13 12-6Q19 2 5 8Q-3 10-14 2Z", gold, "#dc7716") + path("M-14 2Q1 3 12-6Q-2-13-14 2Z", "#ffe693") + line("M-8 3Q0 7 9 1", "#f3991e")
+        path5("M-14 2Q-5-13 12-6Q19 2 5 8Q-3 10-14 2Z", gold, "#dc7716") + path5("M-14 2Q1 3 12-6Q-2-13-14 2Z", "#ffe693") + line2("M-8 3Q0 7 9 1", "#f3991e")
       ))
     ],
     drinks: [
-      path("M20 7H34V18Q43 23 43 31V52Q42 59 14 55L12 51V31Q12 23 20 18Z", pine),
-      path("M22 9H30V20Q36 24 36 32V55H16V28L22 20Z", "#289568"),
-      box(18, 4, 18, 7, 2, navy),
-      box(12, 30, 31, 17, 1, cream),
-      path("M12 39Q19 34 27 39T43 39V47H12Z", "#56b8d2"),
-      line("M23 14L23 21 18 26", "#a2e8b3", 3),
-      box(46, 17, 29, 39, 6, "#c6640c"),
-      box(46, 19, 22, 36, 5, "#ff9123"),
-      oval(60, 17, 14, 4, "#7899a6"),
-      oval(60, 16, 14, 3, "#e6f4f3"),
-      oval(61, 16, 6, 1.5, "#678796"),
-      line("M52 24V45", cream, 2),
-      path("M46 42Q63 43 75 28V37Q61 52 46 49Z", white),
-      group("translate(74 46) rotate(-18)", citrus),
-      path("M75 33Q78 20 90 23Q87 34 75 33", leaf)
+      path5("M20 7H34V18Q43 23 43 31V52Q42 59 14 55L12 51V31Q12 23 20 18Z", pine),
+      path5("M22 9H30V20Q36 24 36 32V55H16V28L22 20Z", "#289568"),
+      box4(18, 4, 18, 7, 2, navy),
+      box4(12, 30, 31, 17, 1, cream2),
+      path5("M12 39Q19 34 27 39T43 39V47H12Z", "#56b8d2"),
+      line2("M23 14L23 21 18 26", "#a2e8b3", 3),
+      box4(46, 17, 29, 39, 6, "#c6640c"),
+      box4(46, 19, 22, 36, 5, "#ff9123"),
+      oval4(60, 17, 14, 4, "#7899a6"),
+      oval4(60, 16, 14, 3, "#e6f4f3"),
+      oval4(61, 16, 6, 1.5, "#678796"),
+      line2("M52 24V45", cream2, 2),
+      path5("M46 42Q63 43 75 28V37Q61 52 46 49Z", white2),
+      group2("translate(74 46) rotate(-18)", citrus),
+      path5("M75 33Q78 20 90 23Q87 34 75 33", leaf)
     ],
     household: [
-      path("M23 11H39V17Q49 22 51 33V52Q51 57 45 57H15Q9 57 10 50L13 28Q14 19 23 17Z", "#135f90"),
-      path("M23 15H35L32 23Q26 36 37 55H15Q11 55 13 45L15 25Z", "#1b9dbe"),
-      box(20, 5, 21, 10, 3, "#ff7b32"),
-      line("M24 7H36", "#ffc076"),
-      path("M39 23Q45 23 45 37Q39 42 36 35Q33 28 39 23Z", "#baf0f3"),
-      oval(25, 38, 10, 12, white),
-      path("M25 30Q12 46 25 46Q38 46 25 30", "#64cc93"),
-      group("translate(66 34) rotate(10)", [
-        line("M6-19L13-10", navy, 3),
-        path("M-8-25H14L21-21V-17H7L5-13H-7Z", navy),
-        box(16, -26, 6, 9, 1, orange),
-        box(-7, -16, 13, 7, 1, "#e38722"),
-        path("M-8-10H7Q18 2 16 19Q16 23 10 23H-11Q-16 23-14 15L-6 0Z", "#13a496", pine),
-        path("M-8-8H6Q11-2 9 7H-10Z", "#9ae8e2"),
-        path("M-10 5Q4 6 15 0V12L-14 18Z", white)
+      path5("M23 11H39V17Q49 22 51 33V52Q51 57 45 57H15Q9 57 10 50L13 28Q14 19 23 17Z", "#135f90"),
+      path5("M23 15H35L32 23Q26 36 37 55H15Q11 55 13 45L15 25Z", "#1b9dbe"),
+      box4(20, 5, 21, 10, 3, "#ff7b32"),
+      line2("M24 7H36", "#ffc076"),
+      path5("M39 23Q45 23 45 37Q39 42 36 35Q33 28 39 23Z", "#baf0f3"),
+      oval4(25, 38, 10, 12, white2),
+      path5("M25 30Q12 46 25 46Q38 46 25 30", "#64cc93"),
+      group2("translate(66 34) rotate(10)", [
+        line2("M6-19L13-10", navy, 3),
+        path5("M-8-25H14L21-21V-17H7L5-13H-7Z", navy),
+        box4(16, -26, 6, 9, 1, orange),
+        box4(-7, -16, 13, 7, 1, "#e38722"),
+        path5("M-8-10H7Q18 2 16 19Q16 23 10 23H-11Q-16 23-14 15L-6 0Z", "#13a496", pine),
+        path5("M-8-8H6Q11-2 9 7H-10Z", "#9ae8e2"),
+        path5("M-10 5Q4 6 15 0V12L-14 18Z", white2)
       ].join("")),
-      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r2]) => dot(x, y, r2, "#70c8d6") + dot(x, y, r2 - 1, "#c2f0f3") + dot(x - r2 * 0.4, y - r2 * 0.4, r2 * 0.34, white))
+      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r2]) => dot(x, y, r2, "#70c8d6") + dot(x, y, r2 - 1, "#c2f0f3") + dot(x - r2 * 0.4, y - r2 * 0.4, r2 * 0.34, white2))
     ],
     pets: [
-      group("translate(35 31) rotate(-7)", [
-        path("M-19-24H18L16-16Q23 3 20 22L17 25H-17Q-24 12-17-16Z", "#8e438c", "#663071"),
-        path("M-17-16H11Q18 6 12 23H-16Q-22 12-17-16Z", "#bd65a2"),
-        line("M-17-20H16", cream, 3),
-        ...[[-12, -3], [-5, -9], [4, -9], [11, -3]].map(([x, y]) => oval(x, y, 3.3, 4.4, cream)),
-        path("M-10 9C-10 6-4-2 0-2S10 6 10 9Q10 15 0 12Q-10 15-10 9", cream)
+      group2("translate(35 31) rotate(-7)", [
+        path5("M-19-24H18L16-16Q23 3 20 22L17 25H-17Q-24 12-17-16Z", "#8e438c", "#663071"),
+        path5("M-17-16H11Q18 6 12 23H-16Q-22 12-17-16Z", "#bd65a2"),
+        line2("M-17-20H16", cream2, 3),
+        ...[[-12, -3], [-5, -9], [4, -9], [11, -3]].map(([x, y]) => oval4(x, y, 3.3, 4.4, cream2)),
+        path5("M-10 9C-10 6-4-2 0-2S10 6 10 9Q10 15 0 12Q-10 15-10 9", cream2)
       ].join("")),
-      group("translate(64 20) rotate(-28)", path("M-11-4C-17-16-27-6-21 0C-27 8-14 14-11 4H11C18 15 27 6 21 0C27-8 16-14 11-4Z", white, "#c68b43", 2)),
-      oval(63, 41, 20, 6, "#733e21"),
+      group2("translate(64 20) rotate(-28)", path5("M-11-4C-17-16-27-6-21 0C-27 8-14 14-11 4H11C18 15 27 6 21 0C27-8 16-14 11-4Z", white2, "#c68b43", 2)),
+      oval4(63, 41, 20, 6, "#733e21"),
       ...[[49, 39], [55, 36], [62, 38], [69, 35], [75, 39], [58, 41], [67, 41]].map(([x, y]) => dot(x, y, 4.3, "#985325") + dot(x - 1, y - 1, 2.8, "#d58941")),
-      path("M43 40Q62 47 83 40L89 55Q64 61 37 55Z", "#b22726"),
-      path("M43 40Q60 45 77 42L80 55Q57 58 38 54Z", "#f15031"),
-      line("M46 45L44 51", "#ffab65", 3)
+      path5("M43 40Q62 47 83 40L89 55Q64 61 37 55Z", "#b22726"),
+      path5("M43 40Q60 45 77 42L80 55Q57 58 38 54Z", "#f15031"),
+      line2("M46 45L44 51", "#ffab65", 3)
     ]
   };
   function marketArt(id) {
@@ -1776,6 +2125,8 @@
 
   // frontend/src/market-icons.js
   var paths = {
+    cube: '<path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
+    map: '<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/>',
     shop: '<path fill="#fff5d8" stroke="none" d="M4 10h16v11H4z"/><path fill="#16644e" stroke="none" d="M7 14h5v7H7zm7 0h4v4h-4z"/><path stroke="none" fill="#ffb745" d="M4 3h16l3 6a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 12 9a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 1 9z"/><path stroke="none" fill="#fff5d8" d="M8 3h4v6a2.75 2.75 0 0 1-5.5 0zm8 0h4l3 6a2.75 2.75 0 0 1-5.5 0z"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
     truck: '<path d="M2 5h12v12H9m-5 0H2V9m12-1h4l4 5v4h-1m-5 0h-2m4-8v4h4"/><circle cx="6.5" cy="17.5" r="2.2"/><circle cx="18.5" cy="17.5" r="2.2"/>',
@@ -1787,10 +2138,136 @@
     promo: '<path fill="#fff6d8" stroke="none" d="m2 12 10-10h8q2 0 2 2v8L12 22q-1 1-2 0l-8-8q-1-1 0-2"/><circle cx="17.5" cy="6.5" r="1.7" fill="#ce4229" stroke="none"/><path stroke="#ce4229" d="m10.5 9.5.5 7M8 13h.1m5.4 0h.1"/>'
   }, marketIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
 
+  // frontend/src/market-tour.js
+  var AISLES = [
+    ["fresh_market", ["meat", "fish", "cheese"], ["bread", "dairy", "veg", "fruit"]],
+    ["pantry_market", ["breakfast", "baking", "sweets"], ["pasta", "cans", "snacks", "drinks"]],
+    ["more_market", ["frozen"], ["dairy", "drinks", "household", "pets"]]
+  ];
+  function tourPlan(index, hidden) {
+    let [, rear, sides] = AISLES[index], width = 78 / rear.length, items = rear.map((id, i) => ({ id, box: [11 + i * width, 26, width, 23], look: "rear" }));
+    return sides.forEach((id, i) => {
+      let right = i % 2, near = i > 1;
+      items.push({
+        id,
+        box: [right ? 66 : 0, near ? 67 : 49, 34, near ? 22 : 17],
+        look: (near ? "near" : "far") + (right ? " right" : " left")
+      });
+    }), items.push({ id: "checkout", box: [21, 89.5, 58, 9.5] }), { items: items.filter(({ id }) => !hidden.includes(id)) };
+  }
+  function tourRoom(view, cells, t2, direction, elapsed) {
+    let turn = (step, key) => `<button type="button" class="turn" data-turn="${step}" aria-label="${t2(key)}">${marketIcon("next")}</button>`;
+    return `<div class="tour" style="--direction:${direction};--delay:${elapsed < 850 ? -elapsed : 0}ms">
+    <div class="room">${interior()}
+      <div class="hanging" aria-live="polite"><small>${t2("aisle", { n: view + 1 })} / ${AISLES.length}</small>${t2(AISLES[view][0])}</div>
+      ${cells}
+    </div>
+    ${direction ? "" : '<span class="automatic-doors" aria-hidden="true"></span>'}
+    <div class="turns">${turn(-1, "previous_aisle")}${turn(1, "next_aisle")}</div>
+  </div>`;
+  }
+  var turnAisle = (current, direction) => (current + direction + AISLES.length) % AISLES.length;
+  function basket(ids) {
+    return `<span class="basket" aria-hidden="true">${[...new Set(ids.filter(Boolean))].slice(0, 3).map(marketArt).join("")}</span>`;
+  }
+  var TOUR_CSS = `
+  .dark .interior { --pm-beam:#20353c; --pm-rim:#7a8b89; --pm-black:#0c1a21;
+    --roof0:#0f1b24; --roof1:#23343d; --roof2:#444746;
+    --oak0:#a06435; --oak1:#7d4a2d; --oak2:#754129; --oak3:#502e21;
+    --tile0:#4f5c5b; --tile1:#374a4d; --tile2:#20333b; --side0:#05171fd9; --side1:#24333b85; --side2:#16272a00; }
+  .tour { position:relative; height:100%; overflow:hidden; border-radius:12px; background:#393228; isolation:isolate; touch-action:pan-y pinch-zoom; }
+  .room, .interior { position:absolute; inset:0; width:100%; height:100%; }
+  .interior, .basket { pointer-events:none; }
+  .live.entering .room { animation:approach .55s cubic-bezier(.15,.64,.19,1) var(--delay) backwards; }
+  .live .tour .room.visit { animation:visit .26s ease-in both; }
+  @keyframes visit { to { transform:scale(1.48); opacity:.3; } }
+  .live.entering .automatic-doors { position:absolute; inset:0; z-index:4; pointer-events:none; }
+  .live.entering .automatic-doors::before, .live.entering .automatic-doors::after {
+    content:""; position:absolute; inset:0 50% 0 0; border-right:4px solid #97a8a9;
+    background:linear-gradient(115deg,transparent 28%,#ffffff57 28% 35%,transparent 35% 37%,#ffffff57 37% 39%,transparent 39%),
+      linear-gradient(#bce4e657 47%,#166553cc 47% 50%,#fff9 50% 51%,#bce4e657 51%);
+    animation:open-door .85s cubic-bezier(.33,.03,.18,1) var(--delay) both; }
+  .live.entering .automatic-doors::after { inset:0 0 0 50%; border-left:4px solid #97a8a9; border-right:none; --out:101%; }
+  @keyframes open-door { to { transform:translateX(var(--out,-101%)); } }
+  @keyframes approach { from { transform:perspective(95cqw) translate3d(calc(var(--direction) * 15%),0,-12cqw) rotateY(calc(var(--direction) * -16deg)); opacity:.45; } }
+  .hanging { position:absolute; top:8%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center;
+    padding:5px 16px 7px; color:#fffaf0; background:linear-gradient(175deg,#236458,#09392f); border:2px solid #e8ba75; border-radius:6px;
+    box-shadow:0 3px #4e3723,0 6px 12px #160e1299; font-size:clamp(16px,4.7cqw,26px); font-weight:780; white-space:nowrap; line-height:1.15; }
+  .hanging small { text-transform:uppercase; font-weight:700; font-size:clamp(10px,2.7cqw,13px); letter-spacing:.16em; color:#ffdf92; margin-bottom:2px; }
+  .hanging::before, .hanging::after { content:""; position:absolute; width:2px; height:120px; background:#463529; bottom:100%; left:12%; }
+  .hanging::after { left:auto; right:12%; }
+  .tour .dept::before { box-shadow:0 5px 9px 3px #1c110b54; width:min(80%,30vh); left:50%; transform:translateX(-50%); }
+  .tour .dept.far::before, .tour .dept.near::before { bottom:12%; }
+  .tour .dept.rear::before { width:92%; }
+  .tour .dept .nm { font-size:clamp(12px,3.55cqw,17px); padding:4px 8px; border-bottom:2px solid #e5b563; }
+  .tour .dept.rear { flex-direction:column-reverse; gap:4%; }
+  .tour .rear .nm { display:flex; flex-direction:column; align-items:center; background:#163e37; padding:3px 6px; min-width:74%; }
+  .rear .nm svg { width:100%; height:clamp(18px,7cqw,34px); }
+  .tour .rear .mini { top:auto; bottom:7%; }
+  .tour .rear .emo { flex:0 1 54%; }
+  .tour .rear.cool .emo { background:#23404a; box-shadow:0 3px #20353b; }
+  .tour .rear.frozen .nm { position:relative; left:auto; transform:none; min-width:38%; }
+  .tour .dept .short-name { display:inline; }
+  .tour .dept .full-name { display:none; }
+  .tour .far, .tour .near { --dir:1; perspective:62cqw; perspective-origin:center 20%; }
+  .tour .right { --dir:-1; }
+  .tour .far .emo, .tour .near .emo { transform:rotateY(calc(var(--dir) * 26deg)) rotateX(5deg); transform-origin:center bottom;
+    width:100%; filter:drop-shadow(0 3px 2px #2216046b); }
+  .tour .far .emo { width:86%; transform:rotateY(calc(var(--dir) * 36deg)) translateZ(-1.5cqw); }
+  .tour .dept .mini { right:6%; }
+  .tour .dept.left .mini { right:auto; left:6%; }
+  .tour .dept .b-light { display:none; }
+  .tour .dept .mini b { font-size:clamp(10px,2.8cqw,13px); }
+  .tour .dept.near .nm, .tour .dept.far .nm { margin-top:-4px; }
+  .turns { position:absolute; left:50%; top:66%; transform:translate(-50%, -50%); display:flex; gap:8px; }
+  .turn { width:clamp(42px,12cqw,54px); aspect-ratio:1; padding:0; border-radius:50%; background:#113e35; color:white; cursor:pointer;
+    display:grid; place-items:center; border:2px solid #fff9dc; box-shadow:0 4px 6px #4327135c; }
+  .turn:active { background:#23715e; }
+  .turn svg { width:60%; height:60%; }
+  .turn:first-child svg { transform:rotate(180deg); }
+  .basket { position:absolute; bottom:100%; height:110%; width:55%; left:22.5%; box-sizing:border-box;
+    display:flex; justify-content:center; align-items:flex-start; background:#26474c80; border-radius:7px;
+    transform:perspective(28cqw) rotateX(-31deg); transform-origin:center bottom; box-shadow:inset 0 2px 0 2px #4c5b62; }
+  .basket::after { content:""; position:absolute; inset:0; border:3px solid #b9c9cb; border-radius:7px;
+    background:repeating-linear-gradient(90deg,#5c6e71 0 1px,#e6f4f6 1px 2px,transparent 2px 13px),
+      repeating-linear-gradient(#556469 0 1px,#e6f4f6 1px 2px,transparent 2px 13px); }
+  .checkout .basket svg { width:43%; height:100%; flex:none; margin:-5% -5% 0; transform:rotate(-9deg); }
+  .checkout .basket svg:nth-child(2) { transform:translateY(-13%) rotate(9deg); }
+  .checkout .basket svg:nth-child(3) { transform:rotate(12deg); }
+  .live .checkout.bounce .basket svg { animation:fill .55s cubic-bezier(.2,.7,.2,1) backwards; }
+  @keyframes fill { from { opacity:.4; transform:translateY(-45%); } }
+  .tour .checkout { padding:2px 9px; justify-content:center; gap:6px; }
+  .tour .checkout .total { gap:1px; }
+  .tour .checkout .till, .tour .ware { display:none; }
+  .tour .checkout .bar { height:3px; }
+  @container (max-width:350px) {
+    .tour .dept .nm { font-size:11px; padding:3px 4px; }
+    .turns { gap:3px; }
+  }
+  @container (min-width:640px) {
+    .hanging { top:5%; font-size:21px; }
+    .tour .dept .nm { font-size:15px; }
+    .tour .dept.rear .nm { flex-direction:row; min-width:0; gap:8px; justify-content:center; }
+    .rear .nm svg { height:24px; width:38px; }
+    .tour .near .emo { max-width:22vh; }
+    .tour .far .emo { max-width:18vh; }
+    .tour .far.cool .emo, .tour .far.drinks .emo { max-width:13vh; }
+    .tour .dept.far { margin-left:calc(var(--dir) * 5%); }
+    .tour .dept.near .mini, .tour .dept.far .mini { top:0; left:50%; right:auto; transform:translateX(-50%); }
+    .tour .dept.near::before { width:min(80%,22vh); }
+    .tour .dept.far::before { width:min(80%,15vh); }
+    .tour .turns { gap:3cqw; }
+    .tour .checkout .total { flex-direction:row; gap:12px; font-size:16px; }
+    .tour .checkout .bar { min-width:60px; width:10cqw; }
+    .tour .checkout .of { white-space:nowrap; }
+    .basket { width:36%; left:32%; }
+  }
+`;
+
   // frontend/src/market-floor.js
   var FLOOR_CSS = `
-  .box { container-type:inline-size; --floor:#f7f6ef; --ink:#163c34; --accent:#05684e; --trim:#16614f; --slab:#f0ede1; }
-  .box.dark { --floor:#142c2b; --ink:#f6faf3; --trim:#0c4239; --slab:#243e3c; --accent:#60d4ae; }
+  .box { container-type:inline-size; --floor:#f7f6ef; --ink:#163c34; --accent:#05684e; --trim:#16614f; }
+  .box.dark { --floor:#142c2b; --ink:#f6faf3; --trim:#0c4239; --accent:#60d4ae; }
   .box .head, .box.dark .head { background:var(--trim); color:#fff; border:0; gap:9px; padding:10px 16px; }
   .head .brand, .search svg, .slot svg, .me svg, .routebtn svg, .checkout svg { width:20px; height:20px; flex:none; }
   .head .brand { display:flex; width:34px; height:34px; }
@@ -1803,80 +2280,89 @@
   .head .search input:focus, .head button:focus-visible { outline:3px solid #ffc548; outline-offset:2px; }
   .head .pill.back { background:#fff; color:#14523f; }
   .slot { align-self:center; display:flex; align-items:center; justify-content:center; gap:7px; flex:none; box-sizing:border-box;
-    max-width:calc(100% - 24px); margin:8px 0 0; padding:5px 13px; border-radius:12px; text-align:center;
+    max-width:calc(100% - 24px); margin:5px 0; padding:5px 13px; border-radius:12px; text-align:center;
     font-weight:600; font-size:12px; line-height:1.35; text-wrap:balance; overflow-wrap:anywhere; color:#19533e; background:#dcefe1; }
   .slot svg { width:18px; height:18px; }
   .slot.soon { color:#942916; background:#ffe3d4; }
   .in-aisle .slot { display:none; }
-  .plan { padding:10px 12px 14px; height:calc(100% - 48px); min-height:495px; box-sizing:border-box; overflow:hidden; }
-  .plan.has-route { height:calc(100% - 54px); }
-  .floor { position:relative; height:100%; box-sizing:border-box; border:5px solid var(--trim); border-radius:17px;
-    background:linear-gradient(90deg, var(--line) 1px, transparent 1px) center / 38px 38px,
-      linear-gradient(var(--line) 1px, transparent 1px) center / 38px 38px,
-      radial-gradient(ellipse, #ffffff35, transparent 80%), var(--slab);
-    box-shadow:inset 0 1px 5px #142b211f,0 3px 0 #092c2321;
-    transition:transform .26s ease-in, opacity .26s ease-in; }
+
+  /* The plan and the action bar share the space left by the actual slot text. */
+  .box:not(.in-aisle) .body { display:flex; flex-direction:column; }
+  .plan { flex:1 0 410px; position:relative; isolation:isolate; overflow:hidden; padding:6px 6px 12px; box-sizing:border-box; }
+  .narrow .plan { flex-basis:476px; padding:5px 5px 12px; }
+  .floor { position:relative; height:100%; box-sizing:border-box; isolation:isolate; border-radius:12px;
+    background:radial-gradient(ellipse at 50% 30%,#fffcf0,#e4d9c4 78%,#b49d84);
+    box-shadow:inset 0 0 0 2px #38221948,inset 0 8px 24px #3215084d; transition:transform .26s ease-in, opacity .26s ease-in; }
+  .floor.evening { background:radial-gradient(ellipse at 50% 36%,#fff5cd,#c5a889 90%); }
+  .dark .floor { background:radial-gradient(ellipse at 50% 30%,#747975,#444949 75%,#353633); }
+  .dark .floor.evening { background:radial-gradient(ellipse at 50% 30%,#827462,#524d47 75%,#343531); }
   .floor.zoom { transform:scale(1.7); opacity:0; }
-  .floor.evening { --slab:#f2e3cc; }
-  .dark .floor.evening { --slab:#3e3a34; }
+  .tiling { position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; }
+  .tiling::before { content:""; position:absolute; inset:-45% -30% -18%; transform:perspective(80cqw) rotateX(38deg);
+    background:repeating-linear-gradient(90deg, #fff5 0 1px,#180d0926 1px 2px,transparent 2px var(--sq)),
+      repeating-linear-gradient(#fff5 0 1px,#180d0926 1px 2px,transparent 2px var(--sq)),
+      conic-gradient(#fff1 25%,#63390909 25% 50%,#fff1 50% 75%,#63390909 75%) 0 0/calc(2 * var(--sq)) calc(2 * var(--sq));
+    --sq:clamp(35px,8cqw,65px); }
+  .tiling::after { content:""; position:absolute; inset:0 0 auto; height:13%; border-radius:inherit;
+    background:linear-gradient(180deg,#30201685,transparent 30%,#25150aad),
+      repeating-linear-gradient(90deg,#86502d 0 2px,#bc7543 2px 6px,#d39b6a 6px 8px); box-shadow:0 6px 12px #291b104d; }
   .dept, .checkout { position:absolute; box-sizing:border-box; margin:0; padding:0; font:inherit; cursor:pointer;
     -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-  .dept { --h:4px; --side:#b6946c; --paint:#fff2d6; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    gap:4px; padding:4px 2px; border:1px solid #233b301a; border-radius:12px; color:#1e392e;
-    background:linear-gradient(150deg,#ffffff70,transparent 70%), var(--paint);
-    box-shadow:inset 0 2px 0 #ffffff9e,0 var(--h) 0 var(--side),0 6px 9px #16382629;
-    transition:transform .15s ease, box-shadow .15s ease; }
-  .dept.fresh { --paint:#d5ecad; --side:#7c9f49; }
-  .dept.bakery { --paint:#ffdda0; --side:#bf8346; }
-  .dept.cool { --paint:#d6ecf7; --side:#78a8c0; }
-  .dept.drinks { --paint:#dce4fb; --side:#7e94be; }
-  .dept[data-dept=meat], .dept[data-dept=sweets] { --paint:#ffddd7; --side:#d9897c; }
-  .dept[data-dept=cheese], .dept[data-dept=snacks] { --paint:#ffe5a7; --side:#c59c52; }
-  .dept[data-dept=household] { --paint:#cceee5; --side:#76b9a2; }
-  .dept[data-dept=pets] { --paint:#e9def5; --side:#aa90bc; }
-  .dept[data-dept=cans] { --paint:#ffe2c7; --side:#d5946d; }
-  .dept.frozen { --paint:#bce8fa; --side:#548dab; flex-direction:row; gap:9px;
-    background:repeating-linear-gradient(115deg,#ffffff24 0 18px,transparent 18px 24px,#ffffff40 24px 29px,transparent 29px 92px), var(--paint); }
-  .dept.shelf.offer { border-top:3px solid #cd392b; }
-  .dept .emo { display:flex; justify-content:center; align-items:center; width:92%; max-width:116px; height:62%; min-height:0;
-    font-size:clamp(18px,4cqw,34px); line-height:1; }
-  .dept .emo svg { width:100%; height:100%; }
-  .dept.side .emo, .dept.drinks .emo { max-height:85px; }
-  .narrow .dept.back .mini:has(.b-need):has(.b-red) { top:-5px; }
-  .dept .nm { display:block; font-size:clamp(11px,1.34cqw,15px); line-height:1.14; letter-spacing:-.015em; font-weight:720;
-    text-align:center; text-wrap:balance; overflow-wrap:anywhere; max-width:100%; }
+  .dept { isolation:isolate; --rail:#234c45; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    border:0; color:white; background:none; overflow:visible; transition:transform .16s ease; }
+  .dept::before { content:""; position:absolute; bottom:4%; left:7%; right:7%; height:13%; background:#2618044f;
+    border-radius:45%; box-shadow:0 3px 6px 2px #22160445; z-index:-1; }
+  .dept .emo { display:flex; align-items:center; justify-content:center; flex:1 1 0%; min-height:0;
+    width:100%; font-size:clamp(18px,4cqw,34px); line-height:1; pointer-events:none; }
+  .dept .emo svg { width:100%; height:100%; overflow:hidden; }
+  .dept .nm { position:relative; flex:none; display:block; font-size:clamp(11px,1.25cqw,16px); line-height:1.12; letter-spacing:-.01em;
+    font-weight:740; text-align:center; text-wrap:balance; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box;
+    background:var(--rail); padding:3px 7px; border-radius:4px; box-shadow:inset 0 1px #fff3,0 2px #0005,0 3px 4px #150f0438; }
   .dept .short-name { display:none; }
-  .dept.frozen .emo, .dept.cool.back .emo, .dept.kiosk .emo { height:95%; width:30%; max-width:80px; }
-  .dept.frozen .emo { width:20%; }
-  .dept.cool.back, .dept.kiosk { flex-direction:row; }
-  .dept.cool.back .nm, .dept.kiosk .nm { max-width:63%; }
-  .dept .mini { pointer-events:none; position:absolute; top:-6px; right:-3px; display:flex; gap:3px; z-index:2; }
-  .dept.back .mini, .dept.side .mini, .dept.bakery .mini { top:-3px; }
-  .mini b { font-size:11px; line-height:1.15; font-weight:750; padding:3px 6px; border-radius:999px;
-    box-shadow:0 1px 3px #162b2330; white-space:nowrap; }
+  .dept.back { flex-direction:column-reverse; gap:1px; }
+  .dept.back .nm { padding:3px 10px; border-bottom:2px solid #ffc66a; background:#163f38; }
+  .dept.back .emo { background:#415c61; box-shadow:0 2px #1e3034,0 5px 5px #27181159; }
+  .dept.back[data-dept=meat] .nm { border-color:#ff8c77; }
+  .dept.back[data-dept=fish] .nm { border-color:#77d8fc; }
+  .dept.fresh, .dept.bakery { --rail:#315627; }
+  .dept.bakery { --rail:#784222; }
+  .dept.cool, .dept.drinks { --rail:#24495d; }
+  .dept.frozen { --rail:#126086; }
+  .dept.frozen .nm { position:absolute; bottom:0; left:50%; transform:translateX(-50%); }
+  .dept.frozen .emo { padding-bottom:6px; }
+  .dept.shelf.offer .nm { --rail:#a72b20; }
+  .dept .mini { pointer-events:none; position:absolute; top:1px; right:1px; display:flex; flex-wrap:wrap;
+    max-width:100%; justify-content:flex-end; z-index:2; gap:1px; }
+  .dept.back .mini { top:auto; bottom:1px; }
+  .mini b { font-size:11px; line-height:1.15; font-weight:780; padding:2px 5px; border-radius:5px;
+    box-shadow:0 1px 2px #22111150,inset 0 1px #fff5; white-space:nowrap; }
   .b-light { background:#fff; color:#3e524a; }
-  .b-red { background:#bf3226; color:#fff; }
-  .b-need { background:#ffcb38; color:#422e00; }
-  .dept.promo { --side:#9c3120; --paint:#cd3b27; color:#fff; border:0; border-radius:19px;
-    background:linear-gradient(150deg,#df4831,#b93120); box-shadow:0 var(--h) 0 var(--side),0 6px 9px #38181624; }
-  .dept.promo .emo { width:32%; height:40%; }
+  .b-red { background:#c52e20; color:#fff; }
+  .b-need { background:#ffcf47; color:#422e00; }
+  .dept.promo, .dept.kiosk { border-radius:9px; gap:3px; border:2px solid #ffebba; color:#fff;
+    background:linear-gradient(145deg,#de4831,#a72712); box-shadow:0 3px #884021,0 5px 6px #34140061; }
+  .dept.promo .emo { flex:0 1 42%; width:44%; }
+  .dept.promo .nm, .dept.kiosk .nm { padding:0; color:inherit; box-shadow:none; background:none; }
   .dept.promo .mini { position:static; flex-wrap:wrap; justify-content:center; }
   .dept.promo .b-red { color:#982810; background:#fff1cf; }
-  .dept.kiosk { --paint:#ffdeb1; --side:#c88547; color:#814214; }
-  .dept.kiosk.wishes { --paint:#ffdfea; --side:#cd849d; color:#a53858; }
-  .dept.kiosk .emo { max-width:34px; }
-  .dept:focus-visible, .checkout:focus-visible, .routebtn:focus-visible { outline:3px solid #1672c4; outline-offset:2px; z-index:6; }
-  @media (hover:hover) { .dept:hover { transform:translateY(-2px); box-shadow:inset 0 0 0 2px #17664e,0 var(--h) 0 var(--side),0 8px 11px #16382635; } }
-  .dept:active, .dept.go { transform:translateY(2px); box-shadow:0 1px 0 var(--side), 0 3px 6px #16382620; }
-  .plan.intro .dept, .plan.intro .checkout { animation:rise .35s ease-out backwards; animation-delay:calc(var(--i) * 18ms); }
-  @keyframes rise { from { opacity:0; transform:translateY(-6px); } }
+  .dept.kiosk::before, .dept.promo::before { display:none; }
+  .dept.kiosk { flex-direction:row; background:linear-gradient(145deg,#fff8df,#ffdcac); color:#814214; }
+  .dept.kiosk.wishes { background:linear-gradient(145deg,#fff5fc,#ffc9d3); color:#9d3051; border-color:#fff1fa; }
+  .dept.kiosk .emo { flex:0 1 35%; max-width:34px; height:76%; }
+  .dept:focus-visible, .checkout:focus-visible, .routebtn:focus-visible, .viewbtn:focus-visible, .turn:focus-visible {
+    outline:3px solid #1672c4; outline-offset:1px; z-index:6; }
+  @media (hover:hover) { .floor .dept:hover { transform:translateY(-3px); } }
+  .dept:active, .dept.go { transform:translateY(2px); }
+  .plan.intro .dept, .plan.intro .checkout { animation:rise .35s ease-out backwards; animation-delay:calc(var(--i) * 15ms); }
+  @keyframes rise { from { opacity:0; transform:translateY(-5px); } }
   @keyframes need { 50% { transform:scale(1.08); } }
-  .dept.flash { animation:flash .6s ease-in-out 3; z-index:3; }
+  .live .dept.flash { animation:flash .6s ease-in-out 3; z-index:3; }
   @keyframes flash { 50% { box-shadow:0 0 0 4px #f4ad19,0 6px 9px #16382629; } }
-  .sign { position:absolute; transform:translate(-50%, -50%); width:clamp(17px,2.4cqw,24px); aspect-ratio:1; border-radius:50%;
-    background:var(--trim); color:#fff; font-size:12px; font-weight:750; display:grid; place-items:center; pointer-events:none; }
-  .door { position:absolute; bottom:-5px; height:5px; pointer-events:none; }
-  .door span { position:absolute; bottom:11px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:10px; font-weight:750;
+  .sign { box-sizing:border-box; position:absolute; transform:translate(-50%, -50%); width:clamp(16px,2.4cqw,22px); aspect-ratio:1; border-radius:5px;
+    background:#12483d; border:1px solid #fff4; color:white; font-size:12px; font-weight:750; display:grid;
+    place-items:center; pointer-events:none; box-shadow:0 2px #0006; }
+  .door { position:absolute; bottom:0; height:5px; pointer-events:none; }
+  .door span { position:absolute; bottom:7px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:10px; font-weight:760;
     letter-spacing:.06em; text-transform:uppercase; }
   .me { position:absolute; z-index:4; transform:translate(-50%, -50%); width:30px; height:30px; border-radius:50%; background:#fff;
     color:#08654a; display:grid; place-items:center; box-shadow:0 0 0 2px #158160,0 3px 6px #16382630; pointer-events:none;
@@ -1885,7 +2371,7 @@
   .me.drive { transition:left .26s cubic-bezier(.5,0,.3,1), top .26s cubic-bezier(.5,0,.3,1) .2s; }
   .me.drive span { animation:wobble .23s ease-in-out 2; }
   @keyframes wobble { 25% { transform:rotate(-14deg); } 75% { transform:rotate(10deg); } }
-  .checkout { border:0; border-radius:14px; background:#0b533f; color:#fff; box-shadow:inset 0 2px 0 #ffffff26,0 4px 0 #08372d,0 7px 10px #0e31282b;
+  .checkout { color:#fff;
     display:flex; align-items:center; justify-content:space-between; padding:4px 3% 4px 2%; gap:10px; }
   .checkout .till { width:21%; height:86%; border-radius:6px; background:repeating-linear-gradient(#25453f 0 7px,#193631 7px 10px); border:2px solid #89b3a5; }
   .checkout .total { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:clamp(15px,1.8cqw,20px);
@@ -1906,36 +2392,43 @@
   .ware img { position:absolute; left:50%; transform:translateX(-50%); width:26px; aspect-ratio:1; object-fit:contain; border-radius:6px;
     background:#fff; animation:ride 4.5s linear infinite; animation-delay:calc(var(--k) * -1.5s); }
   @keyframes ride { from { top:-65%; } to { top:110%; } }
-  .routebar { display:flex; justify-content:center; padding:0 10px 6px; }
-  .routebtn { display:flex; align-items:center; justify-content:center; gap:10px; min-height:44px; border:none; border-radius:16px; padding:9px 16px;
-    font:inherit; font-weight:750; font-size:14px; cursor:pointer; color:#183e31; background:#ffcd56; box-shadow:0 2px 0 #db9f28; }
-  .routebtn:active { transform:translateY(2px); box-shadow:none; }
-  .narrow .plan { padding:9px 6px 12px; min-height:522px; }
-  .narrow .floor { border-radius:13px; border-width:4px; background-size:26px 26px,26px 26px,auto,auto; }
+
+  .checkout { background:linear-gradient(155deg,#165c48,#08382e); border:3px solid #25443e; border-radius:10px;
+    box-shadow:inset 0 2px 0 #408169,0 2px 0 #899c91,0 5px 0 #223433,0 7px 8px #19160cb3; }
+  .checkout .till { position:relative; }
+  .checkout .till::after { content:""; position:absolute; left:-2px; right:-2px; top:8%; height:2px; background:#ffb579; box-shadow:0 0 4px #ff5f28; }
+  .live .checkout .till::after { animation:scanner 3s ease-in-out infinite; }
+  @keyframes scanner { 0%,65%,100% { opacity:.4; } 80% { opacity:1; } }
+  .routebar { position:sticky; bottom:0; z-index:5; display:flex; flex:none; align-items:center; justify-content:center; gap:8px; padding:4px 8px 7px; background:var(--floor); }
+  .routebtn, .viewbtn { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px;
+    border:none; border-radius:12px; padding:8px 16px; font:inherit; font-weight:750; font-size:14px; cursor:pointer;
+    color:#183e31; background:#ffcd56; box-shadow:0 2px 0 #db9f28; }
+  .viewbtn { color:white; background:#156150; box-shadow:0 2px #043c30; }
+  .viewbtn svg { width:20px; height:20px; }
+  .box:not(.in-aisle) .body { scroll-padding-bottom:60px; }
+  .routebtn:active, .viewbtn:active { transform:translateY(2px); box-shadow:none; }
+  .routebar .hint { padding:0; max-width:42ch; }
+  .plan .ver { position:absolute; left:50%; transform:translateX(-50%); bottom:0; font-size:9px; line-height:11px;
+    background:var(--floor); border-radius:4px 4px 0 0; opacity:.87; padding:0 4px; pointer-events:none; }
+
   .narrow .head { padding:7px 10px; gap:6px; }
   .narrow .head .brand { width:28px; height:28px; }
-  .narrow .dept { --h:3px; border-radius:9px; gap:2px; padding:3px 1px; }
-  .narrow .dept .nm { font-size:clamp(10px,2.95cqw,13px); line-height:1.08; }
-  .narrow .dept .emo { max-height:63px; }
-  .narrow .dept.cool.back .emo { width:36%; }
-  .narrow .dept.shelf .emo { height:68%; }
-  .narrow .dept.cool.back .nm { max-width:60%; }
+
+  .narrow .dept .nm { font-size:clamp(10px,2.95cqw,14px); padding:2px 4px; }
   .narrow .dept.kiosk .nm, .narrow .door.exit span { display:none; }
-  .narrow .dept.kiosk .emo { width:68%; height:75%; }
-  .narrow .dept.promo { border-radius:14px; }
+  .narrow .dept.kiosk .emo { flex-basis:68%; }
+  .narrow .dept .mini b { font-size:clamp(9px,2.5cqw,11px); padding:2px 3px; }
+  .narrow .dept.promo { gap:1px; }
+  .narrow .dept.kiosk:has(.b-red) .emo { margin-right:15%; }
   .narrow .dept.promo .nm { font-size:12px; }
-  .narrow .dept.promo .emo { width:50%; }
-  .narrow .dept .mini { gap:2px; }
-  .narrow .dept.shelf:has(.b-need) { padding-top:7px; }
-  .narrow .dept.shelf .mini:has(.b-need):has(.b-red), .narrow .dept.fresh .mini:has(.b-need):has(.b-red) { flex-direction:column; align-items:flex-end; }
-  .narrow .dept.shelf:has(.b-need):has(.b-red) .emo { width:62%; align-self:flex-start; }
-  .narrow .dept .mini b { font-size:10px; padding:2px 4px; }
-  .narrow .dept.side .mini { right:-2px; }
-  .narrow .sign { width:clamp(12px,4cqw,18px); font-size:10px; }
+  .narrow .sign { width:clamp(10px,3.6cqw,17px); font-size:10px; }
   .narrow .door span { font-size:9px; }
-  .narrow .me { width:20px; height:20px; }
-  .narrow .me svg { width:14px; height:14px; }
-  .narrow .routebtn { width:min(100%,360px); }
+  .narrow .me { width:18px; height:18px; }
+  .narrow .me svg { width:13px; height:13px; }
+  .narrow .routebtn, .narrow .viewbtn { padding:7px; gap:5px; font-size:clamp(11px,3.2cqw,14px); }
+  .narrow .routebtn { flex:1; max-width:340px; }
+  .narrow .viewbtn { flex:1 0 34%; max-width:40%; }
+  .narrow .routebar .hint { font-size:11px; flex:1 1 60%; }
   .narrow .checkout { padding:3px 6px; gap:3px; justify-content:center; }
   .narrow .checkout .till, .narrow .ware { display:none; }
   .narrow .checkout .total { gap:5px; font-size:clamp(13px,4cqw,18px); }
@@ -1952,23 +2445,17 @@
     .dept .full-name { display:none; }
     .dept .short-name { display:inline; }
     .dept .mini b { padding:3px 4px; }
-    .dept.back .mini, .dept.side .mini { top:-4px; }
-    .dept.side .emo { width:85%; }
     .me { width:22px; height:22px; }
     .me svg { width:16px; height:16px; }
     .door span { font-size:9px; }
   }
   @container (max-width:480px) {
-    .narrow .dept.side .mini { flex-direction:column; align-items:flex-end; }
-    .narrow .dept.side .emo { margin-top:17px; }
     .narrow .head .search { flex-basis:46%; }
     .narrow .head .search input { padding-left:32px; }
     .narrow .head .search svg { left:9px; width:17px; }
     .narrow .search input::placeholder { font-size:13px; }
-    .narrow .dept.shelf.offer { padding-top:5px; }
-    .narrow .dept.cool.back .emo { width:32%; }
-    .narrow .dept.cool.back .nm { max-width:65%; }
-    .narrow .dept.cool.back.offer .nm { margin-top:8px; }
+
+    .narrow .routebtn svg:last-child { display:none; }
   }
   @container (max-width:350px) {
     .narrow .head { padding-inline:6px; gap:4px; }
@@ -1981,14 +2468,26 @@
     .narrow .checkout > svg { display:none; }
     .narrow .dept .nm { font-size:10px; }
   }
+
+  .live .counter-glint, .live .display-glint { animation:glimmer 8s ease-in-out infinite; animation-delay:calc(var(--i) * -.5s); }
+  .live .counter-glint { animation-name:cold-glass; }
+  @keyframes cold-glass { 0%,60%,100% { transform:translateX(-4px); opacity:.5; }
+    78% { transform:translateX(15px); opacity:1; } 90% { transform:translateX(10px); opacity:.75; } }
+  @keyframes glimmer { 0%, 62%, 100% { opacity:.52; } 75% { opacity:1; } 90% { opacity:.32; } }
+  .plan:not(.live) *, .plan:not(.live) *::before, .plan:not(.live) *::after { animation:none !important; transition:none !important; }
   @media (prefers-reduced-motion: reduce) {
-    .dept, .dept *, .checkout, .aisle, .me, .me *, .checkout .total, .floor, .door i, .live .path polyline,
-    .live .dept.stop-next .stopno, .checkout .bar i { animation:none !important; transition:none !important; }
-    .walker, .steam, .snow, .ware { display:none; }
+    .plan *, .plan *::before, .plan *::after, .aisle { animation:none !important; transition:none !important; }
+    .walker, .steam, .snow, .ware, .automatic-doors { display:none; }
   }
-  .walker { position:absolute; inset:0; pointer-events:none; z-index:1; animation:stroll var(--t, 30s) linear infinite; animation-delay:var(--d, 0s); }
-  .walker i { position:absolute; left:-8px; top:-5px; width:16px; height:10px; border-radius:50%; background:var(--c, #3f7fbf); box-shadow:0 3px 4px rgba(0,0,0,.35); }
-  .walker i::after { content:''; position:absolute; left:4px; top:1px; width:8px; height:8px; border-radius:50%; background:var(--hair, #5a3b22); }
+  .walker { position:absolute; inset:0; pointer-events:none; z-index:0; animation:stroll var(--t, 30s) linear infinite; animation-delay:var(--d, 0s); }
+
+  .walker i { position:absolute; left:-7px; top:-9px; width:14px; height:16px; border-radius:6px; background:var(--c);
+    box-shadow:inset 0 -4px #14232777,0 3px 3px #331e0859; animation:step .65s ease-in-out infinite alternate; }
+  .walker i::before { content:""; position:absolute; left:1px; top:-4px; width:12px; height:11px; border-radius:50%;
+    background:var(--hair); box-shadow:0 2px #ffc792,inset 1px 2px #fff3; }
+  .walker i::after { content:""; position:absolute; left:-1px; top:10px; width:14px; height:9px; border:1px solid #758388; border-radius:2px;
+    background:radial-gradient(circle at 30% 45%,#da5d34 0 2px,transparent 3px),radial-gradient(circle at 70% 40%,#87b72f 0 2px,transparent 3px),#dee7e8; }
+  @keyframes step { from { transform:rotate(-4deg); } to { transform:rotate(4deg) translateY(-1px); } }
   @keyframes stroll { 0%, 100% { transform:translate(var(--x1), var(--y1)); } 22% { transform:translate(var(--x1), var(--y2)); } 30% { transform:translate(var(--x1), var(--y2)); }
     50% { transform:translate(var(--x2), var(--y2)); } 72% { transform:translate(var(--x2), var(--y3)); } 80% { transform:translate(var(--x2), var(--y3)); }
     90% { transform:translate(var(--x1), var(--y3)); } 96% { transform:translate(var(--x1), var(--y1)); } }
@@ -2010,15 +2509,22 @@
   .path polyline { fill:none; stroke:#1e88e5; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:2 11; vector-effect:non-scaling-stroke; opacity:.85; }
   .live .path polyline { animation:march 1s linear infinite; }
   @keyframes march { to { stroke-dashoffset:-13; } }
-  .stopno { position:absolute; top:-9px; left:-7px; z-index:3; min-width:22px; height:22px; box-sizing:border-box; padding:0 5px; border-radius:11px; background:#1e88e5; color:#fff;
+  .stopno { position:absolute; top:0; left:0; z-index:3; min-width:22px; height:22px; box-sizing:border-box; padding:0 5px; border-radius:11px; background:#1e88e5; color:#fff;
     font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px #fff, 0 3px 6px rgba(0,0,0,.35); }
   .dept.stop-next { z-index:2; } .live .dept.stop-next .stopno { animation:need 1.1s ease-in-out infinite; }
+  .dept:has(.stopno) .mini .b-light, .dept:has(.stopno) .mini .b-red { display:none; }
+  .narrow .dept .stopno { min-width:17px; height:17px; font-size:10px; padding:0 3px; }
   .dept.stop-done .stopno { background:#2e9d5b; }
   #next { background:#1e88e5; white-space:nowrap; }
 `;
 
   // frontend/src/market-card.js
   var CSS = `
+  /* The panel scrolls inside the card, including on short landscape screens. */
+  .box .body { min-height:0; }
+  .box.viewport {
+    max-height:max(180px, calc(var(--market-room, 100dvh) - max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))));
+  }
   .wish-row .by { display:block; opacity:.6; font-size:12px; }
   .wish-row button { width:36px; height:36px; border-radius:50%; border:none; cursor:pointer; font-size:17px; flex:0 0 36px; }
   .wish-row .yes { background:#2e9d5b; color:#fff; } .wish-row .no { background:rgba(0,0,0,.08); }
@@ -2069,7 +2575,6 @@
   /* rows that fit the width do not scroll sideways: no scroller, no layer of their own on a phone */
   .shelfrow.w { overflow:hidden; -webkit-overflow-scrolling:auto; scroll-snap-type:none; }
   .shelfrow.vrow, .shelfrow.ghost { min-height:206px; box-sizing:border-box; }
-  .ver { text-align:center; font-size:10px; opacity:.35; padding:2px 0 6px; }
   .board { filter:none; }
   /* cooling shelf: white enamel, light strip on top, cold air */
   .aisle.cool .shelfrow { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --back:linear-gradient(180deg, rgba(150,210,245,.16), rgba(90,170,225,.3));
@@ -2124,7 +2629,7 @@
   .narrow.in-aisle .search { display:none; }
 `, COUNTERS = ["meat", "fish", "cheese"], PicnicMarketCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", height: "calc(100dvh - 120px)", hidden: [], per_shelf: 6, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
+      return { title: "", height: "calc(100dvh - 120px)", hidden: [], per_shelf: 6, start_in_3d: !0, animations: !0, history_back: !0, budget: "", wish_mode: !1, persons: 4 };
     }
     static getConfigElement() {
       return document.createElement("picnic-market-card-editor");
@@ -2139,11 +2644,11 @@
       return { columns: "full", rows: "auto" };
     }
     setConfig(config) {
-      let changed = this._config && !!this._config.wish_mode != !!config?.wish_mode;
-      super.setConfig(config), changed && this._box && this._hass && (this._sheetOpen() && this.closeSheet(), this._route = null, this._showMarket());
+      let changed = this._config && !!this._config.wish_mode != !!config?.wish_mode, start = config?.start_in_3d !== !1;
+      this._config?.start_in_3d !== start && (this._tour = start ? 0 : null), super.setConfig(config), !changed && this._view === "market" && !this._walking && !this._routing && this._showMarket(), changed && this._box && this._hass && (this._sheetOpen() && this.closeSheet(), this._route = null, this._showMarket());
     }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
           <button class="pill back" id="back" hidden></button>
@@ -2169,7 +2674,21 @@
         e2.preventDefault();
         let q = $("q").value.trim();
         q && ($("q").blur(), this._showSearch(q));
-      }), $("cart").addEventListener("click", () => this.showCart()), $("body").addEventListener("click", (e2) => {
+      }), $("cart").addEventListener("click", () => this.showCart());
+      let swipe = null;
+      $("body").addEventListener("pointerdown", (e2) => {
+        swipe = e2.isPrimary && e2.pointerType === "touch" && e2.target.closest(".tour") ? e2 : null;
+      }), $("body").addEventListener("pointercancel", () => {
+        swipe = null;
+      }), $("body").addEventListener("pointerup", (e2) => {
+        let start = swipe;
+        if (swipe = null, !start || e2.pointerId !== start.pointerId || this._tour == null || !start.target.isConnected) return;
+        let dx = e2.clientX - start.clientX;
+        Math.abs(dx) > Math.max(50, Math.abs(e2.clientY - start.clientY) * 1.5) && this._turn(dx > 0 ? -1 : 1);
+      }), $("body").addEventListener("click", (e2) => {
+        if (e2.target.closest(".viewbtn")) return this._turn(0);
+        let turn = e2.target.closest("[data-turn]");
+        if (turn) return this._turn(Number(turn.dataset.turn));
         let d = e2.target.closest("[data-dept]");
         if (d) return this._walkTo(d);
         if (e2.target.closest(".checkout")) return this.showCart();
@@ -2195,6 +2714,7 @@
         onDrop: (p2, el) => this._take(p2, el).catch(() => {
         })
       }), window.ResizeObserver && new ResizeObserver(() => {
+        this._pin?.();
         let narrow = this._box.clientWidth < 640;
         this._box.classList.toggle("narrow", narrow), narrow !== this._narrow && (this._narrow = narrow, this._view === "market" && this._showMarket());
       }).observe(this._box);
@@ -2202,7 +2722,7 @@
     _render() {
       if (!this._box || !this._hass) return;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      if (this._box.style.height = this._config.height, $("q").placeholder = this.t("market_search"), $("q").setAttribute("aria-label", $("q").placeholder), this._backLabel(this._nav[this._nav.length - 2]?.title || this.t("back")), this._missing) {
+      if (this._box.style.height = this._config.height, this._box.classList.toggle("viewport", /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height)), this._pin?.(), $("q").placeholder = this.t("market_search"), $("q").setAttribute("aria-label", $("q").placeholder), this._backLabel(this._nav[this._nav.length - 2]?.title || this.t("back")), this._missing) {
         $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
         return;
       }
@@ -2230,13 +2750,23 @@
       }), window.addEventListener("scroll", this._pin, { capture: !0, passive: !0 }), window.addEventListener("resize", this._pin, { passive: !0 }), window.visualViewport?.addEventListener("resize", this._pin), window.visualViewport?.addEventListener("scroll", this._pin), this._pin();
     }
     _pinNow() {
-      let box2 = this._box;
-      if (!box2 || !this.isConnected) return;
-      let r2 = box2.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, lift = Math.max(0, Math.min(Math.round(r2.bottom - bottom), r2.height - 150));
-      lift !== this._lift && (this._lift = lift, box2.style.setProperty("--lift", `${lift}px`));
+      let box5 = this._box;
+      if (!box5 || !this.isConnected) return;
+      let r2 = box5.getBoundingClientRect();
+      if (!r2.width) return;
+      let vv = window.visualViewport, top = vv?.offsetTop || 0, bottom = top + (vv?.height || window.innerHeight);
+      if (box5.classList.contains("viewport") && (vv?.scale ?? 1) <= 1) {
+        let room = Math.floor(bottom - Math.max(r2.top, top));
+        if (room !== this._panelRoom) {
+          this._panelRoom = room, box5.style.setProperty("--market-room", `${room}px`), this._pin();
+          return;
+        }
+      }
+      let lift = Math.max(0, Math.min(Math.round(r2.bottom - bottom), r2.height - 150));
+      lift !== this._lift && (this._lift = lift, box5.style.setProperty("--lift", `${lift}px`));
     }
     disconnectedCallback() {
-      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1, window.removeEventListener("scroll", this._pin, { capture: !0 }), window.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("scroll", this._pin);
+      super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1, window.removeEventListener("scroll", this._pin, { capture: !0 }), window.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("scroll", this._pin), this._pinRaf && (cancelAnimationFrame(this._pinRaf), this._pinRaf = 0);
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
     _take(p2, el) {
@@ -2391,7 +2921,7 @@
     }
     _routeStart() {
       let stops = this._routeStops();
-      stops.length && (this._route = { stops, i: 0 }, this._routeGo());
+      !stops.length || this._walking || this._routing || (this._tour = null, this._route = { stops, i: 0 }, this._routeGo());
     }
     // Shows the market with the route, then the cart drives to the next stop.
     _routeGo() {
@@ -2430,11 +2960,17 @@
       return custom ? { ...base, ...custom, label: custom.label ? { en: custom.label, de: custom.label } : base.label } : base;
     }
     // ------------------------------------------------------------------ views
-    _showMarket() {
-      this._view = "market", this._trailReport(), this._trail(null), this._nav = [], this._histSync(), this._token = (this._token || 0) + 1;
+    _turn(direction) {
+      if (this._walking || this._routing || this._route || this._view !== "market") return;
+      let body = this.shadowRoot.getElementById("body"), scrollTop = body.scrollTop;
+      this._tour = direction ? turnAisle(this._tour, direction) : this._tour == null ? 0 : null, this._showMarket(direction), body.scrollTop = direction ? scrollTop : 0;
+      let focus = direction ? '[data-turn="' + direction + '"]' : ".viewbtn";
+      this.shadowRoot.querySelector(focus)?.focus({ preventScroll: !0 });
+    }
+    _showMarket(direction = null) {
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("back2").hidden = !0, $("next").hidden = !0, $("cart").hidden = !0, $("title").textContent = this._config.title || this.t("market");
-      let plan = floorPlan(this._narrow, this._hidden), st = this._state || {}, staples = {}, offers = {}, need = {}, route = this._route, stopsNow = route ? route.stops : [];
+      this._view !== "market" && ($("body").scrollTop = 0), this._view = "market", this._trailReport(), this._trail(null), this._nav = [], this._histSync(), this._token = (this._token || 0) + 1, this._box.classList.remove("in-aisle"), $("back").hidden = !0, $("back2").hidden = !0, $("next").hidden = !0, $("cart").hidden = !0, $("title").textContent = this._config.title || this.t("market");
+      let tour = this._tour != null && !this._route, plan = tour ? tourPlan(this._tour, this._hidden) : floorPlan(this._narrow, this._hidden), st = this._state || {}, staples = {}, offers = {}, need = {}, route = this._route, stopsNow = route ? route.stops : [];
       (st.staples || []).forEach((s) => {
         let d = departmentOf(s.name, this._hidden);
         d && (staples[d] = (staples[d] || 0) + 1);
@@ -2444,30 +2980,37 @@
       }), Object.entries(this._needs()).forEach(([d, items]) => {
         need[d] = items.length;
       });
-      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box: box2, look }, i) => {
+      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box: box5, look }, i) => {
         if (id === "promo") {
           let nO = (st.offers || []).length, nS = (st.staples || []).length;
-          return `<button class="dept promo" style="${place(box2, i)}" data-dept="promo">
+          return `<button class="dept promo" style="${place(box5, i)}" data-dept="promo">
           <span class="emo">${marketIcon("promo")}</span><span class="nm">${esc(this.t("for_you"))}</span>
           <span class="mini">${nO ? `<b class="b-red">${esc(this.t("offers_n", { n: nO }))}</b>` : ""}${nS ? `<b class="b-light">\u2605 ${nS}</b>` : ""}</span></button>`;
         }
         if (id === "checkout")
-          return `<button type="button" class="checkout" style="${place(box2, i)}" title="${esc(this.t("checkout"))}">
+          return `<button type="button" class="checkout" style="${place(box5, i)}" title="${esc(this.t("checkout"))}">
           ${this._checkoutContent(st.cart, slot)}</button>`;
         if (id === "recipes" || id === "wishes") {
           if (id === "recipes" && (!st.can_scan || this._config.wish_mode)) return "";
           let n = id === "wishes" ? (st.wishes || []).length : 0;
-          return `<button class="dept kiosk ${id}" style="${place(box2, i)}" data-kiosk="${id}" aria-label="${esc(this.t(id))}" title="${esc(this.t(id))}">
+          return `<button class="dept kiosk ${id}" style="${place(box5, i)}" data-kiosk="${id}" aria-label="${esc(this.t(id))}" title="${esc(this.t(id))}">
           <span class="emo">${marketIcon(id)}</span><span class="nm">${esc(this.t(id))}</span>
           <span class="mini">${n ? `<b class="b-red">${n}</b>` : ""}</span></button>`;
         }
-        let d = this._dept(id), label = esc(this._label(d)), short = !this._config.departments?.[id]?.label && d.short?.[lang(this._hass)], name = short ? `<span class="full-name">${label}</span><span class="short-name">${esc(short)}</span>` : label, art2 = this._config.departments?.[id]?.emoji ? esc(d.emoji) : marketArt(id), badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`, info = [label, need[id] && this.t("missing_n", { n: need[id] }), offers[id] && this.t("offers_n", { n: offers[id] })].filter(Boolean).join(", "), stop = stopsNow.indexOf(id), stopCls = stop < 0 ? "" : stop < route.i ? " stop-done" : stop === route.i ? " stop-next" : "", stopNo = stop < 0 ? "" : `<span class="stopno">${stop < route.i ? "\u2713" : stop + 1}</span>`;
+        let d = this._dept(id), label = esc(this._label(d)), short = !this._config.departments?.[id]?.label && d.short?.[lang(this._hass)], name = short ? `<span class="full-name">${label}</span><span class="short-name">${esc(short)}</span>` : label, custom = this._config.departments?.[id]?.emoji, art2 = custom ? esc(d.emoji) : counterArt(id) || displayArt(id) || gondolaArt(id, box5[0] >= 50), poster = look === "rear" && !custom ? marketArt(id) : "", badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`, info = [label, need[id] && this.t("missing_n", { n: need[id] }), offers[id] && this.t("offers_n", { n: offers[id] })].filter(Boolean).join(", "), stop = stopsNow.indexOf(id), stopCls = stop < 0 ? "" : stop < route.i ? " stop-done" : stop === route.i ? " stop-next" : "", stopNo = stop < 0 ? "" : `<span class="stopno">${stop < route.i ? "\u2713" : stop + 1}</span>`;
         return `<button class="dept ${d.kind} ${look}${offers[id] ? " offer" : ""}${this._flash === id ? " flash" : ""}${stopCls}" data-dept="${id}"
-        style="${place(box2, i)}" title="${label}" aria-label="${info}">
-        <span class="emo" aria-hidden="true">${art2}</span><span class="nm">${name}</span><span class="mini">${badges}</span>${stopNo}${live && extras[d.kind] || ""}</button>`;
-      }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2193" : "\u2191"}</span></span>`).join(""), me = this._me || plan.start, intro = live && !this._seen;
+        style="${place(box5, i)}" title="${label}" aria-label="${info}">
+        <span class="emo" aria-hidden="true">${art2}</span><span class="nm">${poster}${name}</span><span class="mini">${badges}</span>${stopNo}${live && extras[d.kind] || ""}</button>`;
+      }).join(""), stops = route ? [] : this._routeStops(), now = performance.now();
+      (this._arrival == null || direction === 0) && (this._arrival = now), (direction || !tour || !live) && (this._arrival = -1 / 0);
+      let elapsed = direction ? 0 : now - this._arrival, animation = live ? tour && elapsed < 850 ? " entering" : !tour && !this._seen ? " intro" : "" : "";
       this._seen = !0, this._flash = null;
-      let a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p2, q, c2, hair, t2, d]) => `<span class="walker" style="--x1:${p2[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c2};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path2 = "";
+      let scene = tour ? tourRoom(this._tour, cells, (key, vars) => this.t(key, vars), direction || 0, elapsed) : this._overview(plan, cells, live, route), viewButton = route ? "" : `<button type="button" class="viewbtn">${marketIcon(tour ? "map" : "cube")}${esc(this.t(tour ? "map" : "explore"))}</button>`, routeButton = stops.length ? `<button class="routebtn">${marketIcon("route")}${esc(this.t("route_start", { n: stops.length }))}${marketIcon("next")}</button>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`;
+      $("body").innerHTML = `<div class="plan${animation}${live ? " live" : ""}">${scene}<div class="ver">v${VERSION}</div></div>
+      <div class="routebar">${viewButton}${routeButton}</div>`, this._drawSlot(slot);
+    }
+    _overview(plan, cells, live, route) {
+      let signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2193" : "\u2191"}</span></span>`).join(""), me = this._me || plan.start, a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p2, q, c2, hair, t2, d]) => `<span class="walker" style="--x1:${p2[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c2};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path6 = "";
       if (route) {
         let at2 = (id) => {
           let it = plan.items.find((x) => x.id === id);
@@ -2480,17 +3023,15 @@
             pts.push([ax, from[1]], [ax, q[1]]);
           }
           pts.push(q);
-        }), path2 = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map((q) => q.join(",")).join(" ")}"/></svg>`;
+        }), path6 = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map((q) => q.join(",")).join(" ")}"/></svg>`;
       }
-      let stops = route ? [] : this._routeStops(), evening = this._hass.states?.["sun.sun"]?.state === "below_horizon";
-      $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}${stops.length ? " has-route" : ""}"><div class="floor${evening ? " evening" : ""}">${cells}${signs}${doors}${walkers}${path2}
-      <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>${marketIcon("cart")}</span></span></div></div>
-      ${stops.length ? `<div class="routebar"><button class="routebtn">${marketIcon("route")}${esc(this.t("route_start", { n: stops.length }))}${marketIcon("next")}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._drawSlot(slot);
+      return `<div class="floor${this._hass.states?.["sun.sun"]?.state === "below_horizon" ? " evening" : ""}"><div class="tiling"></div>${cells}${signs}${doors}${walkers}${path6}
+      <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>${marketIcon("cart")}</span></span></div>`;
     }
     _checkoutContent(cart, slot) {
       let budget = this._budget(), total = Number(cart?.total) || 0, minimum = slot?.minimum || 0, bar = budget > 0 ? `<span class="bar${total >= budget ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, Math.round(total / budget * 100)))}%"></i></span>
-      <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "";
-      return `<span class="till"></span>${this._live && !this._narrow ? `<span class="ware">${(cart?.lines || []).filter((l2) => l2.image).slice(0, 3).map((l2, k) => `<img style="--k:${k}" src="${esc(l2.image)}" alt="">`).join("")}</span>` : ""}
+      <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "", ware = this._live && !this._narrow && this._tour == null ? `<span class="ware">${(cart?.lines || []).filter((l2) => l2.image).slice(0, 3).map((l2, k) => `<img style="--k:${k}" src="${esc(l2.image)}" alt="">`).join("")}</span>` : "";
+      return `${this._tour == null || this._route ? "" : basket((cart?.lines || []).map((item) => departmentOf(item.name, this._hidden)))}<span class="till"></span>${ware}
       <span class="total"><span class="digits">${marketIcon("cart")}<b class="n">${esc(cart?.count ?? "\u2013")}</b>
       <small class="sum">${esc(this.money(cart?.total))}</small></span>${bar}</span>${marketIcon("next")}`;
     }
@@ -2503,7 +3044,18 @@
     }
     // The cart drives to the department, then its shelves open.
     _walkTo(el) {
-      let id = el.dataset.dept, me = this.shadowRoot.querySelector(".me");
+      let id = el.dataset.dept;
+      if (this._tour != null && !this._route && this._live) {
+        if (this._walking) return;
+        let token2 = this._token;
+        this._walking = !0;
+        let room = this.shadowRoot.querySelector(".room");
+        room.style.transformOrigin = `${parseFloat(el.style.left) + parseFloat(el.style.width) / 2}% ${parseFloat(el.style.top) + parseFloat(el.style.height) / 2}%`, room.classList.add("visit"), setTimeout(() => {
+          this._walking = !1, token2 === this._token && this._showDept(id);
+        }, 240);
+        return;
+      }
+      let me = this.shadowRoot.querySelector(".me");
       if (this._view !== "market" || !me || !this._live)
         return me && (this._me = [parseFloat(el.style.left) + parseFloat(el.style.width) / 2, Math.min(97, parseFloat(el.style.top) + parseFloat(el.style.height) + 2.5)]), this._showDept(id);
       let x = parseFloat(el.style.left) + parseFloat(el.style.width) / 2, y = Math.min(97, parseFloat(el.style.top) + parseFloat(el.style.height) + 2.5);
@@ -2695,7 +3247,7 @@
       this._hist && (this._hist = !1, this._back(), this._histSync());
     }
     _showAisle(title, nav, boards, kind2, extra = "", after = "") {
-      this._view = "aisle";
+      this._view = "aisle", this._arrival = -1 / 0;
       let top = this._nav[this._nav.length - 1];
       (!top || top.kind !== nav.kind || top.id !== nav.id) && this._nav.push({ ...nav, title }), this._nav.length > 12 && this._nav.shift(), this._histSync(), this._all = null;
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
@@ -2905,8 +3457,8 @@
 `;
 
   // frontend/src/pantry-art.js
-  var p = (d, fill, stroke = "none", w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`, l = (d, color, width = 2) => p(d, "none", color, width), e = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, c = (x, y, r2, color) => e(x, y, r2, r2, color), r = (x, y, w, h, rad, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="${color}"/>`, g = (transform, art2) => `<g transform="${transform}">${art2}</g>`, at = (x, y, angle, scale, art2) => g(`translate(${x} ${y}) rotate(${angle}) scale(${scale})`, art2), white2 = "#fffefa", cream2 = "#fff4cc", gold2 = "#ffbf23";
-  var scarlet = "#ec392e", wine = "#a21b32", pine2 = "#145339", green = "#259449", lime2 = "#8bc844", blue2 = "#287ecc", navy2 = "#144c81", ice = "#c9e6f4", leaves2 = p("M0 0Q-10 1-12-9Q-3-10 0 0", green) + p("M0 0Q1-12 13-9Q10 1 0 0", lime2) + l("M-8-6L0 0 9-7", pine2, 1), tomato2 = e(0, 0, 14, 13, wine) + e(-1, -1, 13, 12, scarlet) + e(-4, -2, 9, 10, "#ff5533") + p("M0-10L7-13 5-9 11-7 3-7 0-3-2-7-10-6-5-10-6-13Z", pine2) + l("M-10-1Q-9-5-6-5", "#ffc3a0", 2.4), egg2 = p("M0-12C-8-12-16 12 0 12S8-12 0-12", "#ce7735", "#a96133") + e(-1.5, -1, 7.5, 10.5, "#f3b974") + e(-4, -5, 2, 3.5, cream2), salami = c(0, 0, 12.5, "#7c1d21") + c(0, 0, 11.5, "#ffd3ab") + c(0, 0, 10, "#cf4540") + [[-5, -4, 2], [4, -6, 1.4], [2, 2, 2.4], [-5, 4, 1.6], [6, 5, 1.3], [0, -3, 1]].map(([x, y, a]) => c(x, y, a, cream2)).join(""), bean = e(0, 0, 8.5, 5.8, "#41211c") + e(-1, -1, 7.5, 4.7, "#8e4d2a") + l("M-7 0Q-1-3 1 0T7 0", "#e4a866", 1.7), cap = (color, shine, w = 19) => r(32 - w / 2, 4, w, 8, 2, color) + e(32, 4.6, w / 2, 1.6, shine) + l("M27 7V10M30 7V10M33 7V10", shine, 1.3), sauce = (mustard) => {
+  var p = (d, fill, stroke3 = "none", w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, l = (d, color, width = 2) => p(d, "none", color, width), e = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, c = (x, y, r2, color) => e(x, y, r2, r2, color), r = (x, y, w, h, rad, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="${color}"/>`, g = (transform, art2) => `<g transform="${transform}">${art2}</g>`, at = (x, y, angle, scale, art2) => g(`translate(${x} ${y}) rotate(${angle}) scale(${scale})`, art2), white3 = "#fffefa", cream3 = "#fff4cc", gold2 = "#ffbf23";
+  var scarlet = "#ec392e", wine = "#a21b32", pine2 = "#145339", green = "#259449", lime2 = "#8bc844", blue2 = "#287ecc", navy2 = "#144c81", ice = "#c9e6f4", leaves2 = p("M0 0Q-10 1-12-9Q-3-10 0 0", green) + p("M0 0Q1-12 13-9Q10 1 0 0", lime2) + l("M-8-6L0 0 9-7", pine2, 1), tomato3 = e(0, 0, 14, 13, wine) + e(-1, -1, 13, 12, scarlet) + e(-4, -2, 9, 10, "#ff5533") + p("M0-10L7-13 5-9 11-7 3-7 0-3-2-7-10-6-5-10-6-13Z", pine2) + l("M-10-1Q-9-5-6-5", "#ffc3a0", 2.4), egg2 = p("M0-12C-8-12-16 12 0 12S8-12 0-12", "#ce7735", "#a96133") + e(-1.5, -1, 7.5, 10.5, "#f3b974") + e(-4, -5, 2, 3.5, cream3), salami = c(0, 0, 12.5, "#7c1d21") + c(0, 0, 11.5, "#ffd3ab") + c(0, 0, 10, "#cf4540") + [[-5, -4, 2], [4, -6, 1.4], [2, 2, 2.4], [-5, 4, 1.6], [6, 5, 1.3], [0, -3, 1]].map(([x, y, a]) => c(x, y, a, cream3)).join(""), bean = e(0, 0, 8.5, 5.8, "#41211c") + e(-1, -1, 7.5, 4.7, "#8e4d2a") + l("M-7 0Q-1-3 1 0T7 0", "#e4a866", 1.7), cap = (color, shine, w = 19) => r(32 - w / 2, 4, w, 8, 2, color) + e(32, 4.6, w / 2, 1.6, shine) + l("M27 7V10M30 7V10M33 7V10", shine, 1.3), sauce = (mustard) => {
     let dark = mustard ? "#ba6011" : "#9d1c2b", base = mustard ? gold2 : "#e73227", trim = mustard ? navy2 : pine2;
     return [
       p("M25 14H39V19Q39 21 45 26Q49 30 48 36L47 53Q47 59 32 59T17 53L16 36Q15 30 19 26Q25 21 25 19Z", dark, dark),
@@ -2914,22 +3466,22 @@
       l("M27 20Q27 24 22 27L20 31", mustard ? "#ffeb8f" : "#ff9678", 2.6),
       p("M24 12Q24 9 27 9L29 3H35L37 9Q41 9 40 12V16H24Z", trim),
       l("M26 11H37M30 5L30 8", mustard ? "#68b8d7" : "#6dc989", 1.6),
-      p("M18 33L24 32Q32 26 40 32L46 33L44 46Q32 57 20 46Z", white2, trim, 1.8),
-      mustard ? p("M23 39L32 32 41 39 32 48Z", gold2) + l("M27 41L32 35 37 41", navy2, 2.8) : at(32, 40, 0, 0.59, tomato2),
+      p("M18 33L24 32Q32 26 40 32L46 33L44 46Q32 57 20 46Z", white3, trim, 1.8),
+      mustard ? p("M23 39L32 32 41 39 32 48Z", gold2) + l("M27 41L32 35 37 41", navy2, 2.8) : at(32, 40, 0, 0.59, tomato3),
       l("M22 53L25 54", mustard ? "#fff092" : "#ff8065", 2.6)
     ].join("");
   }, tub = (top, side, badge, picture2) => [
     p("M8 20H56L53 49Q52 55 31 56T11 49Z", side, "#6a8fa1"),
-    p("M9 23L45 22 43 53Q13 56 12 48Z", white2),
+    p("M9 23L45 22 43 53Q13 56 12 48Z", white3),
     p("M10 31Q25 40 54 32L53 47Q35 56 11 47Z", badge),
     p("M47 24H55L53 48 45 51Z", "#08355226"),
     e(32, 23, 26, 8, side),
     r(6, 17, 52, 6, 2, side),
     e(32, 17, 26, 8, top),
-    e(32, 17, 22, 6, white2),
+    e(32, 17, 22, 6, white3),
     e(32, 17, 18, 4, top),
-    l("M14 17Q18 14 26 14", white2, 1.6),
-    e(30, 40, 12, 10, white2),
+    l("M14 17Q18 14 26 14", white3, 1.6),
+    e(30, 40, 12, 10, white3),
     picture2
   ].join(""), products = [
     [/ketchup|catsup/, sauce(!1)],
@@ -2940,11 +3492,11 @@
       p("M5 30L58 23V45Q45 50 5 52Z", gold2),
       p("M5 30L36 11Q43 10 46 14Q46 18 52 16Q57 19 59 23Z", "#ffe470", "#de8b14"),
       ...[[14, 36, 3, 3], [29, 43, 5, 4], [42, 32, 4, 4], [52, 40, 3, 3], [37, 19, 5, 3], [23, 25, 3, 1.5]].map(([x, y, w, h]) => e(x, y + 1, w, h, "#ffef9d") + e(x, y, w, h, "#d76f13") + e(x + 0.8, y + 1, w - 0.9, h - 0.9, "#ed9217")),
-      l("M7 31L56 24", cream2, 1.7)
+      l("M7 31L56 24", cream3, 1.7)
     ].join("")],
     [/salami|pepperoni|wurst|sausage/, [
       p("M17 33L8 16 15 15 13 8 24 17Z", wine),
-      l("M11 17L21 10", cream2, 3),
+      l("M11 17L21 10", cream3, 3),
       p("M9 30Q4 14 23 10Q38 16 50 29L36 48Q24 44 9 30Z", "#852430", "#621b22"),
       p("M8 25Q7 15 23 10Q36 15 50 29L43 39Q27 33 8 25Z", "#c13835"),
       l("M12 20Q14 15 21 14M15 28Q23 19 32 16M23 32Q32 23 37 21", "#ed8e66", 2.5),
@@ -2954,28 +3506,28 @@
     ].join("")],
     [/jogh?urt|yogh?urt|skyr/, [
       p("M11 16H53L47 52Q46 58 31 58T17 52Z", "#c5cce4", "#736397"),
-      p("M12 16H42L38 55Q19 57 18 51Z", white2),
+      p("M12 16H42L38 55Q19 57 18 51Z", white3),
       p("M14 26Q33 34 51 24L48 46Q33 54 17 45Z", "#ce3374"),
       p("M43 28L51 24 48 46 39 50Z", "#932263"),
       e(32, 17, 23, 7, "#86356e"),
       e(32, 14, 24, 7, "#fa78a0"),
       e(32, 14, 19, 5, "#fff0f2"),
       p("M48 13L60 17 52 21 44 17Z", "#ea5289"),
-      e(31, 37, 11, 11, white2),
+      e(31, 37, 11, 11, white3),
       p("M31 34C17 24 26 46 31 46S45 24 31 34", scarlet),
       at(31, 34, 6, 0.58, leaves2),
-      l("M28 37V38M32 40V41M34 36V37", cream2, 1.4)
+      l("M28 37V38M32 40V41M34 36V37", cream3, 1.4)
     ].join("")],
     [/butter(?!milch|milk)/, [
       p("M3 32L22 19 59 24 61 48 42 57 4 52Z", "#b28b42", "#99722c"),
       p("M4 33L22 20 59 24 42 36Z", "#fff2bc"),
       p("M4 33L42 36V55L4 51Z", "#ffcb40"),
       p("M42 36L59 24 60 47 42 55Z", "#e7a639"),
-      l("M5 33L42 36 58 24", white2, 2),
+      l("M5 33L42 36 58 24", white3, 2),
       p("M7 36L38 39V52L7 48Z", blue2),
       p("M43 39L57 29 58 43 43 51Z", navy2),
-      l("M12 42L18 45 24 42 32 46", cream2, 3),
-      p("M19 22L24 19 32 20 17 33 10 33Z", white2),
+      l("M12 42L18 45 24 42 32 46", cream3, 3),
+      p("M19 22L24 19 32 20 17 33 10 33Z", white3),
       p("M23 24L35 15 53 17 43 26 43 32 23 30Z", "#ffd653", "#d79d1d"),
       p("M23 24L35 15 53 17 43 26Z", "#fff29c"),
       p("M43 26L53 17V23L43 32Z", "#eeb02a")
@@ -3006,7 +3558,7 @@
         e(0, 2, 14, 10, pine2) + e(0, -2, 14, 10, green) + e(0, -2, 12, 8.5, "#cef384") + e(0, -2, 7, 5, "#f5f6b6") + l("M-4-3L-2-2M3-5L2-3M1 0V2", "#8fbc50")
       ))
     ].join("")],
-    [/tomat/, at(39, 26, 14, 1.42, tomato2) + at(21, 40, -14, 1.25, tomato2) + at(44, 45, 19, 1, tomato2) + l("M18 26Q31 26 38 11Q33 7 28 8M38 11Q43 9 49 12", pine2, 3.4)],
+    [/tomat/, at(39, 26, 14, 1.42, tomato3) + at(21, 40, -14, 1.25, tomato3) + at(44, 45, 19, 1, tomato3) + l("M18 26Q31 26 38 11Q33 7 28 8M38 11Q43 9 49 12", pine2, 3.4)],
     [/schokolad|chocolate|schoko/, g("rotate(-10 32 32)", [
       r(15, 5, 35, 52, 3, "#512622"),
       ...[8, 19, 30].flatMap((y) => [18, 33].map((x) => r(x, y, 13, 9, 1.5, "#945036") + l(`M${x + 2} ${y + 6}v-4h8`, "#d58b58"))),
@@ -3014,18 +3566,18 @@
       p("M13 30L51 37V58H13Z", "#702064"),
       p("M13 30L44 36V58H13Z", "#a13281"),
       l("M16 35L41 40M17 54H41", "#ffc251", 1.5),
-      l("M20 48L26 42 31 48 36 44", cream2, 3)
+      l("M20 48L26 42 31 48 36 44", cream3, 3)
     ].join(""))],
     [/milch|milk|haferdrink|oat drink/, [
       p("M23 9H41V18Q41 20 46 25Q50 28 50 34V54Q50 60 32 60T14 54V34Q14 28 18 25Q23 20 23 18Z", "#bdd9eb", "#6e9eb9"),
-      p("M24 10H36V18Q36 22 41 28V56Q18 59 16 53V33Q16 29 21 25Q24 21 24 18Z", white2),
+      p("M24 10H36V18Q36 22 41 28V56Q18 59 16 53V33Q16 29 21 25Q24 21 24 18Z", white3),
       cap(navy2, "#54b1ff", 22),
       p("M15 29Q32 33 49 29V50Q32 55 15 50Z", blue2),
       p("M41 30L49 29V50L41 52Z", navy2),
       l("M19 33V48", "#66c8ff", 2.6),
-      p("M31 33Q24 41 24 44A7 6 0 0 0 38 44Q38 41 31 33Z", white2),
+      p("M31 33Q24 41 24 44A7 6 0 0 0 38 44Q38 41 31 33Z", white3),
       l("M27 43Q27 46 30 46", "#89ceec"),
-      l("M20 54L26 55", white2, 2.7)
+      l("M20 54L26 55", white3, 2.7)
     ].join("")],
     [/eier|\bei\b|\beggs?\b/, [
       p("M4 31L16 17 59 21 61 42 50 56 7 52Z", "#5d887b", "#356858"),
@@ -3051,12 +3603,12 @@
       c(44, 23, 11, "#62301e"),
       c(43, 21, 10, "#95502a"),
       c(20, 25, 11, "#d78927"),
-      c(19, 23, 10, cream2),
+      c(19, 23, 10, cream3),
       p("M11 30Q17 35 23 30Q31 36 38 30Q43 34 52 28Q51 38 43 35Q41 44 38 35Q34 38 29 36Q21 39 20 34Q14 36 11 30Z", "#f16389"),
       c(31, 17, 13, "#ed5f8c"),
       c(29, 15, 11, "#ff98ba"),
-      l("M22 14L26 10M31 19L34 17M15 22L17 19", white2, 2.4),
-      l("M37 9L35 11M29 24L26 22M45 19L48 21", cream2, 2.5)
+      l("M22 14L26 10M31 19L34 17M15 22L17 19", white3, 2.4),
+      l("M37 9L35 11M29 24L26 22M45 19L48 21", cream3, 2.5)
     ].join("")],
     [/lachs|salmon/, [
       p("M5 38L26 12Q42 8 58 26L56 40Q43 51 24 57L7 48Z", "#194b5b", "#103943"),
@@ -3072,15 +3624,15 @@
       r(19, 53, 26, 6, 1, pine2),
       p("M18 23L45 22 44 43 19 44Z", "#ac261a"),
       p("M19 23L39 22 38 43 20 44Z", scarlet),
-      e(31, 33, 10, 8, cream2),
+      e(31, 33, 10, 8, cream3),
       at(31, 36, 0, 0.62, leaves2),
-      l("M22 13V20M23 46V50", cream2, 2)
+      l("M22 13V20M23 46V50", cream3, 2)
     ].join(""))],
     [/(?:\b|langkorn|vollkorn|jasmin|natur|wild|sushi)reis\b|\brice\b|basmati|risotto/, [
       p("M13 5H51L49 13Q58 27 52 51L55 58H9L12 51Q6 27 15 13Z", "#1b5083", navy2),
       p("M15 8H43L41 13Q49 27 42 51L43 56H11L14 50Q10 22 17 14Z", blue2),
       p("M14 16Q32 21 51 16L54 43Q38 51 11 45Z", ice),
-      p("M15 16Q29 19 43 17L45 44Q31 48 12 44Z", white2),
+      p("M15 16Q29 19 43 17L45 44Q31 48 12 44Z", white3),
       ...[[20, 34], [26, 30], [33, 27], [38, 33], [44, 31]].map(([x, y]) => at(x, y, -24, 1, e(0, 0, 3.8, 6, "#ffe5a7"))),
       p("M16 33H48Q46 45 32 45T16 33Z", navy2),
       l("M18 35H46", "#519dab"),
@@ -3093,7 +3645,7 @@
       p("M11 14L39 12 41 47 8 47Z", "#602d22"),
       p("M38 5L48 10 47 23 39 16Z", "#c5844c"),
       l("M14 11L36 9M12 52H38", "#f5bd6f"),
-      e(25, 30, 12, 13, cream2),
+      e(25, 30, 12, 13, cream3),
       at(25, 30, -48, 1.06, bean),
       at(46, 45, 24, 0.94, bean),
       at(53, 54, -38, 1, bean),
@@ -3163,7 +3715,7 @@
       chip('data-room=""', esc(card.t("all")), !card._room),
       ...locations.map((l2) => chip(`data-room="${esc(l2.name)}"`, esc(l2.name), card._room === l2.name))
     ] : [], alerts = [];
-    lowCount && alerts.push(chip('data-low="1"', icon("low") + esc(card.t("low_n", { n: lowCount })), card._lowOnly, "alert")), dueCount && alerts.push(chip('data-due="1"', icon("calendar") + esc(card.t("due_n", { n: dueCount })), card._dueOnly, "due")), $("filters").innerHTML = [tabs, alerts].filter((group2) => group2.length).map((group2) => `<div>${group2.join("")}</div>`).join("");
+    lowCount && alerts.push(chip('data-low="1"', icon("low") + esc(card.t("low_n", { n: lowCount })), card._lowOnly, "alert")), dueCount && alerts.push(chip('data-due="1"', icon("calendar") + esc(card.t("due_n", { n: dueCount })), card._dueOnly, "due")), $("filters").innerHTML = [tabs, alerts].filter((group3) => group3.length).map((group3) => `<div>${group3.join("")}</div>`).join("");
     let format = new Intl.DateTimeFormat(lang(card._hass), { day: "numeric", month: "short", timeZone: "UTC" }), html = shown.map((loc) => {
       let here = items.filter((i) => place(i) === loc.name && visible(i));
       if ((card._lowOnly || card._dueOnly) && !here.length) return "";

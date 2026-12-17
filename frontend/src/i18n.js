@@ -2,6 +2,8 @@
 export const STRINGS = {
   en: {
     market: 'Our market', market_search: 'Search products', search_placeholder: 'What are you looking for?', back: 'Market', close: 'Close',
+    ed_3d: 'Open in the 3D tour', explore: '3D tour', map: 'Map', previous_aisle: 'Previous aisle', next_aisle: 'Next aisle',
+    fresh_market: 'Fresh market', pantry_market: 'Pantry', more_market: 'Frozen & more',
     entrance: 'Entrance', exit: 'Exit', aisle: 'Aisle {n}', missing_n: '{n} missing', for_you: 'For you', offers_n: '{n} offers', checkout: 'Checkout · tap to see the cart',
     market_hint: 'Tap a department – yellow: something from your pantry is running out there.',
     shelf_hint: 'Tap = into the cart · or hold and drag it into the cart',
@@ -56,6 +58,8 @@ export const STRINGS = {
   de: {
     personal_offers_stale: 'Einige Angebote konnten nicht geprüft werden. Prüfe die Preise in der Picnic-App.',
     market: 'Unser Markt', market_search: 'Produktsuche', search_placeholder: 'Was suchst du?', back: 'Markt', close: 'Schließen',
+    ed_3d: 'Direkt im 3D-Rundgang starten', explore: '3D-Rundgang', map: 'Marktplan', previous_aisle: 'Voriger Gang', next_aisle: 'Nächster Gang',
+    fresh_market: 'Frischemarkt', pantry_market: 'Vorratsregale', more_market: 'Tiefkühl & mehr',
     entrance: 'Eingang', exit: 'Ausgang', aisle: 'Gang {n}', missing_n: 'fehlt {n}', for_you: 'Für euch', offers_n: '{n} Angebote', checkout: 'Kasse · antippen zeigt den Wagen',
     market_hint: 'Abteilung antippen – gelb markiert: da geht etwas aus eurem Vorrat zur Neige.',
     shelf_hint: 'Antippen = in den Wagen · oder festhalten und in den Wagen ziehen',

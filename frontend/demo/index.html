@@ -179,7 +179,7 @@ load.src = '../../custom_components/picnic_market/frontend/picnic-market.js';
 load.onload = () => {
   cards.forEach((c) => {
     const el = document.createElement(`picnic-${c}-card`);
-    el.setConfig(c === 'market' ? { height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', wish_mode: params.has('wish'), ...(params.get('loc') ? { location: params.get('loc') } : {}) });
+    el.setConfig(c === 'market' ? { ...(params.has('map') ? { start_in_3d: false } : {}), height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', wish_mode: params.has('wish'), ...(params.get('loc') ? { location: params.get('loc') } : {}) });
     el.id = c;
     wrap.appendChild(el);
     el.hass = hass;
