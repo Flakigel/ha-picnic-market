@@ -373,7 +373,14 @@ export class PicnicBaseCard extends HTMLElement {
         e.stopPropagation();
         const id = (minus || plus).dataset.minus || (minus || plus).dataset.plus;
         await this.run(minus ? this._hub.call('cart/remove', { product_id: id }) : this._hub.call('cart/add', { product_id: id })).catch(() => {});
-        root.innerHTML = `<button class="sheet-x">✕</button>${draw()}`;
+        if (!root.isConnected) return;
+        const key = minus ? 'minus' : 'plus';
+        const keepFocus = root.contains(this.shadowRoot.activeElement);
+        root.innerHTML = `<button class="sheet-x" aria-label="${esc(this.t('close'))}">✕</button>${draw()}`;
+        if (keepFocus) {
+          const same = [...root.querySelectorAll(`[data-${key}]`)].find((button) => button.dataset[key] === id);
+          (same || root.querySelector('.sheet-x')).focus({ preventScroll: true });
+        }
       });
     });
   }

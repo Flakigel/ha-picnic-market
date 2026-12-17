@@ -1,6 +1,6 @@
 [project]
 name = "ha-picnic-market"
-version = "0.8.0"
+version = "0.9.0"
 description = "Shop at Picnic like in a real supermarket – Home Assistant integration with market, search and pantry cards."
 requires-python = ">=3.13"
 license = {file = "LICENSE"}
