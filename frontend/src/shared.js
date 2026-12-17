@@ -1,5 +1,7 @@
 // Shared helpers for all Picnic Market cards: escaping, money, translations and the
 // one websocket subscription that every card on the page shares.
+import { duplicate } from './restock.js';
+import { stockFor } from './stock-index.js';
 import { STRINGS } from './i18n.js';
 import { ORIGIN, VERSION } from './version.js';
 
@@ -16,7 +18,8 @@ export const lang = (hass) => {
 /** Translate a key; `{x}` placeholders are filled from `vars`. */
 export const t = (hass, key, vars = {}) => {
   const table = STRINGS[lang(hass)] || STRINGS.en;
-  const text = table[key] ?? STRINGS.en[key] ?? key;
+  const single = vars.n === 1 ? table[key + '_one'] : undefined;
+  const text = single ?? table[key] ?? STRINGS.en[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
 };
 
@@ -76,23 +79,6 @@ export const signedPath = (hass, path, onReady) => {
   }
   signing.get(path).then(() => onReady && onReady(), () => {});
   return '';
-};
-
-/** Phone photos are several MB: send a smaller JPEG (long side `max` px) – enough for the scan. */
-export const shrinkPhoto = async (file, max = 1600) => {
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    if (scale === 1 && file.size < 1.5e6) return file;
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-    return blob && blob.size < file.size ? blob : file;
-  } catch (e) {
-    return file; // unknown format (e.g. HEIC in some browsers): send as it is
-  }
 };
 
 // ---------------------------------------------------------------- shared connection
@@ -276,6 +262,34 @@ if (!window.__picnicMarketReports) {
   });
 }
 
+// Display stored units separately from the line count in the Picnic basket.
+export function stockText(card, stock) {
+  return (stock.match === 'name' ? '≈ ' : '') + card.t('stock_home', { n: stock.qty });
+}
+
+export function stockLines(card, stock, links = false) {
+  const tag = links ? 'button' : 'div';
+  return stock.entries.map((item, index) => {
+    const where = [item.location || card._state.locations?.[0]?.name, item.compartment].filter(Boolean).join(' · ');
+    const date = item.best_before && /^\d{4}-\d{2}-\d{2}$/.test(item.best_before) ? item.best_before : '';
+    const status = item.status && item.status !== 'ok' ? card.t('status_' + item.status) : '';
+    const meta = [status, date && card.t('stock_mhd', { date: date.split('-').reverse().join('.') })].filter(Boolean);
+    return `<${tag} class="stock-line" ${links ? `type="button" data-place="${index}"` : ''}><span><strong>${esc(where || card.t('unsorted'))}</strong>
+      <span>${esc(item.name)}${meta.length ? ' · ' + esc(meta.join(' · ')) : ''}</span></span>
+      <b>× ${esc(item.status === 'empty' ? 0 : item.qty ?? 1)}</b>${links ? '<i aria-hidden="true">›</i>' : ''}</${tag}>`;
+  }).join('');
+}
+
+function cartStock(card, line) {
+  const match = stockFor(card._state, line);
+  if (!match) return '';
+  const label = [stockText(card, match), match.ordered && card.t('status_ordered')].filter(Boolean).join(' · ');
+  return `<details class="cart-stock" data-line="${esc(line.id)}">
+    <summary>${esc(label)}</summary>${stockLines(card, match)}
+    ${match.match === 'name' ? `<span>${esc(card.t('stock_by_name'))}</span>` : ''}
+  </details>`;
+}
+
 // ---------------------------------------------------------------- base class
 /** Common lifecycle: shadow root, hub attach/detach, theme, toast and bottom sheet. */
 export class PicnicBaseCard extends HTMLElement {
@@ -298,12 +312,19 @@ export class PicnicBaseCard extends HTMLElement {
   get hass() { return this._hass; }
 
   connectedCallback() { if (this._hub && this._hass) this._hub.attach(this, this._hass); }
-  disconnectedCallback() { if (this._hub) this._hub.detach(this); }
+  disconnectedCallback() { this._dismissDuplicate?.(); if (this._hub) this._hub.detach(this); }
 
   picnicState(state) {
     const previous = this._state;
     this._state = state;
     this._stateChanged(previous, state);
+    const stockChanged = !previous || previous.pantry !== state.pantry || previous.locations !== state.locations;
+    if (stockChanged) this._stockUpdate?.();
+    if (stockChanged || previous.stock_targets !== state.stock_targets
+      || previous.stock_targets_read_only !== state.stock_targets_read_only
+      || (previous.cart !== state.cart && this.shadowRoot.querySelector('.shopping'))) {
+      this._refreshSheet?.();
+    }
   }
 
   picnicError(err) {
@@ -327,6 +348,8 @@ export class PicnicBaseCard extends HTMLElement {
   }
 
   sheet(html, onReady) {
+    this._dismissDuplicate?.();
+    this._refreshSheet = null;
     const el = this.shadowRoot.getElementById('sheet');
     el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t('close'))}">✕</button>${html}</div>`;
     el.hidden = false;
@@ -334,7 +357,7 @@ export class PicnicBaseCard extends HTMLElement {
     if (onReady) onReady(el.querySelector('.sheet-in'));
   }
 
-  closeSheet() { const el = this.shadowRoot.getElementById('sheet'); el.hidden = true; el.innerHTML = ''; }
+  closeSheet() { this._dismissDuplicate?.(); this._refreshSheet = null; const el = this.shadowRoot.getElementById('sheet'); el.hidden = true; el.innerHTML = ''; }
 
   async run(promise, okText) {
     try {
@@ -348,6 +371,58 @@ export class PicnicBaseCard extends HTMLElement {
     }
   }
 
+  // When the user already has a cart or a pantry editor open, keep it intact
+  // under the confirmation. Back, Escape, closing and disconnecting all cancel.
+  async confirmExtra(product, consumeUid = null) {
+    if (this._dismissDuplicate || this._config.wish_mode) return false;
+    const row = duplicate(this._state,product,consumeUid);
+    if (!row) return true;
+    const sheet = this.shadowRoot.getElementById('sheet');
+    const previous = !sheet.hidden && sheet.querySelector('.sheet-in');
+    const focus = this.shadowRoot.activeElement;
+    const note = row.status === 'ordered' ? this.t('plan_dup_order')
+      : row.status === 'unknown' ? this.t('plan_dup_unknown')
+      : row.status === 'name' ? this.t('stock_by_name')
+      : this.t('plan_dup_detail',{qty:row.qty, count:row.count ?? '–',n:row.minimum});
+    const heading = ['ordered','unknown','name'].includes(row.status) ? this.t('plan_check') : this.t('plan_dup_title');
+    const html = `<h3>${esc(heading)}</h3><section data-duplicate>
+      <strong>${esc(product.name || row.name)}</strong>
+      <p>${esc(note)}${consumeUid ? ' ' + esc(this.t('plan_dup_consume')) : ''}</p>
+      <div class="duplicate-actions"><button type="button" class="plan-primary" id="dup-cancel">${esc(this.t('plan_cancel'))}</button>
+      <button type="button" id="dup-add">${esc(this.t(consumeUid ? 'plan_dup_remove' : 'plan_dup_extra'))}</button></div>
+      </section>`;
+    if (previous) {
+      previous.hidden = true;
+      sheet.insertAdjacentHTML('beforeend', `<div class="sheet-in" role="alertdialog" aria-label="${esc(heading)}">${html}</div>`);
+    } else this.sheet(html);
+    const panel = sheet.lastElementChild;
+    // A tile opens this dialog on pointerup. Touch browsers can deliver its
+    // synthetic click to a *different* button that just appeared under it.
+    const guard = new AbortController();
+    sheet.addEventListener('pointerdown', () => guard.abort(), { signal:guard.signal, capture:true });
+    sheet.addEventListener('click', (e) => {
+      if (e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, { signal:guard.signal, capture:true });
+    const cancel = panel.querySelector('#dup-cancel');
+    cancel.focus({preventScroll:true});
+    return new Promise((resolve) => {
+      const finish = (yes,closing = false) => {
+        if (this._dismissDuplicate !== dismiss) return;
+        guard.abort();
+        this._dismissDuplicate = null;
+        const allow = yes && this.isConnected && !this._config.wish_mode && panel.isConnected;
+        if (previous) { panel.remove(); previous.hidden = false; }
+        else if (!closing) this.closeSheet();
+        if (!closing && focus?.isConnected) focus.focus({preventScroll:true});
+        resolve(allow);
+      };
+      const dismiss = () => finish(false,true);
+      this._dismissDuplicate = dismiss;
+      cancel.onclick = () => finish(false);
+      panel.querySelector('#dup-add').onclick = () => finish(true);
+    });
+  }
+
   /** Wish dashboards show quantities without controls that edit the shared cart. */
   showCart() {
     const draw = () => {
@@ -355,7 +430,8 @@ export class PicnicBaseCard extends HTMLElement {
       const rows = (cart.lines || []).map((l) => `
         <div class="cart-row">
           ${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy">` : '<span class="cart-ph">🛍️</span>'}
-          <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || '')}</small></div>
+          <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || '')}</small>
+            <div class="cart-match" data-product="${esc(l.id)}" data-name="${esc(l.name)}">${cartStock(this, l)}</div></div>
           ${this._config?.wish_mode ? `<b>× ${esc(l.count)}</b>` :
             `<div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t('less'))}">−</button><b>${esc(l.count)}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t('more'))}">+</button></div>`}
           <span class="cart-price">${this.money(l.price)}</span>
@@ -365,6 +441,16 @@ export class PicnicBaseCard extends HTMLElement {
         <p class="muted small">${esc(this.t(this._config?.wish_mode ? 'wish_cart_hint' : 'checkout_hint'))}</p>`;
     };
     this.sheet(draw(), (root) => {
+      // Update only the stock annotation, preserving the user's open cart and stepper focus.
+      this._refreshSheet = () => {
+        for (const slot of root.querySelectorAll('.cart-match')) {
+          const open = slot.querySelector('details')?.open;
+          const focused = slot.contains(this.shadowRoot.activeElement);
+          slot.innerHTML = cartStock(this, { id: slot.dataset.product, name: slot.dataset.name });
+          if (open && slot.firstChild) slot.firstChild.open = true;
+          if (focused) slot.querySelector('summary')?.focus({ preventScroll: true });
+        }
+      };
       if (this._config?.wish_mode) return;
       root.addEventListener('click', async (e) => {
         if (this._config?.wish_mode) return;
@@ -372,6 +458,8 @@ export class PicnicBaseCard extends HTMLElement {
         if (!minus && !plus) return;
         e.stopPropagation();
         const id = (minus || plus).dataset.minus || (minus || plus).dataset.plus;
+        if (plus && !await this.confirmExtra({ id, name:plus.closest('.cart-row').querySelector('.cart-match')?.dataset.name })) return;
+        if (!root.isConnected || this._config?.wish_mode) return;
         await this.run(minus ? this._hub.call('cart/remove', { product_id: id }) : this._hub.call('cart/add', { product_id: id })).catch(() => {});
         if (!root.isConnected) return;
         const key = minus ? 'minus' : 'plus';
@@ -385,7 +473,9 @@ export class PicnicBaseCard extends HTMLElement {
     });
   }
 
-  addToCart(product, el) {
+  async addToCart(product, el, onAccept) {
+    if (!await this.confirmExtra(product)) return;
+    if (el?.isConnected) onAccept?.();
     if (el) el.classList.add('busy');
     return this.run(
       this._hub.call('cart/add', {

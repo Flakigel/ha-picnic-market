@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 import voluptuous as vol
 
 from custom_components.picnic_market.const import CONF_AI_TASK_ENTITY, DOMAIN
+from custom_components.picnic_market.http import is_uploaded_photo
 from custom_components.picnic_market.manager import PicnicMarket, _items_from_ai
 from custom_components.picnic_market.services import PANTRY_ADD_SCHEMA, PANTRY_UPDATE_SCHEMA
 
 PHOTO = "media-source://pantry-test"
+UPLOAD = "media-source://media_source/local/picnic_market/scan_20261217-152222_0123456789abcdef0123456789abcdef.jpg"
 MILK = {"name": "Milch", "qty": 2, "low": False}
 TASK = "homeassistant.core.ServiceRegistry.async_call"
 
@@ -242,3 +246,99 @@ async def test_legacy_stock_and_recipe_availability(market: PicnicMarket) -> Non
     assert items[2]["status"] == "ordered"
     assert not market._ingredient("Milch")["have"]
     assert market._ingredient("Butter")["have"]
+
+
+async def test_photo_upload_needs_resolvable_local_media(
+    hass: HomeAssistant, market: PicnicMarket, hass_client: ClientSessionGenerator, tmp_path: Path
+) -> None:
+    client = await hass_client()
+    hass.states.async_set("ai_task.test", "unknown", {"supported_features": 3})
+    assert market.snapshot()["can_scan"]
+    with (
+        patch.dict(hass.config.media_dirs, {"other": str(tmp_path)}, clear=True),
+        patch("custom_components.picnic_market.http._write") as write,
+    ):
+        assert not market.snapshot()["can_scan"]
+        response = await client.post("/api/picnic_market/photo", data=b"\xff\xd8\xff")
+        assert response.status == 503
+        write.assert_not_called()
+
+
+async def test_photo_upload_matches_preview_format(
+    hass: HomeAssistant, market: PicnicMarket, hass_client: ClientSessionGenerator, tmp_path: Path
+) -> None:
+    """The preview accepts the exact media ID and MIME type returned by the upload endpoint."""
+    client = await hass_client()
+    with patch.dict(hass.config.media_dirs, {"local": str(tmp_path)}):
+        for body, kind in ((b"\xff\xd8\xff", "jpeg"), (b"\x89PNG\r\n\x1a\n", "png"), (b"RIFF1234WEBP", "webp")):
+            response = await client.post("/api/picnic_market/photo", data=body)
+            assert response.status == 200
+            uploaded = await response.json()
+            assert uploaded["media_content_type"] == f"image/{kind}"
+            assert is_uploaded_photo(uploaded["media_content_id"], uploaded["media_content_type"])
+    assert not market.data["pantry"]
+
+
+async def test_review_is_private_immutable_and_expires(market: PicnicMarket) -> None:
+    other = PicnicMarket(market.hass, MockConfigEntry(domain=DOMAIN))
+    with patch(TASK, AsyncMock(return_value={"data": {"items": [MILK]}})) as call:
+        preview = await market.async_scan_preview("ana", UPLOAD, "image/jpeg", "Kühlschrank")
+        token = preview["token"]
+        assert token not in str(market.snapshot())
+        assert token not in str(market.data)
+        with pytest.raises(ServiceValidationError):
+            market.pantry_scan_apply("ben", token)
+        with pytest.raises(ServiceValidationError):
+            other.pantry_scan_apply("ana", token)
+        assert not market.data["pantry"]
+        preview["found"][0]["qty"] = 99
+        assert market.pantry_scan_apply("ana", token)["found"] == [MILK]
+        assert market.data["pantry"][0]["qty"] == 2
+        assert call.call_count == 1
+        with patch("custom_components.picnic_market.manager.SCAN_REVIEW_SECONDS", 0):
+            preview = await market.async_scan_preview("ana", UPLOAD, "image/jpeg", "Kühlschrank")
+        with pytest.raises(ServiceValidationError) as err:
+            market.pantry_scan_apply("ana", preview["token"])
+        assert err.value.translation_key == "pantry_scan_expired"
+
+
+async def test_review_rechecks_scope_and_pending_orders(market: PicnicMarket) -> None:
+    milk = market.pantry_add({"name": "Milch", "compartment": "Tür"})
+    butter = market.pantry_add({"name": "Butter", "compartment": "Tür"})
+    with patch(TASK, AsyncMock(return_value={"data": {"items": [MILK]}})):
+        for reason in ("pantry_scan_changed", "pantry_reorder_busy"):
+            preview = await market.async_scan_preview("ana", UPLOAD, "image/jpeg", "Kühlschrank", "Tür", replace=True)
+            assert preview["marked_empty"] == ["Butter"]
+            if reason == "pantry_scan_changed":
+                market.pantry_update(butter["uid"], {"qty": 3})
+            else:
+                market._pending_reorders.add(butter["uid"])
+            with pytest.raises(ServiceValidationError) as err:
+                market.pantry_scan_apply("ana", preview["token"])
+            assert err.value.translation_key == reason
+            assert milk["qty"] == 1 and butter["qty"] == 3
+            market._pending_reorders.clear()
+
+        preview = await market.async_scan_preview("ana", UPLOAD, "image/jpeg", "Kühlschrank", "Tür", replace=True)
+        other = market.pantry_add({"name": "Milch", "compartment": "Fach 1"})
+        assert market.pantry_scan_apply("ana", preview["token"])["marked_empty"] == ["Butter"]
+        assert milk["qty"] == 2 and butter["qty"] == 0 and other["qty"] == 1
+
+
+async def test_review_rejects_invalid_selection_or_partial_replacement(market: PicnicMarket) -> None:
+    market.pantry_add({"name": "Butter"})
+    before = deepcopy(market.data["pantry"])
+    with patch(TASK, AsyncMock(return_value={"data": {"items": [MILK]}})):
+        for replace, selected in (
+            (False, []),
+            (False, [0, 0]),
+            (False, [False]),
+            (False, [-1]),
+            (False, [1]),
+            (True, [0]),
+        ):
+            preview = await market.async_scan_preview("ana", UPLOAD, "image/jpeg", "Kühlschrank", replace=replace)
+            with pytest.raises(ServiceValidationError) as err:
+                market.pantry_scan_apply("ana", preview["token"], selected)
+            assert err.value.translation_key == "pantry_scan_selection"
+            assert market.data["pantry"] == before

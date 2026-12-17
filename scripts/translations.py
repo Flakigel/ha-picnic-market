@@ -362,10 +362,46 @@ TEXT = {
         "invalid_pantry_item": {
             "message": ("This pantry item contains invalid data.", "Dieser Vorratseintrag enthält ungültige Daten.")
         },
+        "invalid_stock_target": {
+            "message": (
+                "Check the product and enter a whole number from 1 to 999. Use 0 to remove an existing minimum.",
+                "Prüfe den Artikel und gib eine ganze Zahl von 1 bis 999 ein. Mit 0 entfernst du einen vorhandenen Mindestbestand.",
+            )
+        },
+        "stock_target_conflict": {
+            "message": (
+                "This minimum already exists, has changed or was removed. Check the current value and try again.",
+                "Dieser Mindestbestand existiert bereits, wurde geändert oder entfernt. Prüfe den aktuellen Wert und versuche es erneut.",
+            )
+        },
+        "stock_target_cart_conflict": {
+            "message": (
+                "The missing quantity could not be confirmed. Check the stock, minimum and cart before trying again.",
+                "Die Fehlmenge ließ sich nicht bestätigen. Prüfe Vorrat, Mindestbestand und Warenkorb vor dem nächsten Versuch.",
+            )
+        },
         "pantry_restore_conflict": {
             "message": (
                 "This pantry item already exists. The current stock was kept.",
                 "Diesen Vorratseintrag gibt es bereits. Der aktuelle Bestand bleibt erhalten.",
+            )
+        },
+        "pantry_scan_photo": {
+            "message": (
+                "Choose a photo uploaded with this pantry card.",
+                "Wähle ein Foto, das über diese Vorratskarte hochgeladen wurde.",
+            )
+        },
+        "pantry_scan_expired": {
+            "message": (
+                "This preview is no longer available. Scan the photo again.",
+                "Die Vorschau ist nicht mehr verfügbar. Werte das Foto erneut aus.",
+            )
+        },
+        "pantry_scan_selection": {
+            "message": (
+                "Choose at least one product. Marking missing products empty requires the entire list.",
+                "Wähle mindestens einen Artikel. Zum Leermarkieren fehlender Artikel ist die vollständige Liste nötig.",
             )
         },
         "pantry_scan_invalid": {

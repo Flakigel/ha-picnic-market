@@ -13,6 +13,9 @@ import { gondolaArt } from './market-gondola.js';
 import { tourPlan, tourRoom, turnAisle, basket, TOUR_CSS } from './market-tour.js';
 import { marketArt } from './market-art.js';
 import { marketIcon } from './market-icons.js';
+import { icon } from './pantry-view.js';
+import { routeNeeds } from './restock.js';
+import { setupStock, showStores, homeSearch, STOCK_CSS } from './stock-room.js';
 import { FLOOR_CSS } from './market-floor.js';
 
 const CSS = `
@@ -150,13 +153,14 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
           <button class="pill back" id="back" hidden></button>
           <button class="pill" id="next" hidden></button>
           <span class="brand">${marketIcon('shop')}</span>
           <span class="title" id="title"></span>
+          <button type="button" class="home-btn" id="home">${icon('shelf')}<span></span><b data-plan-count hidden></b></button>
           <form class="search" id="form">${marketIcon('search')}<input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
         <div class="slot" id="slot" hidden>${marketIcon('truck')}<span></span></div>
@@ -169,6 +173,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box = $('box');
     this._lists = {};
+    setupStock(this, (el) => this._lists[el.dataset.list]?.[+el.dataset.i]);
+    $('home').onclick = () => showStores(this);
     this._nav = this._nav || [];
     // Shelf pictures are asked in the small size; where Picnic has none, the usual one is taken.
     this.shadowRoot.addEventListener('error', (e) => {
@@ -219,7 +225,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
       item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
       visual: (p) => ({ image: p.image }),
       targets: () => [{ el: $('cart'), id: 'cart', margin: 36 }],
-      onTap: (p, el) => { flyTo(this._box, el, $('cart'), p.image); this._take(p, el).catch(() => {}); },
+      onTap: (p, el) => this._take(p, el, true).catch(() => {}),
       onDrop: (p, el) => this._take(p, el).catch(() => {}),
     });
     if (window.ResizeObserver) {
@@ -239,6 +245,9 @@ export class PicnicMarketCard extends PicnicBaseCard {
     this._box.classList.toggle('viewport', /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height));
     this._pin?.();
     $('q').placeholder = this.t('market_search');
+    $('home').querySelector('span').textContent = this.t('pantry');
+    $('home').setAttribute('aria-label', this.t('stock_open'));
+    $('home').title = this.t('stock_open');
     $('q').setAttribute('aria-label', $('q').placeholder);
     this._backLabel(this._nav[this._nav.length - 2]?.title || this.t('back'));
     if (this._missing) { $('body').innerHTML = `<div class="notice">${esc(this.t('setup_missing'))}</div>`; return; }
@@ -254,10 +263,30 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (prev && prev.cart?.count !== cart.count) [$('cart'), this.shadowRoot.querySelector('.checkout')].forEach((e) => {
       if (e) { e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); }
     });
-    const listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
+    const stockChanged = !prev || prev.pantry !== state.pantry || prev.stock_targets !== state.stock_targets
+      || (Array.isArray(state.stock_targets) && prev.cart !== state.cart);
+    let stopsChanged = false;
+    if (stockChanged) {
+      // Only department markers use this list on the floor. A new total or
+      // shortfall with the same stops must not replace the focused checkout.
+      const stops = routeNeeds(state).map((item) => item.name);
+      const n = stops.length;
+      stopsChanged = n !== this._stopNames?.length || stops.some((name, i) => name !== this._stopNames[i]);
+      this._stopNames = stops;
+      const badge = $('home').querySelector('[data-plan-count]');
+      badge.hidden = !n || !state.stock_targets?.length;
+      badge.textContent = n;
+      const label = this.t('stock_open') + (badge.hidden ? '' : ' · ' + this.t('plan_count',{n}));
+      $('home').title = label;
+      $('home').setAttribute('aria-label',label);
+    }
+    const listsChanged = !prev || stopsChanged || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
     // While the cart is driving the floor stays as it is; the next view shows the new state anyway.
-    if (this._view === 'market' && listsChanged && !this._walking && !this._routing) this._showMarket();
-    else if (this._view === 'market' && prev?.cart !== state.cart) {
+    if (this._view === 'market' && listsChanged && !this._walking && !this._routing) {
+      const checkoutFocused = this.shadowRoot.activeElement?.matches('.checkout');
+      this._showMarket();
+      if (checkoutFocused) this.shadowRoot.querySelector('.checkout')?.focus({ preventScroll: true });
+    } else if (this._view === 'market' && prev?.cart !== state.cart) {
       // Keep focus on the checkout when only the total, budget bar or belt has changed.
       const till = this.shadowRoot.querySelector('.checkout');
       if (till) till.innerHTML = this._checkoutContent(cart, this._slot());
@@ -311,14 +340,16 @@ export class PicnicMarketCard extends PicnicBaseCard {
   }
 
   // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
-  _take(p, el) {
+  async _take(p, el, tapped = false) {
     if (this._config.wish_mode) {
       // On the dashboards of the children a tap is a wish; whoever does the shopping accepts it.
       if (el) el.classList.add('busy');
       return this.run(this._hub.call('wish/add', { name: p.name, product_id: p.uid || String(p.id || '').startsWith('name:') ? null : p.id, image: p.image || null, price: p.promo_price ?? p.price ?? null }),
         this.t('wished', { name: p.name })).finally(() => { if (el) { el.classList.remove('busy'); el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 1400); } });
     }
-    if (!p.uid) return this.addToCart(p, el);
+    if (p.uid && !await this.confirmExtra(p)) return;
+    if (!p.uid) return this.addToCart(p, el, tapped ? () => flyTo(this._box, el, this.shadowRoot.getElementById('cart'), p.image) : null);
+    if (tapped) flyTo(this._box, el, this.shadowRoot.getElementById('cart'), p.image);
     if (el) el.classList.add('busy');
     return this.run(this._hub.call('pantry/reorder', { uid: p.uid }), this.t('added', { name: p.name }))
       .finally(() => { if (el) { el.classList.remove('busy'); el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 1400); } });
@@ -327,8 +358,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
   /** Pantry items that run low or are used up, per department. */
   _needs() {
     const need = {};
-    (this._state?.pantry || []).forEach((p) => {
-      if (p.status !== 'low' && p.status !== 'empty') return;
+    routeNeeds(this._state).forEach((p) => {
       const d = departmentOf(p.name, this._hidden);
       if (d) (need[d] = need[d] || []).push(p);
     });
@@ -382,7 +412,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   sheet(html, onReady) {
     const trigger = this.shadowRoot.activeElement;
-    if (trigger?.matches('.checkout, .cartbtn')) this._returnFocus = trigger;
+    if (trigger?.matches('.checkout, .cartbtn, #home, [data-stock], [data-at-home]')) this._returnFocus = trigger;
     super.sheet(html, onReady);
     this._histSync();
     if (this._returnFocus) this.shadowRoot.querySelector('.sheet-x')?.focus({ preventScroll: true });
@@ -412,10 +442,26 @@ export class PicnicMarketCard extends PicnicBaseCard {
       input.value = '';
       this.run(this._hub.call('wish/add', { name }), this.t('wished', { name })).catch(() => {});
     };
-    root.querySelectorAll('[data-yes]').forEach((b) => { b.onclick = () => { b.disabled = true; this.run(this._hub.call('wish/accept', { uid: b.dataset.yes })).then((r) => this.toast(this.t('added', { name: r.name }))).catch(() => { b.disabled = false; }); }; });
+    root.querySelectorAll('[data-yes]').forEach((b) => {
+      b.onclick = async () => {
+        const wish = wishes.find((w) => w.uid === b.dataset.yes);
+        if (!wish || !await this.confirmExtra(wish) || !b.isConnected) return;
+        b.disabled = true;
+        this.run(this._hub.call('wish/accept', { uid: wish.uid }))
+          .then((r) => this.toast(this.t('added', { name:r.name }))).catch(() => { b.disabled = false; });
+      };
+    });
     root.querySelectorAll('[data-no]').forEach((b) => { b.onclick = () => this.run(this._hub.call('wish/remove', { uid: b.dataset.no })).catch(() => {}); });
     const all = root.querySelector('#w-all');
-    if (all) all.onclick = async () => { all.disabled = true; for (const w of wishes) { if (this._config.wish_mode) break; try { await this._hub.call('wish/accept', { uid: w.uid }); } catch (err) { this.toast(this.t('failed', { error: err?.message || err }), { error: true }); break; } } };
+    if (all) all.onclick = async () => {
+      all.disabled = true;
+      for (const w of wishes) {
+        if (!root.isConnected || this._config.wish_mode || !await this.confirmExtra(w)) break;
+        try { await this._hub.call('wish/accept', { uid:w.uid }); }
+        catch (err) { this.toast(this.t('failed', {error:err?.message || err}), {error:true}); break; }
+      }
+      all.disabled = false;
+    };
   }
 
   _showRecipes() {
@@ -699,7 +745,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const country = (this._state?.country || 'de').toLowerCase();
     const staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id);
     const boards = [];
-    const missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.location || '' }));
+    const missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.shortfall ? this.t('plan_missing_n',{n:p.shortfall}) : p.location || '' }));
     if (missing.length) boards.push({ label: this.t('missing_here'), items: missing });
     // Our favourites of this department come first, the whole assortment follows below.
     const mine = new Set((this._favIds || {})[id] || []);
@@ -745,7 +791,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
       jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t('lies_in_aisle', { n, dept }) : this.t('lies_in', { dept }))}</button>`;
       this._flash = id; // back in the market this department lights up
     }
-    this._showAisle(`🔍 „${q}“`, { kind: 'search', id: q }, [{ label: this.t('results_for', { q }), terms: [q], limit: 40, wrap: true }], 'shelf', jump);
+    this._showAisle(`🔍 „${q}“`, { kind: 'search', id: q }, [{ label: this.t('results_for', { q }), terms: [q], limit: 40, wrap: true }], 'shelf', homeSearch(this, q) + jump);
   }
 
   // Shelves of a department as the catalogue needs them: search terms of the Picnic country.

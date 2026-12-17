@@ -1,0 +1,105 @@
+blueprint:
+  name: Kühlschrank – ein Foto nach dem Schließen
+  description: >-
+    Nach zwei Sekunden geschlossener Tür überschreibt die Kamera
+    /media/kuehlschrank_letztes.jpg. Der Texthelfer meldet kurz den Status.
+    Die beiden Diagnosesensoren der Integration File size müssen für genau
+    diese Datei aktiviert sein. Die Automation ruft keine KI und keine Inventur auf.
+  domain: automation
+  input:
+    door:
+      name: Türkontakt
+      description: Offen entspricht „on“, geschlossen entspricht „off“.
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+    camera:
+      name: Kamera im Kühlschrank
+      description: Die aufnehmende Kamera des ESP32 auswählen.
+      selector:
+        entity:
+          filter:
+            domain: camera
+    status:
+      name: Texthelfer für den Fotostatus
+      description: Leere Zeichenfolge und mindestens 11 Zeichen zulassen.
+      selector:
+        entity:
+          filter:
+            domain: input_text
+    modified:
+      name: File size – zuletzt aktualisiert
+      description: Änderungszeit der JPEG-Datei.
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            device_class: timestamp
+    size:
+      name: File size – Größe in Bytes
+      description: Dateigröße der gleichen JPEG-Datei in Bytes.
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            device_class: data_size
+
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: !input door
+    from: "on"
+    to: "off"
+    for:
+      seconds: 2
+
+actions:
+  - condition: state
+    entity_id: !input door
+    state: "off"
+    for:
+      seconds: 2
+  - action: input_text.set_value
+    target:
+      entity_id: !input status
+    data:
+      value: Foto läuft
+  - variables:
+      modified_id: !input modified
+      size_id: !input size
+      previous: "{{ as_timestamp(states(modified_id), 0) }}"
+      started: "{{ as_timestamp(now()) | int }}"
+      ready: false
+  # Auch ohne Kamerabild kann snapshot regulär zurückkehren.
+  - sequence:
+      - action: camera.snapshot
+        target:
+          entity_id: !input camera
+        data:
+          filename: /media/kuehlschrank_letztes.jpg
+      - action: homeassistant.update_entity
+        target:
+          entity_id: !input modified
+      # File size aktualisiert beide Sensoren gemeinsam, ggf. zeitversetzt.
+      - wait_template: >-
+          {% set modified = as_timestamp(states(modified_id), 0) %}
+          {{ modified > previous and modified >= started and states(size_id) | int(0) > 0 }}
+        timeout:
+          seconds: 12
+        continue_on_timeout: true
+      - variables:
+          ready: "{{ wait.completed }}"
+    continue_on_error: true
+  - action: input_text.set_value
+    target:
+      entity_id: !input status
+    data:
+      value: "{{ 'Foto bereit' if ready else 'Foto prüfen' }}"
+  - delay:
+      seconds: 5
+  - action: input_text.set_value
+    target:
+      entity_id: !input status
+    data:
+      value: ""

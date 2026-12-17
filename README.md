@@ -38,7 +38,10 @@ Ideas, issues and pull requests are very welcome.
 | 📦 **Whole assortment** | Every department shows everything Picnic sells there, sorted by category. Home Assistant collects it in the background and rebuilds it every night, so the card never waits for Picnic. |
 | ❤️ **Favourites & all offers** | A heart on every product puts it on your favourites shelf, also on top of its department; "For you" also lists every current offer, department by department. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
-| 🧊 **Pantry card** | Fridge with lit shelves, door bins and a vegetable drawer, plus freezer and cupboard. Tap an item to edit its quantity, status, compartment or optional best-before date. |
+| 🏠 **Stock while shopping** | Tap **Pantry** in the market for a read-only 3D view of all locations. Search by item, place or compartment. Tap “3 at home” on a shelf, in search or in the cart for quantities and best-before dates by location. From shelves and search, tap a compartment to highlight the product inside it. |
+| 🛒 **Pantry → Shopping list** | Search your pantry, cart or staples to set a household minimum. The list subtracts stock across all locations and units already in the cart. For a minimum of 8 with 6 at home and 1 in the cart, tap to add just 1 (up to 50 per step). Review uncertain matches and unavailable cart data manually. When the target is covered, the market asks before adding more. Minimums start empty. Items marked low or empty without a minimum appear separately. The list never places an order. |
+| **How counts work** | Quantities are summed by Picnic ID across batches and locations. Empty rows count as zero. The cart stays separate. “≈” signals a name-only match. Check variety and pack size. No label means no matching record. A stocked batch or outstanding order with the same Picnic ID avoids an extra shopping stop while keeping the local warning. |
+| 🧊 **Pantry card** | Fridge with lit shelves, door bins and a vegetable drawer, plus a second fridge, freezer, cupboard, open racks, spices and fruit. The cube opens the location picker respecting the card’s `locations` setting. Tap an item to edit its quantity, status, compartment or optional best-before date. |
 | 📷 **Photo inventory** | Choose the exact location and compartment. Your configured AI can miss products, so leave replacement off for partial photos. Empty, invalid or ambiguous results leave stock unchanged. |
 | ★ **Staples** | Worked out from your past deliveries and what you add – or pinned by hand. |
 | % **Matching offers** | Checks your staples against Picnic's current promotions, e.g. every Saturday morning by automation. |
@@ -117,6 +120,8 @@ tabs: [search, offers, staples]    # optional
 ```yaml
 type: custom:picnic-pantry-card
 locations: [Fridge, Freezer]       # optional: show only these places
+camera_entity: camera.fridge       # optional: choose an existing HA camera
+animations: true                   # false disables opening the doors
 ```
 
 **Using the pantry**
@@ -125,6 +130,14 @@ locations: [Fridge, Freezer]       # optional: show only these places
 - Hold and drag to move items. Drop on the bin to remove an item, or on the cart to add one without consuming any stock. Checkout stays in Picnic.
 - With `wish_mode: true`, reorders send wishes and leave the cart and stock unchanged.
 - The date filter shows items in the selected location from three days before their best-before date (amber) and after that date (red). Different dates are kept in separate batches. Dates never trigger orders.
+
+**Photo inventory**
+
+Tap a shelf label to select that compartment or use the camera button to choose a place. All shelves matches across that location. A configured camera can show a single still even without an AI provider. Phone, gallery and camera photos are previewed locally. Check the picture and shelf before tapping **Analyse photo**. This stores a JPEG in Home Assistant's local media directory and sends it to your configured image-capable AI provider, which may be external. Discarding the review does not remove that file. Uploads clean up scans older than 14 days.
+
+Check absolute counts and deselect uncertain items. Confirm once within five minutes. If stock changed, repeat the scan. Replacement requires an exact compartment and confirmation of the entire result, including a list of items to mark empty. Leave it off for partial views. The existing `picnic_market.pantry_scan` action still writes directly.
+
+Optional examples in German cover a [door-triggered local snapshot](docs/kamera-automation.md) and [ESP32, OLED and WS2812 setup](docs/kamera-hardware.md). The blueprint does not invoke AI or change inventory. These examples require separate installation.
 
 All options can also be set in the visual card editor. Shelves can be customised in YAML:
 

@@ -1,13 +1,16 @@
 // Pantry: a tap opens the editor, a long press moves the item, a swipe adjusts stock.
+import { showStores, STOCK_CSS } from './stock-room.js';
 import { emojiFor } from './departments.js';
 import { DragController } from './drag.js';
-import { PicnicBaseCard, esc, shrinkPhoto, signedPath } from './shared.js';
+import { PicnicBaseCard, esc, signedPath } from './shared.js';
+import { configuredCamera, scanSheet, SCAN_CSS } from './pantry-scan.js';
+import { INTERIOR_CSS } from './pantry-interior.js';
 import { BASE_CSS } from './styles.js';
 import { PANTRY_CSS } from './pantry-styles.js';
-import { drawPantry, icon, picture, today } from './pantry-view.js';
+import { allPlaces, drawPantry, icon, picture, today } from './pantry-view.js';
 
 export class PicnicPantryCard extends PicnicBaseCard {
-  static defaults() { return { title: '', location: '', locations: [], height: '', wish_mode: false }; }
+  static defaults() { return { title: '', location: '', locations: [], height: '', camera_entity: '', animations: true, wish_mode: false }; }
   static getConfigElement() { return document.createElement('picnic-pantry-card-editor'); }
   static getStubConfig() { return {}; }
   getCardSize() { return 10; }
@@ -15,7 +18,8 @@ export class PicnicPantryCard extends PicnicBaseCard {
 
   setConfig(config) {
     const changed = this._box && (config?.entry_id || '') !== (this._config.entry_id || '');
-    if (changed || (this._box && !!config?.wish_mode !== !!this._config.wish_mode)) {
+    if (changed || (this._box && (!!config?.wish_mode !== !!this._config.wish_mode
+      || configuredCamera(config) !== configuredCamera(this._config) || this._cancelScan))) {
       this._scope = Symbol();
       this._drag.cancel();
       this.closeSheet();
@@ -37,6 +41,28 @@ export class PicnicPantryCard extends PicnicBaseCard {
 
   connectedCallback() {
     super.connectedCallback();
+    this._resize = this._resize || (() => {
+      if (!this._resizeFrame) this._resizeFrame = requestAnimationFrame(() => {
+        this._resizeFrame = 0;
+        if (!this._box?.classList.contains('panel') || !this.isConnected) return;
+        const vv = window.visualViewport;
+        if (vv?.scale > 1) return;
+        const top = Math.max(0, this._box.getBoundingClientRect().top - (vv?.offsetTop || 0));
+        const height = vv?.height || innerHeight;
+        // A card far down a scrolling dashboard still needs a useful height.
+        const room = !this._config.height && top > height * .45 ? height : height - top;
+        this._box.style.setProperty('--room', Math.floor(room) + 'px');
+      });
+    });
+    if (window.ResizeObserver) {
+      this._panelObserver = new ResizeObserver(this._resize);
+      this._panelObserver.observe(this);
+      if (this.parentElement) this._panelObserver.observe(this.parentElement, { box: 'border-box' });
+    }
+    this._resize();
+    window.addEventListener('resize', this._resize, { passive: true });
+    window.visualViewport?.addEventListener('resize', this._resize);
+    window.visualViewport?.addEventListener('scroll', this._resize);
     const updateDay = () => {
       if (this._state && this._today !== today(this._hass)) this._draw();
     };
@@ -46,14 +72,21 @@ export class PicnicPantryCard extends PicnicBaseCard {
 
   disconnectedCallback() {
     clearInterval(this._dateTimer);
+    this._panelObserver?.disconnect();
+    window.removeEventListener('resize', this._resize);
+    window.visualViewport?.removeEventListener('resize', this._resize);
+    window.visualViewport?.removeEventListener('scroll', this._resize);
+    if (this._resizeFrame) { cancelAnimationFrame(this._resizeFrame); this._resizeFrame = 0; }
+    if (this._cancelScan) this.closeSheet();
     this._drag?.cancel();
     super.disconnectedCallback();
   }
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}${INTERIOR_CSS}${SCAN_CSS}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">${icon('fridge')}<span class="title" id="title"></span>
+          <button class="iconbtn" id="home">${icon('cube')}</button>
           <button class="iconbtn" id="scan" hidden>${icon('camera')}</button><button class="iconbtn" id="add">${icon('add')}</button></div>
         <div class="filters" id="filters"></div>
         <div class="body" id="body"></div>
@@ -70,9 +103,14 @@ export class PicnicPantryCard extends PicnicBaseCard {
     this._room = null;
     this._lowOnly = this._dueOnly = false;
     this._busy = new Set();
+    $('home').onclick = () => showStores(this, { select: true });
     $('cart').addEventListener('click', () => this.showCart());
     $('add').addEventListener('click', () => this._addSheet());
-    $('scan').addEventListener('click', () => this._scanSheet());
+    $('scan').addEventListener('click', () => scanSheet(this, this._room || this._locations()[0]?.name || ''));
+    $('body').addEventListener('click', (e) => {
+      const area = e.target.closest('[data-scan-place]')?.closest('.comp');
+      if (area) scanSheet(this, area.dataset.loc, area.dataset.comp);
+    });
     $('bin').addEventListener('click', () => this.toast(this.t('bin_hint')));
     $('help').addEventListener('click', () => this.sheet(`<h3>${esc(this.t('how_to'))}</h3>
       <p>${esc(this.t(this._config.wish_mode ? 'pantry_wish_hint' : 'drag_hint'))}</p>
@@ -131,11 +169,14 @@ export class PicnicPantryCard extends PicnicBaseCard {
     if (!this._box || !this._hass) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box.style.height = this._config.height || 'clamp(520px, 85dvh, 880px)';
+    this._box.classList.toggle('panel', !this._config.height || /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height));
+    this._box.classList.toggle('motion', this._config.animations !== false);
+    this._resize?.();
     this._box.classList.toggle('wish', !!this._config.wish_mode);
     $('title').textContent = this._config.title || this.t('pantry');
     $('binlabel').textContent = this.t('bin');
     $('help').querySelector('span').textContent = this.t('how_to');
-    for (const [id, key] of Object.entries({ bin: 'bin', help: 'how_to', add: 'add_item', scan: 'scan_title', cart: 'cart' })) {
+    for (const [id, key] of Object.entries({ bin: 'bin', help: 'how_to', add: 'add_item', scan: 'scan_title', home: 'stock_map', cart: 'cart' })) {
       $(id).title = this.t(key);
       $(id).setAttribute('aria-label', this.t(key));
     }
@@ -155,17 +196,14 @@ export class PicnicPantryCard extends PicnicBaseCard {
     if (!this._box || !this._state || !this._hass) return;
     if (this._drag?.down) { this._redrawAfterDrag = true; return; }
     this._redrawAfterDrag = false;
-    this.shadowRoot.getElementById('scan').hidden = !this._state.can_scan;
+    if (this._cancelScan && !this._state.can_scan && this.shadowRoot.getElementById('f-loc')) this.closeSheet();
+    this.shadowRoot.getElementById('scan').hidden = !this._state.can_scan && !configuredCamera(this._config);
     drawPantry(this);
   }
 
   _locations() {
     const st = this._state || {};
-    const known = (st.locations || []).map((l) => ({ ...l }));
-    for (const it of st.pantry || []) {
-      if (it.location && !known.some((l) => l.name === it.location)) known.push({ name: it.location, compartments: [] });
-    }
-    if (!known.length || (!st.locations?.length && st.pantry?.some((i) => !i.location))) known.push({ name: '', compartments: [] });
+    const known = allPlaces(st);
     const wanted = [...(this._config.locations || []), ...(this._config.location ? [this._config.location] : [])];
     return wanted.length ? known.filter((l) => wanted.includes(l.name)) : known;
   }
@@ -176,6 +214,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
   }
 
   sheet(html, onReady) {
+    if (this._cancelScan) this.closeSheet();
     this._origin = this.shadowRoot.activeElement;
     super.sheet(html, onReady);
     const panel = this.shadowRoot.querySelector('.sheet-in');
@@ -186,6 +225,8 @@ export class PicnicPantryCard extends PicnicBaseCard {
   }
 
   closeSheet() {
+    this._cancelScan?.();
+    this._cancelScan = null;
     super.closeSheet();
     this.shadowRoot.querySelectorAll('.head,.filters,.body,.dock').forEach((el) => { el.inert = false; });
     const uid = this._origin?.dataset?.uid;
@@ -233,6 +274,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
       return;
     }
     const scope = this._scope;
+    if (!await this.confirmExtra(item, consume ? item.uid : null) || scope !== this._scope) return;
     const result = await this.run(this._hub.call('pantry/reorder', { uid: item.uid, ...(consume ? { consume: true } : {}) }));
     if (scope !== this._scope) return;
     const message = this.t('added', { name: item.name });
@@ -266,7 +308,7 @@ export class PicnicPantryCard extends PicnicBaseCard {
     });
   }
 
-  _placeFields(selLoc, selComp) {
+  _placeFields(selLoc, selComp, empty = '–') {
     const locations = [...(this._state?.locations || [])];
     // Preserve legacy locations and compartments when changing just a quantity.
     if (selLoc && !locations.some((l) => l.name === selLoc)) locations.push({ name: selLoc, compartments: [] });
@@ -274,14 +316,14 @@ export class PicnicPantryCard extends PicnicBaseCard {
     if (selComp && !comps.includes(selComp)) comps.push(selComp);
     return `<div class="two">
       <label class="field">${esc(this.t('place'))}<select id="f-loc">${locations.map((l) => `<option${l.name === selLoc ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
-      <label class="field">${esc(this.t('compartment'))}<select id="f-comp"><option value="">–</option>${comps.map((c) => `<option${c === selComp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>`;
+      <label class="field">${esc(this.t('compartment'))}<select id="f-comp"><option value="">${esc(empty)}</option>${comps.map((c) => `<option${c === selComp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>`;
   }
 
-  _wirePlace(root) {
+  _wirePlace(root, empty = '–') {
     const loc = root.querySelector('#f-loc'); const comp = root.querySelector('#f-comp');
     loc.addEventListener('change', () => {
       const l = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
-      comp.innerHTML = `<option value="">–</option>${l.compartments.map((c) => `<option>${esc(c)}</option>`).join('')}`;
+      comp.innerHTML = `<option value="">${esc(empty)}</option>${l.compartments.map((c) => `<option>${esc(c)}</option>`).join('')}`;
     });
     return () => ({ location: loc.value || null, compartment: comp.value || null });
   }
@@ -390,42 +432,6 @@ export class PicnicPantryCard extends PicnicBaseCard {
         }
       });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) root.querySelector('#a-save').click(); });
-    });
-  }
-
-  _scanSheet() {
-    const loc = this._room || this._locations()[0]?.name || '';
-    this.sheet(`<h3>📷 ${esc(this.t('scan_title'))}</h3><p class="muted">${esc(this.t('scan_hint'))}</p>
-      ${this._placeFields(loc, '')}
-      <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t('scan_replace'))}</label>
-      <div class="row"><label class="btn primary">📷 ${esc(this.t('photo'))}<input type="file" id="s-file" accept="image/*" capture="environment" hidden></label></div>`, (root) => {
-      const place = this._wirePlace(root);
-      root.querySelector('#s-file').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const scope = this._scope;
-        const where = place(); const replace = root.querySelector('#s-replace').checked;
-        this.closeSheet();
-        this.toast(this.t('scanning'));
-        try {
-          const body = await shrinkPhoto(file);
-          if (scope !== this._scope) return;
-          const resp = await this._hass.fetchWithAuth('/api/picnic_market/photo', { method: 'POST', body });
-          if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
-          const photo = await resp.json();
-          if (scope !== this._scope) return;
-          const result = await this._hass.callWS({
-            type: 'call_service', domain: 'picnic_market', service: 'pantry_scan', return_response: true,
-            service_data: { ...(this._config.entry_id ? { config_entry_id: this._config.entry_id } : {}), photo: { media_content_id: photo.media_content_id, media_content_type: photo.media_content_type }, replace,
-              ...(where.location ? { location: where.location } : {}), ...(where.compartment ? { compartment: where.compartment } : {}) },
-          });
-          if (scope !== this._scope) return;
-          this.toast(this.t('scan_done', { n: (result?.response?.found || []).length }));
-        } catch (err) {
-          if (scope !== this._scope) return;
-          this.toast(this.t('failed', { error: err?.message || err }), { error: true });
-        }
-      });
     });
   }
 }

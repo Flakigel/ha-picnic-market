@@ -90,7 +90,22 @@ const mouseDrag = async (page, from, to) => {
   await market.locator('#next').click(); await page.waitForTimeout(900);
   ok(await market.locator('.cart-row').count() >= 3, 'market: the route ends with the cart at the checkout');
   await market.locator('.sheet-x').click();
-  await market.locator('[data-dept="dairy"]').click();
+  // Closing the sheet may leave the cursor right on the lower edge of the
+  // dairy counter. Keep its hit box fixed throughout the hover animation.
+  const dairyTile = market.locator('[data-dept="dairy"]');
+  await page.mouse.move(0, 0);
+  const tileBox = await dairyTile.boundingBox();
+  await page.mouse.move(tileBox.x + tileBox.width / 2, tileBox.y + tileBox.height - 1);
+  const stationary = await dairyTile.evaluate(async (el) => {
+    const top = el.getBoundingClientRect().top;
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame);
+      if (Math.abs(el.getBoundingClientRect().top - top) > 0.1) return false;
+    }
+    return el.matches(':hover');
+  });
+  ok(stationary, 'market: the dairy counter stays under the cursor after closing the cart');
+  await dairyTile.click();
   await page.waitForTimeout(1200);
   ok(await market.locator('.board').count() >= 4, 'market: dairy aisle has shelves');
   ok(await market.locator('.board .p:not(.placeholder)').count() > 2, 'market: shelves are filled from the search');

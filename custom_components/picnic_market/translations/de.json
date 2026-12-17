@@ -100,8 +100,26 @@
     "invalid_pantry_item": {
       "message": "Dieser Vorratseintrag enthält ungültige Daten."
     },
+    "invalid_stock_target": {
+      "message": "Prüfe den Artikel und gib eine ganze Zahl von 1 bis 999 ein. Mit 0 entfernst du einen vorhandenen Mindestbestand."
+    },
+    "stock_target_conflict": {
+      "message": "Dieser Mindestbestand existiert bereits, wurde geändert oder entfernt. Prüfe den aktuellen Wert und versuche es erneut."
+    },
+    "stock_target_cart_conflict": {
+      "message": "Die Fehlmenge ließ sich nicht bestätigen. Prüfe Vorrat, Mindestbestand und Warenkorb vor dem nächsten Versuch."
+    },
     "pantry_restore_conflict": {
       "message": "Diesen Vorratseintrag gibt es bereits. Der aktuelle Bestand bleibt erhalten."
+    },
+    "pantry_scan_photo": {
+      "message": "Wähle ein Foto, das über diese Vorratskarte hochgeladen wurde."
+    },
+    "pantry_scan_expired": {
+      "message": "Die Vorschau ist nicht mehr verfügbar. Werte das Foto erneut aus."
+    },
+    "pantry_scan_selection": {
+      "message": "Wähle mindestens einen Artikel. Zum Leermarkieren fehlender Artikel ist die vollständige Liste nötig."
     },
     "pantry_scan_invalid": {
       "message": "Die Fotoauswertung ergab keine vollständige, gültige Artikelliste. Der Bestand bleibt unverändert. Versuche ein deutlicheres Foto."

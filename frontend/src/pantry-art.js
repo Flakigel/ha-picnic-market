@@ -42,6 +42,63 @@ const tub = (top, side, badge, picture) => [
   e(30,40,12,10,white),picture,
 ].join('');
 
+// Reuse the fruit and vegetable shapes at label scale on jars, tins and juice.
+const apple = [
+  p('M0-12C-14-23-24-9-18 6Q-10 23 0 17Q12 23 18 5C25-11 13-21 0-12Z',wine,'#8e2427'),
+  p('M0-12C-12-21-22-9-17 5Q-11 19 0 14Q12 16 15 0Q17-17 0-12Z',scarlet),
+  p('M0-11Q-2-26 16-23Q13-13 0-11Z',lime,pine),
+  l('M0-10Q-1-18-6-21','#643120',3),l('M-13-3Q-12-9-7-10','#ffb695',3.3),
+].join('');
+const spice = (powder, lid, art) => [
+  r(15,9,34,50,8,'#7494a1'),r(16,10,32,47,7,'#e1f3f5'),
+  r(18,18,28,37,5,powder),e(32,19,14,2.4,powder),e(32,19,14,2.4,'#ffffff3b'),
+  p('M38 16H46V50Q46 56 37 55Z','#220e1235'),
+  ...[[24,22],[29,24],[37,21],[42,23],[26,50],[34,52],[41,49]].map(([x,y])=>c(x,y,1.3,'#2f1e1659')),
+  r(15,7,34,10,2.5,lid),e(32,7,17,3,lid),e(32,6.6,15,2,'#ffffff47'),
+  l('M20 11V14M24 11V14M28 11V14M32 11V14M36 11V14M40 11V14M44 11V14','#fff5',1.8),
+  p('M17 25Q32 29 47 25V45Q32 49 17 45Z',cream),c(32,36,11,lid),c(32,36,9.5,white),
+  art,l('M19 18V23M20 47V51','#ffffffbf',2.4),
+].join('');
+const mound = (color) => p('M23 41L30 31Q32 28 34 31L41 41Z',color,'#9f5a1a')+
+  l('M28 38L32 32',cream,2.5)+c(35,38,1.5,'#8b411e');
+const chili = p('M25 42Q32 39 33 32Q39 28 40 34Q38 41 25 42Z',scarlet,wine)+
+  l('M35 32Q36 28 40 29',pine,2.6)+l('M30 40L35 36','#ffad75',1.5);
+const tin = (label, art) => [
+  p('M10 13H54V52C54 61 10 61 10 52Z','#7c9daa','#526b79'),
+  p('M11 14H53V51C53 58 11 58 11 51Z',label),
+  p('M11 23Q32 29 53 23V45Q32 51 11 45Z',cream),
+  p('M42 13H53V54L42 57Z','#17243847'),l('M15 19V48','#ffffff78',3),
+  l('M11 51C11 58 53 58 53 51','#eafaff',2.3),c(32,36,14,white),art,
+  e(32,13,23,6.8,'#526978'),e(32,12,23,6.5,'#e4f0ef'),e(32,12,20,5,'#879fa8'),
+  e(32,12.5,18,3.8,'#bfd0d3'),e(36,12,6,2.7,'#617986'),e(36,11,6,2.3,white),e(36,11,3,1.3,'#809898'),
+].join('');
+const corn = g('rotate(22 32 36)',[
+  r(26,24,12,23,6,amber),
+  ...[28,32,36,40].map(y=>c(29.5,y,2.3,'#ffe878')+c(34.5,y,2.2,gold)),
+  p('M32 49Q22 45 21 32Q32 37 32 49Z',green)+p('M31 49Q29 37 43 31Q44 43 31 49Z',lime,pine),
+].join(''));
+const beans = [[26,31,-36],[38,34,43],[29,42,18]].map(([x,y,a])=>at(x,y,a,.9,
+  p('M-7 0C-7-8 7-8 7 0Q7 7 0 3Q-6 7-7 0Z','#bd4131','#80202b')+l('M-4-1Q-3-4 1-3','#ff9e7d'))).join('');
+const drink = (juice) => [
+  p('M24 10H40V17C40 22 48 22 48 32V54C48 62 16 62 16 54V32C16 22 24 22 24 17Z',juice?'#d57f1e':'#4186b3',juice?'#9e521c':navy),
+  p('M25 11H37V18C37 23 43 24 43 31V55Q20 59 18 53V31C18 23 25 23 25 18Z',juice?'#ffc039':'#7ddcff'),
+  cap(juice?pine:blue,juice?lime:ice),l('M26 17Q26 21 21 26M21 51V54','#ffffffaf',2.8),
+  p('M17 29Q32 33 47 29V49Q32 53 17 49Z',juice?cream:white),
+  juice ? at(32,40,0,.54,apple) : [
+    p('M17 42Q24 35 33 40Q41 44 47 37V48Q32 52 17 48Z',blue),
+    l('M18 45Q27 40 34 44T46 43','#6bd5f7',2),c(29,35,3.2,'#4fc4f2'),c(37,36,1.7,blue),
+    c(35,24,2.1,white),c(40,28,1.3,white),c(30,20,1.2,white),
+  ].join(''),
+].join('');
+
+// Prefer an explicit package or spice name over the fresh pepper and tomato.
+const prepared = [
+  [/\b(?:paprika[ ,()-]*(?:pulver|edelsuss|edelsuess|rosenscharf|gerauchert|gemahlen)|geraucherte paprika|smoked paprika|paprika powder)\b/,
+    spice('#df4922',scarlet,mound(scarlet))],
+  [/\b(?:dosentomaten|tomaten(?:stucke|[ ,()-]+(?:(?:aus der|in der|in) )?(?:dose|konserve|stuckig|gehackt|geschalt))|(?:dose|konserve|stuckige|gehackte|geschalte) tomaten|canned tomatoes)\b/,
+    tin(scarlet,at(32,36,0,.92,tomato))],
+];
+
 const products = [
   [/ketchup|catsup/, sauce(false)],
   [/senf|mustard/, sauce(true)],
@@ -168,9 +225,56 @@ const products = [
   ].join('')],
 ];
 
+// Match whole words here, after named dishes and existing products such as curry ketchup.
+const pantryGoods = [
+  [/\b(?:salz|speisesalz|jodsalz|meersalz|steinsalz|tafelsalz|krautersalz|salt)\b/, spice('#ecfaff',blue,
+    p('M24 40L29 32 34 39 37 35 40 41H24Z',ice,navy)+c(35,31,1.8,blue))],
+  [/\b(?:pfeffer(?:korner)?|peppercorns?|black pepper)\b/, spice('#594738','#293946',
+    [[28,34],[36,33],[33,40]].map(([x,y])=>c(x,y,3.8,'#3b2b26')+c(x-1,y-1,1.4,'#a78e74')).join(''))],
+  [/\b(?:curry(?:pulver| powder)?|madrascurry)\b/, spice('#cf7718','#975320',mound(amber))],
+  [/\b(?:kurkuma(?:pulver)?|turmeric)\b/, spice(gold,'#d46816',mound(gold))],
+  [/\b(?:chill?i(?:pulver|flocken|schoten| powder| flakes)?|cayennepfeffer)\b(?![ -]+con carne)/, spice('#b42a1d',wine,chili)],
+  [/\boregano\b(?![ ,()-]+frisch)/, spice('#789337',pine,at(32,41,-10,.68,leaves))],
+  [/\bbasilikum\b(?![ ,()-]+frisch)|\bdried basil\b/, spice(green,'#396b21',at(32,40,20,.62,leaves)+at(31,35,-20,.46,leaves))],
+  [/\b(?:dosen(?:zucker)?mais|zuckermais|mais|canned corn|sweetcorn)\b/, tin(green,corn)],
+  [/^bohnen$|\b(?:dosenbohnen|dosenkidneybohnen|kidneybohnen|kidney beans|baked beans|canned beans|bohnen[ ,()-]+(?:(?:aus der|in der|in) )?(?:dose|konserve))\b|\b(?:dose|konserve)\s+(?:(?:rote|schwarze|weisse)\s+)?bohnen\b/, tin(wine,beans)],
+  [/\b(?:[a-z]*(?:konfiture|marmelade)|fruchtaufstrich|jam|marmalade)\b/, [
+    r(10,16,44,43,9,'#77404d'),r(12,16,40,41,8,'#b82249'),r(14,18,28,37,7,'#e53756'),
+    p('M11 26Q32 29 53 26V47Q32 51 11 47Z',cream),e(32,38,15,12,white),
+    p('M32 34C17 24 21 42 32 47C43 42 47 24 32 34Z',scarlet,wine),
+    at(32,34,0,.7,leaves),l('M26 36V37M32 41V42M37 36V37',cream,1.7),
+    p('M13 11H51L57 23Q52 26 47 22Q39 28 32 22Q24 28 17 22Q10 26 7 23Z',cream,wine),
+    r(10,8,44,10,3,scarlet),e(32,9,22,4,'#ff7461'),
+    ...[14,24,34,44].map(x=>r(x,12,5,5,0,white)+r(x+4,18,5,5,0,'#ff9b8e')),
+    l('M15 28V46','#ffffff99',2.7),
+  ].join('')],
+  [/\b(?:mineralwasser|sprudelwasser|tafelwasser|wasser|sprudel|(?:mineral |sparkling )?water)\b/, drink(false)],
+  [/\b(?:apfel[ -]?(?:direkt)?saft|apple juice)\b/, drink(true)],
+  [/\b(?:apfel|aepfel|apples?)\b(?![ -]+(?:saft|mus|kuchen|chips|essig|juice|pie|sauce))/, at(32,35,-8,1.23,apple)],
+  [/\b(?:bananen?|bananas?)\b/, [
+    p('M34 14Q40 35 13 44Q4 47 8 37Q27 29 28 14Z',gold,'#b66813',1.8),
+    p('M39 14C51 32 39 55 14 54L8 48Q40 39 33 15Z','#ffe84d','#af641b',1.8),
+    p('M43 14C65 32 48 62 21 58L17 53Q47 44 38 16Z',gold,'#bf6810',1.8),
+    p('M43 15C59 35 41 53 21 55Q50 42 39 15Z','#fff271'),
+    l('M23 45Q36 39 36 26M15 37Q24 33 27 27',cream,2.6),
+    p('M27 17L31 5 38 6 44 17Z',lime,'#7c7723'),l('M31 6L37 7M7 38V42M10 49L13 52M19 54L21 57','#74441e',3.4),
+  ].join('')],
+  [/\b(?:orangen?|apfelsinen?)\b(?![ -]+(?:saft|juice))/, [
+    c(26,32,22,'#cd6018'),c(25,31,20.5,'#ff961c'),c(22,28,16,'#ffb524'),
+    l('M12 29Q13 23 18 20','#fff2ab',3.5),at(27,14,8,1.18,leaves),
+    c(44,42,17,amber),c(44,42,15,cream),c(44,42,13,'#ff9c12'),
+    ...[0,45,90,135].map(a=>g('rotate('+a+' 44 42)',l('M44 28V56',cream,1.8))),
+    c(44,42,2.5,cream),
+  ].join('')],
+];
+
 export function pantryArt(name) {
   const key = String(name ?? '').normalize('NFC').toLowerCase();
-  const match = products.find(([pattern]) => pattern.test(key));
+  // Fold accents for the new whole-word rules so that Äpfel starts on a word boundary.
+  const folded = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+  const match = prepared.find(([pattern]) => pattern.test(folded))
+    || products.find(([pattern]) => pattern.test(key))
+    || pantryGoods.find(([pattern]) => pattern.test(folded));
   if (!match) return '';
   return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="56.5" rx="23" ry="4.5" fill="#133c35" opacity=".17"/>${match[1]}</svg>`;
 }

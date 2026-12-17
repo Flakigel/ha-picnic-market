@@ -1,6 +1,7 @@
 // Market card, part 3: shelves drawn row by row. A shelf never holds more than a few filled rows;
 // the rest fill when they come into sight and empty again when they leave it.
 // The methods are mixed into PicnicMarketCard (see market-card.js); `this` is the card.
+import { stockBadge } from './stock-room.js';
 import { esc } from './shared.js';
 import { placeholderTiles, tileHtml } from './styles.js';
 
@@ -23,7 +24,7 @@ export class MarketRows {
     const favs = this._favs();
     const hearts = !this._config.wish_mode && !b.plain;
     const tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
-      p, i: from + k, list: key, money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
+      p, i: from + k, list: key, stock: stockBadge(this, p), money: (v) => this.money(v), staple: b.staple || staples.has(p.id),
       fav: hearts ? !!(p.pinned || favs.has(p.id)) : undefined, favLabel: this.t('favourite'),
     })).join('');
     if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];

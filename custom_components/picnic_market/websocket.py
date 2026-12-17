@@ -13,13 +13,16 @@ import hashlib
 import json
 from typing import Any
 
+from homeassistant.auth.models import User
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.event import TrackStates, async_track_state_change_filtered
 import voluptuous as vol
 
-from .const import CATALOG_PAGE, DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
+from .const import CATALOG_PAGE, CONF_AI_TASK_ENTITY, DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
 from .services import get_market, pantry_quantity
 
 _ENTRY = {vol.Optional("entry_id"): str}
@@ -49,6 +52,8 @@ def _command(schema: dict[Any, Any]) -> Callable[[Handler], Callable[..., Any]]:
         async def wrapper(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
             try:
                 result = await func(hass, connection, msg)
+            except Unauthorized:
+                raise  # Let Home Assistant return its standard unauthorized response.
             except HomeAssistantError as err:
                 connection.send_error(msg["id"], "picnic_market_error", str(err))
                 return
@@ -57,6 +62,14 @@ def _command(schema: dict[Any, Any]) -> Callable[[Handler], Callable[..., Any]]:
         return wrapper
 
     return decorator
+
+
+def _can_edit_targets(hass: HomeAssistant, user: User, entry_id: str) -> bool:
+    """Use control permission on this account's pantry, including renamed entities."""
+    if user.is_admin:
+        return True
+    pantry = er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry_id}_pantry")
+    return pantry is not None and user.permissions.check_entity(pantry, POLICY_CONTROL)
 
 
 @callback
@@ -74,12 +87,15 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_cart_remove,
         ws_exclude,
         ws_pin,
+        ws_stock_target_set,
         ws_pantry_add,
         ws_pantry_update,
         ws_pantry_remove,
         ws_pantry_restore,
         ws_pantry_reorder,
         ws_pantry_undo_reorder,
+        ws_pantry_scan_preview,
+        ws_pantry_scan_apply,
         ws_wish_add,
         ws_wish_remove,
         ws_wish_accept,
@@ -114,10 +130,24 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
 
     tracker = DeltaTracker(msg.get("known") or {}) if msg["delta"] else None
+    can_scan = False
+
+    @callback
+    def scan_changed(_event: Event) -> None:
+        # Ignore normal changes to the task's last-used timestamp.
+        if market.can_scan != can_scan:
+            send()
+
+    ai = async_track_state_change_filtered(hass, TrackStates(False, set(), set()), scan_changed)
 
     @callback
     def send() -> None:
+        nonlocal can_scan
+        entity_id = market.options.get(CONF_AI_TASK_ENTITY)
+        ai.async_update_listeners(TrackStates(False, {entity_id} if entity_id else set(), set()))
         snapshot = market.snapshot()
+        snapshot["stock_targets_read_only"] = not _can_edit_targets(hass, connection.user, market.entry.entry_id)
+        can_scan = snapshot["can_scan"]
         if tracker is None:
             connection.send_message(websocket_api.event_message(msg["id"], snapshot))
             return
@@ -125,7 +155,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         if update is not None:
             connection.send_message(websocket_api.event_message(msg["id"], update))
 
-    unsubscribers = [market.async_add_listener(send)]
+    unsubscribers = [market.async_add_listener(send), ai.async_remove]
     picnic = market.picnic_entry
     coordinator = getattr(picnic, "runtime_data", None) if picnic else None
     if coordinator is not None and hasattr(coordinator, "async_add_listener"):
@@ -273,6 +303,12 @@ async def ws_catalog_offers(
     return get_market(hass, msg.get("entry_id")).catalog.offers()
 
 
+def _cart_count(value: Any) -> Any:
+    """Keep the original type for stricter stock target requests."""
+    vol.All(vol.Coerce(int), vol.Range(min=1, max=50))(value)
+    return value
+
+
 @_command(
     {
         vol.Required("type"): f"{DOMAIN}/cart/add",
@@ -280,15 +316,23 @@ async def ws_catalog_offers(
         vol.Optional("product_id"): cv.string,
         vol.Optional("name"): cv.string,
         vol.Optional("image"): vol.Any(None, cv.string),
-        vol.Optional("count", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        vol.Optional("count"): _cart_count,
         vol.Optional("remember_as"): cv.string,
+        vol.Optional("stock_target_uid"): str,
     }
 )
 async def ws_cart_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
-    return await get_market(hass, msg.get("entry_id")).async_add_to_cart(
+    market = get_market(hass, msg.get("entry_id"))
+    if "stock_target_uid" in msg:
+        if not _can_edit_targets(hass, connection.user, market.entry.entry_id):
+            raise Unauthorized
+        if "count" not in msg or any(key in msg for key in ("name", "remember_as", "image")):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="stock_target_cart_conflict")
+        return await market.async_add_stock_shortage(msg["stock_target_uid"], msg.get("product_id"), msg["count"])
+    return await market.async_add_to_cart(
         product_id=msg.get("product_id"),
         name=msg.get("name"),
-        count=msg["count"],
+        count=int(msg.get("count", 1)),
         remember_as=msg.get("remember_as"),
         image=msg.get("image"),
     )
@@ -380,6 +424,33 @@ async def ws_recipe_add(hass: HomeAssistant, connection: websocket_api.ActiveCon
     return await get_market(hass, msg.get("entry_id")).async_add_many(msg["names"])
 
 
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/stock_target/set",
+        **_ENTRY,
+        vol.Required("minimum"): int,
+        vol.Optional("expected"): int,
+        vol.Optional("uid"): str,
+        vol.Optional("name"): str,
+        vol.Optional("product_id"): str,
+    }
+)
+async def ws_stock_target_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    market = get_market(hass, msg.get("entry_id"))
+    if not _can_edit_targets(hass, connection.user, market.entry.entry_id):
+        raise Unauthorized
+    target = market.set_stock_target(
+        msg["minimum"],
+        uid=msg.get("uid"),
+        name=msg.get("name"),
+        product_id=msg.get("product_id"),
+        expected=msg.get("expected"),
+    )
+    return {"target": target}
+
+
 @_command({vol.Required("type"): f"{DOMAIN}/pantry/add", **_ENTRY, **_PANTRY_VALUES})
 async def ws_pantry_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> Any:
     values = {k: v for k, v in msg.items() if k not in ("id", "type", "entry_id")}
@@ -426,3 +497,43 @@ async def ws_pantry_undo_reorder(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> Any:
     return await get_market(hass, msg.get("entry_id")).async_undo_pantry_reorder(msg["token"])
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/pantry/scan_preview",
+        **_ENTRY,
+        vol.Required("media_content_id"): str,
+        vol.Required("media_content_type"): str,
+        vol.Required("location"): str,
+        vol.Optional("compartment"): vol.Any(None, str),
+        vol.Optional("replace", default=False): bool,
+    }
+)
+async def ws_pantry_scan_preview(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_scan_preview(
+        connection.user.id,
+        msg["media_content_id"],
+        msg["media_content_type"],
+        msg["location"],
+        msg.get("compartment"),
+        msg["replace"],
+    )
+
+
+@_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/pantry/scan_apply",
+        **_ENTRY,
+        vol.Required("token"): str,
+        vol.Optional("selected"): vol.All([int], vol.Length(min=1)),
+    }
+)
+async def ws_pantry_scan_apply(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return get_market(hass, msg.get("entry_id")).pantry_scan_apply(
+        connection.user.id, msg["token"], msg.get("selected")
+    )

@@ -1,11 +1,22 @@
 // Search card: compact search with tabs for matching offers and staples.
 // Tap a product = into the cart; hold and drag also works. ✕ hides an offer or staple.
+import { setupStock, stockBadge, homeSearch, STOCK_CSS } from './stock-room.js';
 import { DragController, flyTo } from './drag.js';
 import { PicnicBaseCard, esc } from './shared.js';
 import { BASE_CSS, placeholderTiles, tileHtml } from './styles.js';
 
 const CSS = `
-  .box { min-height:320px; }
+  .box { min-height:320px; container-type:inline-size; }
+  .cart-name { overflow-wrap:anywhere; }
+  .cart-list { clear:both; }
+  @container (max-width:440px) {
+    .sheet-in { padding-inline:12px; }
+    .cart-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:5px 8px; }
+    .cart-row img, .cart-row .cart-ph { grid-row:1 / 3; }
+    .cart-name { grid-column:2 / -1; }
+    .cart-price { justify-self:end; }
+    .stepper { gap:3px; }
+  }
   .tabs { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
   .tab { border:none; border-radius:999px; padding:7px 14px; cursor:pointer; background:rgba(0,0,0,.07); font-weight:600; }
   .tab.on { background:var(--primary-color,#03a9f4); color:#fff; }
@@ -23,7 +34,7 @@ export class PicnicSearchCard extends PicnicBaseCard {
   getGridOptions() { return { columns: 'full', rows: 'auto', min_rows: 4 }; }
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head"><span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form></div>
@@ -35,6 +46,10 @@ export class PicnicSearchCard extends PicnicBaseCard {
       </div></ha-card>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this._box = $('box');
+    setupStock(this, (el) => this._list()[+el.dataset.i]);
+    this.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !$('sheet').hidden) { event.stopPropagation(); this.closeSheet(); }
+    });
     this._tab = null;
     this._results = null;
     $('form').addEventListener('submit', (e) => { e.preventDefault(); this._search($('q').value.trim()); $('q').blur(); });
@@ -50,7 +65,7 @@ export class PicnicSearchCard extends PicnicBaseCard {
       item: (el) => this._list()[+el.dataset.i],
       visual: (p) => ({ image: p.image }),
       targets: () => [{ el: $('cart'), id: 'cart', margin: 36 }],
-      onTap: (p, el) => { flyTo(this._box, el, $('cart'), p.image); this.addToCart(p, el).catch(() => {}); },
+      onTap: (p, el) => this.addToCart(p, el, () => flyTo(this._box, el, $('cart'), p.image)).catch(() => {}),
       onDrop: (p, el) => this.addToCart(p, el).catch(() => {}),
     });
   }
@@ -120,9 +135,10 @@ export class PicnicSearchCard extends PicnicBaseCard {
     else {
       const removable = this._tab !== 'search';
       const staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
-      html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money, removable, staple: staples.has(p.id), hideLabel: this.t('hide') })).join('')}</div>`;
+      html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money, stock: stockBadge(this, p), removable, staple: staples.has(p.id), hideLabel: this.t('hide') })).join('')}</div>`;
     }
     if (this._tab === 'offers' && st.offers_failed) html = `<div class="notice" role="status">${esc(this.t('personal_offers_stale'))}</div>${html}`;
+    if (this._tab === 'search' && this._term) html = homeSearch(this, this._term) + html;
     $('body').innerHTML = html;
   }
 }

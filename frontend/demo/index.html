@@ -35,7 +35,7 @@ const CATALOG = [
   P('s1024', 'Hähnchenbrust', 5.49, '🍗', '400 g'), P('s1025', 'Salami', 1.89, '🌭', '100 g'), P('s1026', 'Toilettenpapier', 3.99, '🧻', '8 Rollen'),
 ];
 const state = {
-  country: 'de', can_scan: true, excluded: [],
+  country: 'de', can_scan: true, excluded: [], stock_targets: [],
   cart: { count: 4, total: 5.06, available: true, lines: [
     { id: 's1001', name: 'Frische Vollmilch 3,5 %', unit: '1 l', count: 2, price: 2.38, image: img('🥛') },
     { id: 's1008', name: 'Bananen', unit: '1 kg', count: 1, price: 1.69, image: img('🍌') },
@@ -62,20 +62,147 @@ add('Milch', 0, 3, { qty: 2, product_id: 's1001' }); add('Senf', 0, 4); add('Ket
 add('Pizza', 1, 0, { qty: 2 }); add('Eis', 1, 0); add('Lachs', 1, 1); add('Spaghetti', 2, 0, { qty: 3 }); add('Reis', 2, 0); add('Kaffee', 2, 1, { status: 'low' });
 add('Schokolade', 2, 1, { qty: 2 });
 
+// Alternate multi-room fixture. No personal inventory or live camera data.
+if (params.has('home')) {
+  state.pantry.length = 0;
+  L.splice(0, L.length,
+    { name: 'Siemens', compartments: ['Fach 1', 'Fach 2', 'Fach 3', 'Fach 4', 'Schublade oben', 'Schublade unten', 'Tür oben', 'Tür Mitte', 'Tür unten'] },
+    { name: 'Kühlschrank 2', compartments: ['Fach 1', 'Fach 2', 'Fach 3', 'ZeroZone', 'Gemüsefach', 'Tür'] },
+    { name: 'Obst & Co', compartments: ['Obstschale', 'Arbeitsplatte'] },
+    { name: 'Vorratsschrank', compartments: ['Reihe 1 links', 'Reihe 1 rechts', 'Reihe 2 links', 'Reihe 2 rechts', 'Reihe 3 links', 'Reihe 3 rechts'] },
+    { name: 'Kellerregal', compartments: ['Boden 1 links', 'Boden 1 rechts', 'Boden 2 links', 'Boden 2 rechts', 'Boden 3'] },
+    { name: 'Gewürzregal', compartments: ['oben', 'unten'] });
+  const put = (l, c, items) => items.forEach(([name, qty = 1, product_id, days, status]) =>
+    add(name, l, c, { qty, product_id, best_before: days == null ? null : demoDay(days), status: status || (qty ? 'ok' : 'empty') }));
+  put(0, 0, [['Joghurt', 4, 's1003', 2], ['Butter', 1, 's1004', 9, 'low'], ['Frischkäse']]);
+  put(0, 1, [['Gouda', 1, 's1006', 8], ['Salami', 1, 's1025', 1]]);
+  put(0, 2, [['Mozzarella', 1, 's1007', 4]]);
+  put(0, 3, [['Lachs', 1, 's1023', 2]]);
+  put(0, 4, [['Gurke', 1, 's1011'], ['Paprika', 3, 's1012']]);
+  put(0, 5, [['Tomaten', 0, 's1010']]);
+  put(0, 6, [['Eier', 6]]);
+  put(0, 7, [['Senf'], ['Ketchup']]);
+  put(0, 8, [['Milch', 2, 's1001', 3]]);
+  put(1, 0, [['Gouda', 2, 's1006', 14], ['Butter', 2, 's1004', 20], ['Joghurt', 3, 's1003', 10]]);
+  put(1, 1, [['Milch', 1, 's1001', 9], ['Haferdrink', 1, 's1002']]);
+  put(1, 2, [['Salami', 1, 's1025'], ['Eier', 4]]);
+  put(1, 3, [['Lachs', 1, 's1023', 5]]);
+  put(1, 4, [['Gurke', 2, 's1011'], ['Möhren', 3, 's1013']]);
+  put(1, 5, [['Apfelsaft', 1, 's1021'], ['Mineralwasser', 2, 's1020']]);
+  put(2, 0, [['Äpfel', 5], ['Bananen', 3], ['Orangen', 4]]);
+  put(2, 1, [['Vollkornbrot', 1, 's1014']]);
+  put(3, 0, [['Spaghetti', 2, 's1015'], ['Reis', 1, 's1016']]);
+  put(3, 1, [['Kaffee', 1, 's1018', null, 'low'], ['Schokolade', 2, 's1019']]);
+  put(3, 2, [['Mais', 2], ['Bohnen', 2]]);
+  put(3, 3, [['Tomatensoße', 3, 's1017']]);
+  put(3, 4, [['Konfitüre', 2]]);
+  put(3, 5, [['Salz'], ['Senf']]);
+  put(4, 0, [['Dosentomaten', 5], ['Mais', 3], ['Bohnen', 4]]);
+  put(4, 1, [['Reis', 2, 's1016'], ['Spaghetti', 4, 's1015'], ['Kaffee', 2, 's1018']]);
+  put(4, 2, [['Konfitüre', 4], ['Tomatensoße', 2, 's1017']]);
+  put(4, 3, [['Apfelsaft', 6, 's1021'], ['Mineralwasser', 8, 's1020']]);
+  put(4, 4, [['Haferdrink', 3, 's1002']]);
+  put(5, 0, [['Salz'], ['Pfeffer'], ['Curry'], ['Kurkuma'], ['Chili'], ['Paprikapulver']]);
+  put(5, 1, [['Oregano'], ['Basilikum']]);
+  if (params.has('targets')) state.stock_targets = [
+    { uid: 'goal-milk', name: 'Milch', product_id: 's1001', minimum: 4 },
+    { uid: 'goal-pasta', name: 'Spaghetti', product_id: 's1015', minimum: 8 },
+    { uid: 'goal-coffee', name: 'Kaffee', product_id: 's1018', minimum: 2 },
+    { uid: 'goal-yogurt', name: 'Joghurt', product_id: 's1003', minimum: 9 },
+  ];
+}
+
 const subs = new Set();
 window.__calls = [];
 const push = () => { const snap = JSON.parse(JSON.stringify(state)); subs.forEach((cb) => cb(snap)); };
 const recount = () => { state.cart.count = state.cart.lines.reduce((a, l) => a + l.count, 0); state.cart.total = Math.round(state.cart.lines.reduce((a, l) => a + l.price, 0) * 100) / 100; };
-const cartAdd = (id, name) => {
-  const p = CATALOG.find((x) => x.id === id) || CATALOG.find((x) => x.name.toLowerCase().includes(String(name || '').toLowerCase())) || { id: id || 'sample-' + name, name, unit: '1 Stk.', price: 1.00, image: null };
+const cartAdd = (id, name, count = 1) => {
+  if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error('Invalid cart count');
+  const p = CATALOG.find((x) => x.id === id) || (!id && name && CATALOG.find((x) => x.name.toLowerCase().includes(name.toLowerCase())))
+    || { id: id || 'sample-' + name, name: name || id, unit: '1 Stk.', price: 1.00, image: null };
   const line = state.cart.lines.find((l) => l.id === p.id);
-  if (line) { line.count++; line.price = Math.round((line.price + (p.promo_price || p.price)) * 100) / 100; }
-  else state.cart.lines.push({ id: p.id, name: p.name, unit: p.unit, count: 1, price: p.promo_price || p.price, image: p.image });
+  const cents = Math.round((p.promo_price ?? p.price) * 100) * count;
+  if (line) { line.count += count; line.price = (Math.round(line.price * 100) + cents) / 100; }
+  else state.cart.lines.push({ id: p.id, name: p.name, unit: p.unit, count, price: cents / 100, image: p.image });
   recount();
   return p;
 };
 const undoPantry = new Map();
+// The preview camera and recognition are simulated, including the confirmation step.
+const demoCamera = params.has('camera');
+let review = null;
+function demoStill() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800; canvas.height = 440;
+  const ctx = canvas.getContext('2d');
+  const paint = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+  const wall = ctx.createLinearGradient(0, 0, 0, 440);
+  wall.addColorStop(0, '#f3ffff'); wall.addColorStop(1, '#7ba8bc');
+  paint(0, 0, 800, 440, wall);
+  paint(0, 364, 800, 14, '#d7fdff'); paint(0, 378, 800, 16, '#72b1d0');
+  ctx.shadowColor = '#1c4d6988'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 7;
+  for (const x of [68, 242]) {
+    paint(x, 101, 146, 260, '#ffffff'); paint(x + 24, 55, 98, 46, '#80bfe8');
+    paint(x + 24, 44, 98, 12, '#184366'); paint(x, 168, 146, 128, '#197ac4');
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 36px sans-serif'; ctx.fillText('Milch', x+25, 242);
+  }
+  paint(428, 247, 282, 112, '#ffc835'); paint(428, 224, 282, 28, '#fff0be');
+  ctx.fillStyle = '#154137'; ctx.font = 'bold 46px sans-serif'; ctx.fillText('Butter', 501, 317);
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(new Response(blob)), 'image/png'));
+}
+let targetNumber = 0;
 const handlers = {
+  'picnic_market/stock_target/set': ({ uid, name, product_id, minimum, expected }) => {
+    if (!Number.isInteger(minimum) || minimum < 0 || minimum > 999) throw new Error('Invalid minimum');
+    const targets = state.stock_targets;
+    if (uid !== undefined) {
+      if (name !== undefined || product_id !== undefined) throw new Error('Cannot change target product');
+      const current = targets.find((t) => t.uid === uid);
+      if (!current || (expected !== undefined && current.minimum !== expected)) throw new Error('Minimum changed');
+      if (minimum === 0) {
+        state.stock_targets = targets.filter((t) => t !== current);
+        return { target: null };
+      }
+      current.minimum = minimum;
+      return { target: current };
+    }
+    if ((expected !== undefined && expected !== 0) || !minimum || typeof name !== 'string' || !name.trim()) throw new Error('Invalid target');
+    if (product_id !== undefined && (typeof product_id !== 'string' || !/^s[0-9]{4,}$/.test(product_id))) throw new Error('Invalid product');
+    const id = product_id || null;
+    const label = name.normalize('NFC').trim().replace(/\s+/gu, ' ');
+    const key = label.toLowerCase();
+    if (targets.some((t) => id && t.product_id ? id === t.product_id : key === t.name.toLowerCase())) {
+      throw new Error('Target already exists');
+    }
+    const target = { uid: 'goal-' + (++targetNumber), name: label, product_id: id, minimum };
+    targets.push(target);
+    return { target };
+  },
+  'picnic_market/pantry/scan_preview': (m) => {
+    const found = [{ name: 'Milch', qty: 2, low: false }, { name: 'Butter', qty: 1, low: true }];
+    const marked_empty = m.replace ? state.pantry.filter((item) => item.location === m.location && item.compartment === m.compartment
+      && !found.some((f) => f.name === item.name)).map((item) => item.name) : [];
+    review = { ...m, found, marked_empty, token: 'demo-' + Date.now() };
+    return { found, marked_empty, token: review.token };
+  },
+  'picnic_market/pantry/scan_apply': (m) => {
+    if (!review || review.token !== m.token) throw new Error('Review expired');
+    const { location, compartment, found, marked_empty } = review;
+    review = null;
+    const picked = m.selected ? m.selected.map((n) => found[n]) : found;
+    for (const item of state.pantry) {
+      if (item.location === location && item.compartment === compartment && marked_empty.includes(item.name)) {
+        item.qty = 0; item.status = 'empty';
+      }
+    }
+    for (const entry of picked) {
+      const current = state.pantry.find((x) => x.name === entry.name && x.location === location && (!compartment || x.compartment === compartment));
+      const change = { qty: entry.qty, status: entry.low ? 'low' : 'ok' };
+      if (current) Object.assign(current, change);
+      else state.pantry.push({ name: entry.name, uid: 'demo-' + state.pantry.length, location, compartment, ...change });
+    }
+    return { found: picked, marked_empty };
+  },
   'picnic_market/search': ({ term, limit }) => {
     const words = term.toLowerCase().split(/\s+/);
     let hits = CATALOG.filter((p) => words.some((w) => p.name.toLowerCase().includes(w.slice(0, 5))));
@@ -116,7 +243,20 @@ const handlers = {
     for (let i = m.offset; i < Math.min(count, m.offset + m.limit); i++) { const p = CATALOG[(i + m.section * 5) % CATALOG.length]; products.push({ ...p, name: `${p.name} ${i + 1}` }); }
     return { products };
   },
-  'picnic_market/cart/add': (m) => { const p = cartAdd(m.product_id, m.name); return { product_id: p.id, name: p.name, cart: state.cart }; },
+  'picnic_market/cart/add': (m) => {
+    if (m.stock_target_uid) {
+      const goal = state.stock_targets.find((g) => g.uid === m.stock_target_uid);
+      const entries = state.pantry.filter((it) => it.product_id === m.product_id);
+      const qty = entries.reduce((sum,it) => sum + (it.status === 'empty' ? 0 : it.qty ?? 1),0);
+      const count = state.cart.lines.filter((l) => l.id === m.product_id).reduce((sum,l) => sum + l.count,0);
+      if (!goal || !goal.product_id || goal.product_id !== m.product_id || !state.cart.available ||
+          m.count !== Math.min(50,goal.minimum-qty-count) || (!count && entries.some((it) => it.status === 'ordered'))) {
+        throw { message:'Stock or cart changed' };
+      }
+    }
+    const p = cartAdd(m.product_id, m.name, m.count);
+    return { product_id: p.id, name: p.name, cart: state.cart };
+  },
   'picnic_market/cart/remove': (m) => {
     const line = state.cart.lines.find((l) => l.id === m.product_id);
     if (line) { const unit = line.price / line.count; line.count--; line.price = Math.round(unit * line.count * 100) / 100; if (!line.count) state.cart.lines = state.cart.lines.filter((l) => l !== line); }
@@ -168,9 +308,14 @@ const hass = {
       catch (e) { reject(e); }
     }, msg.type.endsWith('search') ? 120 : 60);
   }),
-  fetchWithAuth: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ media_content_id: 'media-source://x', media_content_type: 'image/jpeg' }) }),
+  fetchWithAuth: async (url) => {
+    if (url === '/api/camera_proxy/camera.fridge_test' && demoCamera) return demoStill();
+    if (url === '/api/picnic_market/photo') return Response.json({ media_content_id: 'media-source://demo/photo.jpg', media_content_type: 'image/jpeg' });
+    return new Response(null, { status: 404 });
+  },
 };
 if (params.has('dark')) document.body.classList.add('dark');
+if (demoCamera) hass.states['camera.fridge_test'] = { state: 'idle', attributes: { friendly_name: LANG === 'de' ? 'Kühlschrank · Testbild' : 'Fridge · Sample picture' } };
 window.__hass = hass;
 const cards = (params.get('cards') || 'market,search,pantry').split(',');
 const wrap = document.getElementById('wrap');
@@ -179,7 +324,7 @@ load.src = '../../custom_components/picnic_market/frontend/picnic-market.js';
 load.onload = () => {
   cards.forEach((c) => {
     const el = document.createElement(`picnic-${c}-card`);
-    el.setConfig(c === 'market' ? { ...(params.has('map') ? { start_in_3d: false } : {}), height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', wish_mode: params.has('wish'), ...(params.get('loc') ? { location: params.get('loc') } : {}) });
+    el.setConfig(c === 'market' ? { ...(params.has('map') ? { start_in_3d: false } : {}), height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { ...(demoCamera ? { camera_entity: 'camera.fridge_test' } : {}), height: params.get('ph') || '760px', wish_mode: params.has('wish'), ...(params.get('loc') ? { location: params.get('loc') } : {}) });
     el.id = c;
     wrap.appendChild(el);
     el.hass = hass;

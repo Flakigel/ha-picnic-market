@@ -1,8 +1,8 @@
 """Photo upload for the pantry scan – works for every logged-in user, not only admins.
 
 ``POST /api/picnic_market/photo`` with the image as body (JPEG, PNG or WebP, at most 8 MB).
-The file name is chosen by the server; photos live in ``<media>/picnic_market/`` and are
-deleted after 14 days.
+The server chooses the filename under ``<media>/picnic_market/``. Uploads remove
+older photos once they are more than 14 days old.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from http import HTTPStatus
 import logging
 from pathlib import Path
+import re
 import secrets
 import time
 
@@ -24,6 +25,20 @@ _LOGGER = logging.getLogger(__name__)
 MAX_BYTES = 8 * 1024 * 1024
 FOLDER = DOMAIN
 KEEP_DAYS = 14
+UPLOAD_PREFIX = f"media-source://media_source/local/{FOLDER}/"
+UPLOAD_NONCE_BYTES = 16
+_UPLOAD_NAME = re.compile(r"scan_[0-9]{8}-[0-9]{6}_([0-9a-f]+)\.(jpg|png|webp)")
+
+
+def is_uploaded_photo(media_id: str, media_type: str) -> bool:
+    """Only allow IDs in the exact format this endpoint emits, with a matching MIME type."""
+    if not media_id.startswith(UPLOAD_PREFIX):
+        return False
+    match = _UPLOAD_NAME.fullmatch(media_id[len(UPLOAD_PREFIX) :])
+    if not match or len(match[1]) != 2 * UPLOAD_NONCE_BYTES:
+        return False
+    extension = match[2]
+    return media_type == f"image/{'jpeg' if extension == 'jpg' else extension}"
 
 
 def detect_extension(head: bytes) -> str | None:
@@ -60,6 +75,10 @@ class PhotoUploadView(HomeAssistantView):
         self.hass = hass
 
     async def post(self, request: web.Request) -> web.Response:
+        # HA only resolves our media-source IDs against a configured "local" directory.
+        base = self.hass.config.media_dirs.get("local")
+        if not base:
+            return self.json_message("No local media directory configured", HTTPStatus.SERVICE_UNAVAILABLE)
         if request.content_length and request.content_length > MAX_BYTES:
             return self.json_message("Image too large (max. 8 MB)", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         data = bytearray()
@@ -70,13 +89,12 @@ class PhotoUploadView(HomeAssistantView):
         extension = detect_extension(bytes(data[:16]))
         if extension is None:
             return self.json_message("Only JPEG, PNG or WebP", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-        base = self.hass.config.media_dirs.get("local") or self.hass.config.path("media")
-        name = f"scan_{time.strftime('%Y%m%d-%H%M%S')}_{secrets.token_hex(3)}.{extension}"
+        name = f"scan_{time.strftime('%Y%m%d-%H%M%S')}_{secrets.token_hex(UPLOAD_NONCE_BYTES)}.{extension}"
         await self.hass.async_add_executor_job(_write, Path(base) / FOLDER / name, bytes(data))
         return self.json(
             {
                 "name": name,
-                "media_content_id": f"media-source://media_source/local/{FOLDER}/{name}",
+                "media_content_id": f"{UPLOAD_PREFIX}{name}",
                 "media_content_type": f"image/{'jpeg' if extension == 'jpg' else extension}",
             }
         )

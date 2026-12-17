@@ -231,7 +231,7 @@
     "bread",
     "veg",
     "fruit"
-  ], departmentOf = (name, hidden = []) => MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ""))) || null, P = (id, box5, look = "", aisle = 0) => ({ id, box: box5, look, aisle }), FLOOR = {
+  ], departmentOf = (name, hidden = []) => MATCH_ORDER.find((id) => !hidden.includes(id) && DEPARTMENTS[id].re.test(String(name || ""))) || null, P = (id, box6, look = "", aisle = 0) => ({ id, box: box6, look, aisle }), FLOOR = {
     wide: {
       items: [
         P("bread", [1, 2, 14, 19]),
@@ -344,9 +344,173 @@
     [/marmelade|jam\b|confiture|nutella/i, "\u{1FAD9}"]
   ], emojiFor = (name) => (EMOJI.find(([re]) => re.test(String(name || ""))) || [null, "\u{1F6CD}\uFE0F"])[1];
 
+  // frontend/src/stock-index.js
+  var inventories = /* @__PURE__ */ new WeakMap();
+  function productId(value) {
+    return typeof value == "string" && !value.startsWith("name:") ? value : "";
+  }
+  function nameKey(name) {
+    return typeof name == "string" ? name.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase() : "";
+  }
+  function stock(match) {
+    return { qty: 0, low: !1, ordered: !1, entries: [], match };
+  }
+  function include(result, item) {
+    let qty = item.qty ?? 1;
+    return item.status !== "empty" && Number.isSafeInteger(qty) && qty > 0 && (result.qty += qty), item.status === "low" && (result.low = !0), item.status === "ordered" && (result.ordered = !0), result.entries.push(item), result;
+  }
+  function indexFor(pantry2) {
+    let cached = inventories.get(pantry2);
+    if (cached) return cached;
+    let byId = /* @__PURE__ */ new Map(), byName = /* @__PURE__ */ new Map(), byUid = /* @__PURE__ */ new Map();
+    for (let item of pantry2) {
+      if (!item) continue;
+      item.uid && byUid.set(item.uid, item);
+      let id = productId(item.product_id);
+      id && (byId.has(id) || byId.set(id, stock("id")), include(byId.get(id), item));
+      let key2 = nameKey(item.name);
+      if (!key2) continue;
+      byName.has(key2) || byName.set(key2, { ids: /* @__PURE__ */ new Set(), result: stock("name") });
+      let group3 = byName.get(key2);
+      id && group3.ids.add(id), include(group3.result, item);
+    }
+    let index = { byId, byName, byUid };
+    return inventories.set(pantry2, index), index;
+  }
+  function stockFor(state, product) {
+    if (!product || !Array.isArray(state?.pantry)) return null;
+    let { byId, byName, byUid } = indexFor(state.pantry), own = product.uid ? byUid.get(product.uid) : null;
+    if (product.uid && !own) return null;
+    let row2 = own || product, preferred = productId(row2.product_id), listed = productId(row2.id);
+    if (preferred && listed && preferred !== listed) return null;
+    let id = preferred || listed;
+    if (id && byId.has(id)) return byId.get(id);
+    let alias = typeof row2.id == "string" && row2.id.startsWith("name:") ? row2.id.slice(5) : "", group3 = byName.get(nameKey(row2.name || alias));
+    return group3 && group3.ids.size <= (id ? 0 : 1) ? group3.result : own ? include(stock("id"), own) : null;
+  }
+  function shoppingNeeds(state) {
+    let seen = /* @__PURE__ */ new Set();
+    return (state?.pantry || []).filter((row2) => {
+      if (row2.status !== "low" && row2.status !== "empty") return !1;
+      let id = productId(row2.product_id);
+      if (!id) return !0;
+      if (seen.has(id)) return !1;
+      seen.add(id);
+      let group3 = stockFor(state, row2);
+      return !group3?.ordered && !group3?.entries.some((it) => (!it.status || it.status === "ok") && (it.qty ?? 1) > 0);
+    });
+  }
+
+  // frontend/src/restock.js
+  var idOf = (p3) => [p3?.product_id, p3?.id].find((id) => typeof id == "string" && /^s[0-9]{4,}$/.test(id)) || "", keyOf = (p3) => idOf(p3) || "name:" + nameKey(p3.name);
+  function targetFor(state, product) {
+    let targets = state?.stock_targets || [], id = idOf(product), name = nameKey(product?.name);
+    return id ? targets.find((t2) => t2.product_id === id) || null : targets.find((t2) => !t2.product_id && name && nameKey(t2.name) === name) || null;
+  }
+  function cartQuantity(state, id) {
+    let cart = state.cart;
+    if (!id || !cart || cart.available === !1 || !Array.isArray(cart.lines) || cart.count == null) return null;
+    let count = 0, total = 0;
+    for (let line3 of cart.lines) {
+      if (!idOf(line3) || !Number.isSafeInteger(line3.count) || line3.count < 1) return null;
+      total += line3.count, line3.id === id && (count += line3.count);
+    }
+    return cart.count !== total ? null : count;
+  }
+  function quantity(it) {
+    let n = it.qty ?? 1;
+    return it.status !== "empty" && Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }
+  function estimate(state, target, consumeUid = null) {
+    let { product_id: id, minimum, name } = target, stock2 = stockFor(state, { id, name }), entries = stock2?.entries || [], names = /* @__PURE__ */ new Set([nameKey(name), ...entries.map((it) => nameKey(it.name))]), uncertain = !id || stock2?.match === "name" || (state.pantry || []).some((it) => !idOf(it) && names.has(nameKey(it.name))), qty = entries.reduce((sum, it) => sum + (it.uid === consumeUid ? 0 : quantity(it)), 0), count = cartQuantity(state, id), missing = Math.max(0, minimum - qty - (count ?? 0)), pending = stock2?.ordered && !count, status = uncertain ? "name" : qty >= minimum ? "enough" : missing ? pending ? "ordered" : count == null ? "unknown" : "need" : "cart";
+    return { target, name, product_id: id, minimum, qty, count, missing, status, entries };
+  }
+  function duplicate(state, product, consumeUid = null) {
+    let target = targetFor(state, product);
+    if (!target) return null;
+    let row2 = estimate(state, target, consumeUid);
+    return row2.status !== "need" ? row2 : null;
+  }
+  function restockPlan(state) {
+    let goals = (state?.stock_targets || []).map((t2) => estimate(state, t2)), manual = shoppingNeeds(state).filter((it) => !targetFor(state, it) && !cartQuantity(state, idOf(it)));
+    return { goals, manual };
+  }
+  function routeNeeds(state) {
+    if (!Array.isArray(state?.stock_targets)) return shoppingNeeds(state);
+    let { goals, manual } = restockPlan(state);
+    return manual.concat(goals.filter((r2) => r2.status === "need").map((r2) => ({
+      name: r2.name,
+      product_id: r2.product_id,
+      image: r2.entries[0]?.image || null,
+      shortfall: r2.missing
+    })));
+  }
+
   // frontend/src/i18n.js
   var STRINGS = {
     en: {
+      plan_title: "Shopping list",
+      plan_link: "Set minimum",
+      plan_min: "Minimum",
+      plan_min_n: "Min. {n}",
+      plan_goal_label: "Keep this many at home",
+      plan_goal_info: "Applies across all locations. Saving only changes your minimum.",
+      plan_by_name: "Check the variety and size. Name matches require manual shopping.",
+      plan_cancel: "Cancel",
+      plan_remove: "Remove minimum",
+      plan_conflict: "Could not save. Open the list again and check for changes.",
+      plan_search: "Find an item",
+      plan_intro: "Search your pantry, cart or staples to set a minimum.",
+      plan_context: "All locations combined. Items in your cart are deducted.",
+      plan_total: "Shortfall \xB7 {n} units",
+      plan_total_one: "Shortfall \xB7 1 unit",
+      plan_zero: "Minimums covered",
+      plan_no_auto: "Your shopping list",
+      plan_new: "Found",
+      plan_need: "{n} short",
+      plan_need_one: "1 short",
+      plan_ordered: "Check order",
+      plan_unknown: "Check cart",
+      plan_name: "Check name",
+      plan_enough: "In stock",
+      plan_cart: "In cart",
+      plan_in_cart: "{n} in cart",
+      plan_fill: "Add {n} to cart",
+      plan_buy: "Still to buy",
+      plan_done: "Covered",
+      plan_manual: "Marked low or empty",
+      plan_check: "Review first",
+      plan_more: "Set a minimum",
+      plan_check_cart: "Addition not confirmed. Check your cart and stock before trying again.",
+      plan_dup_title: "Minimum already covered",
+      plan_dup_detail: "{qty} at home, {count} in cart. Your minimum is {n}.",
+      plan_dup_order: "An order is already marked for this item. Check it before adding more.",
+      plan_dup_unknown: "The cart is unavailable. Check it before adding more.",
+      plan_dup_extra: "Add one anyway",
+      plan_dup_consume: "This also marks the selected batch as used up.",
+      plan_dup_remove: "Use up and add 1",
+      plan_missing_n: "{n} more needed",
+      plan_change: "Edit minimum",
+      plan_count: "Shopping list \xB7 {n} items",
+      stock_home: "{n} at home",
+      stock_open: "View home stock",
+      stock_map: "Storage in 3D",
+      stock_where: "Where is it?",
+      stock_find: "Find in your pantry",
+      stock_back: "All locations",
+      stock_empty: "No matching pantry entries.",
+      stock_exact: "Matched by Picnic product ID",
+      stock_by_name: "Same product name. Check variety and pack size.",
+      stock_lost: "This item is no longer listed.",
+      stock_compare: "Home stock",
+      stock_result: "At home \xB7 {n} matches",
+      stock_prev: "Previous location",
+      stock_next: "Next location",
+      stock_tracked: "{n} entries",
+      stock_tracked_one: "1 entry",
+      stock_n_one: "1 item",
+      stock_result_one: "At home \xB7 1 match",
+      stock_mhd: "Best before {date}",
       market: "Our market",
       market_search: "Search products",
       search_placeholder: "What are you looking for?",
@@ -378,6 +542,7 @@
       results_for: "Results for \u201C{q}\u201D",
       lies_in: "In the market at {dept} \u203A",
       lies_in_aisle: "Aisle {n}, at {dept} \u203A",
+      route_start_one: "Shopping route \xB7 1 stop",
       route_start: "Shopping route \xB7 {n} stops",
       next_stop: "Next: {dept} \u203A",
       to_checkout: "To the checkout \u203A",
@@ -482,12 +647,35 @@
       add_title: "Add to the pantry",
       from_picnic: "From Picnic",
       just_name: "Just the name",
+      ed_camera: "Snapshot camera (optional)",
       photo: "Photo",
       scan_title: "Photo inventory",
-      scan_hint: "Select the shelf in the photo. The AI may miss products. Leave the box unchecked for partial photos.",
-      scan_replace: "Mark unrecognised items in the selected area as empty",
-      scanning: "Looking at the photo \u2026",
-      scan_done: "{n} products recognised",
+      scan_all_shelves: "All shelves",
+      scan_still: "Take a snapshot",
+      scan_preview: "Preview of the selected picture",
+      scan_phone: "Take photo",
+      scan_gallery: "Gallery",
+      scan_hint: "\u201CAnalyse photo\u201D saves the picture in Home Assistant and sends it to the configured AI. Confirm the suggestions separately.",
+      scan_no_ai: "Preview only. Check the image-capable AI task and local media directory in Home Assistant.",
+      scan_reading: "Loading photo \u2026",
+      scan_again: "Discard and start again",
+      scan_analyse: "Analyse photo",
+      scan_replace: "Also mark missing items in this shelf as empty. Only use if the entire shelf is visible.",
+      scan_dark: "Very dark. Try another photo with the fridge light on.",
+      scan_bright: "Bright reflections. Try turning off the flash.",
+      scan_blurry: "Little detail. Check that the labels are sharp.",
+      scan_small: "Small photo. Make sure the labels are legible.",
+      scan_offline: "Camera unavailable. Try again or use a photo from your phone.",
+      scan_bad_file: "Cannot open this image. Try JPEG or PNG.",
+      scan_size: "The image is too large. Choose a smaller file up to 20 MB.",
+      scan_full: "Review all items in the shelf. This will update the entire shelf.",
+      scan_pick: "Select the counts to save. Unselected items stay unchanged.",
+      scan_empty_list: "Will be marked empty",
+      scan_apply: "Save inventory",
+      scanning: "Checking the photo \u2026",
+      scan_failed: "Unable to confirm a reliable result. Check the shelf, date batches and AI settings. No changes were made.",
+      scan_conflict: "Could not confirm the update. Check your stock before a new scan. Suggestions expire after five minutes.",
+      scan_done: "Inventory saved \xB7 {n} recognised",
       drag_hint: "Hold and drag to move or remove an item. Swipe right to use one. Swipe left to mark it empty and put one in your cart.",
       pantry_empty: "Empty \u2013 add something with + or a photo.",
       one_less: "{name}: {n} left",
@@ -506,6 +694,66 @@
       ed_entry: "Picnic Market entry (only with several accounts)"
     },
     de: {
+      plan_title: "Einkaufsliste",
+      plan_link: "Minimum setzen",
+      plan_min: "Mindestbestand",
+      plan_min_n: "Min. {n}",
+      plan_goal_label: "So viele sollen zu Hause sein",
+      plan_goal_info: "Gilt f\xFCr alle Lagerorte zusammen. Speichern \xE4ndert nur den Mindestbestand.",
+      plan_by_name: "Bitte Sorte und Gr\xF6\xDFe pr\xFCfen. Bei Zuordnung \xFCber den Namen kaufst du von Hand ein.",
+      plan_cancel: "Abbrechen",
+      plan_remove: "Mindestbestand entfernen",
+      plan_conflict: "Speichern fehlgeschlagen. \xD6ffne die Liste erneut und pr\xFCfe den aktuellen Wert.",
+      plan_search: "Artikel suchen",
+      plan_intro: "Suche in Vorrat, Warenkorb oder Stammartikeln und lege eine Mindestmenge fest.",
+      plan_context: "Alle Lagerorte zusammen. Mengen im Warenkorb sind schon abgezogen.",
+      plan_total: "Es fehlen {n} St\xFCck",
+      plan_total_one: "Es fehlt 1 St\xFCck",
+      plan_zero: "Mindestmengen gedeckt",
+      plan_no_auto: "Deine Einkaufsliste",
+      plan_new: "Gefunden",
+      plan_need: "Fehlen {n}",
+      plan_need_one: "Fehlt 1",
+      plan_ordered: "Bestellung pr\xFCfen",
+      plan_unknown: "Wagen pr\xFCfen",
+      plan_name: "Name pr\xFCfen",
+      plan_enough: "Auf Vorrat",
+      plan_cart: "Im Wagen",
+      plan_in_cart: "{n} im Wagen",
+      plan_fill: "{n} \xD7 in den Wagen",
+      plan_buy: "Noch einkaufen",
+      plan_done: "Schon abgedeckt",
+      plan_manual: "Knapp oder leer gemeldet",
+      plan_check: "Bitte pr\xFCfen",
+      plan_more: "Mindestbestand festlegen",
+      plan_check_cart: "Hinzuf\xFCgen nicht best\xE4tigt. Bitte Warenkorb und Bestand vor einem erneuten Versuch pr\xFCfen.",
+      plan_dup_title: "Schon genug da",
+      plan_dup_detail: "{qty} zu Hause, {count} im Wagen. Dein Mindestbestand liegt bei {n}.",
+      plan_dup_order: "Dieser Artikel ist als bestellt markiert. Bitte pr\xFCfe die Bestellung, bevor du nachlegst.",
+      plan_dup_unknown: "Der Warenkorb ist gerade nicht verf\xFCgbar. Bitte pr\xFCfe ihn vor dem Nachkauf.",
+      plan_dup_extra: "Trotzdem 1 dazu",
+      plan_dup_consume: "Dabei wird der gew\xE4hlte Vorratseintrag als aufgebraucht markiert.",
+      plan_dup_remove: "Leeren und 1 dazu",
+      plan_missing_n: "Noch {n} n\xF6tig",
+      plan_change: "Min. \xE4ndern",
+      plan_count: "Einkaufsliste \xB7 {n} Artikel",
+      stock_home: "{n} zu Hause",
+      stock_open: "Vorrat zu Hause ansehen",
+      stock_map: "Vorrat in 3D",
+      stock_where: "Wo steht das?",
+      stock_find: "Im Vorrat suchen",
+      stock_back: "Alle Orte",
+      stock_empty: "Keine passenden Eintr\xE4ge im Vorrat.",
+      stock_exact: "\xDCber die Picnic-Artikelnummer zugeordnet",
+      stock_by_name: "Gleicher Name. Bitte Sorte und Packungsgr\xF6\xDFe pr\xFCfen.",
+      stock_lost: "Dieser Artikel ist nicht mehr eingetragen.",
+      stock_compare: "Vorrat zu Hause",
+      stock_result: "Im Vorrat \xB7 {n} Treffer",
+      stock_prev: "Voriger Lagerort",
+      stock_next: "N\xE4chster Lagerort",
+      stock_tracked: "{n} Eintr\xE4ge",
+      stock_tracked_one: "1 Eintrag",
+      stock_mhd: "MHD {date}",
       personal_offers_stale: "Einige Angebote konnten nicht gepr\xFCft werden. Pr\xFCfe die Preise in der Picnic-App.",
       market: "Unser Markt",
       market_search: "Produktsuche",
@@ -538,6 +786,7 @@
       results_for: "Treffer f\xFCr \u201E{q}\u201C",
       lies_in: "Liegt im Markt bei {dept} \u203A",
       lies_in_aisle: "Liegt in Gang {n} bei {dept} \u203A",
+      route_start_one: "Einkaufsroute \xB7 1 Stopp",
       route_start: "Einkaufsroute \xB7 {n} Stopps",
       next_stop: "Weiter: {dept} \u203A",
       to_checkout: "Zur Kasse \u203A",
@@ -641,12 +890,35 @@
       add_title: "In den Vorrat",
       from_picnic: "Von Picnic",
       just_name: "Nur den Namen",
+      ed_camera: "Kamera f\xFCr Einzelbilder (optional)",
       photo: "Foto",
       scan_title: "Foto-Inventur",
-      scan_hint: "W\xE4hle das Fach auf dem Foto. Die KI kann Produkte \xFCbersehen. Lass das H\xE4kchen bei Teilaufnahmen weg.",
-      scan_replace: "Im gew\xE4hlten Bereich alles als leer markieren, was die KI nicht erkennt",
-      scanning: "Sehe mir das Foto an \u2026",
-      scan_done: "{n} Produkte erkannt",
+      scan_all_shelves: "Alle F\xE4cher",
+      scan_still: "Einzelbild abrufen",
+      scan_preview: "Vorschau der Aufnahme",
+      scan_phone: "Fotografieren",
+      scan_gallery: "Galerie",
+      scan_hint: "\u201EFoto analysieren\u201C speichert das Bild in Home Assistant und sendet es an die gew\xE4hlte KI. Die Vorschl\xE4ge best\xE4tigst du danach.",
+      scan_no_ai: "Nur Vorschau. Pr\xFCfe in Home Assistant die bildf\xE4hige KI-Aufgabe und den lokalen Medienordner.",
+      scan_reading: "Foto wird geladen \u2026",
+      scan_again: "Verwerfen und neu aufnehmen",
+      scan_analyse: "Foto analysieren",
+      scan_replace: "Fehlende Artikel in diesem Fach als leer markieren. Nur bei vollst\xE4ndig sichtbarem Fach nutzen.",
+      scan_dark: "Sehr dunkel. Versuche es mit eingeschaltetem K\xFChlschranklicht.",
+      scan_bright: "Sehr hell. Versuche es ohne Blitz.",
+      scan_blurry: "Wenig Details. Pr\xFCfe, ob die Etiketten scharf sind.",
+      scan_small: "Kleines Bild. Pr\xFCfe, ob die Etiketten lesbar sind.",
+      scan_offline: "Kamerabild nicht verf\xFCgbar. Versuche es erneut oder nutze ein Handyfoto.",
+      scan_bad_file: "Bild nicht lesbar. Versuche ein JPEG oder PNG.",
+      scan_size: "Das Foto ist zu gro\xDF. W\xE4hle ein kleineres Bild bis 20 MB.",
+      scan_full: "Pr\xFCfe alle Artikel. Du \xFCbernimmst den Abgleich f\xFCr das ganze Fach.",
+      scan_pick: "W\xE4hle die Mengen aus, die du \xFCbernehmen m\xF6chtest. Alles andere bleibt unver\xE4ndert.",
+      scan_empty_list: "Wird als leer markiert",
+      scan_apply: "Bestand \xFCbernehmen",
+      scanning: "Foto wird gepr\xFCft \u2026",
+      scan_failed: "Kein sicheres Ergebnis. Pr\xFCfe das Fach, die MHD-Chargen und die KI-Einstellungen. Der Bestand bleibt unver\xE4ndert.",
+      scan_conflict: "Speicherung nicht best\xE4tigt. Pr\xFCfe den Bestand vor einem neuen Scan. Vorschl\xE4ge gelten f\xFCnf Minuten.",
+      scan_done: "Bestand gespeichert \xB7 {n} erkannt",
       drag_hint: "Zum Umr\xE4umen oder Aussortieren einen Artikel festhalten und ziehen. Nach rechts wischen zieht ein St\xFCck ab. Nach links wischen setzt den Bestand auf null und legt ein St\xFCck in den Wagen.",
       pantry_empty: "Leer \u2013 mit + oder per Foto etwas eintragen.",
       one_less: "{name}: noch {n}",
@@ -666,13 +938,16 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.11.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.12.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]), lang = (hass) => {
-    let l2 = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
-    return STRINGS[l2] ? l2 : "en";
-  }, t = (hass, key, vars = {}) => ((STRINGS[lang(hass)] || STRINGS.en)[key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""), money = (hass, value) => {
+    let l3 = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
+    return STRINGS[l3] ? l3 : "en";
+  }, t = (hass, key2, vars = {}) => {
+    let table = STRINGS[lang(hass)] || STRINGS.en;
+    return ((vars.n === 1 ? table[key2 + "_one"] : void 0) ?? table[key2] ?? STRINGS.en[key2] ?? key2).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  }, money = (hass, value) => {
     if (value == null || value === "" || isNaN(value)) return "";
     try {
       return new Intl.NumberFormat(hass?.locale?.language || "de", { style: "currency", currency: "EUR" }).format(Number(value));
@@ -684,15 +959,15 @@
       navigator.vibrate && navigator.vibrate(pattern);
     } catch {
     }
-  }, readJSON = (key) => {
+  }, readJSON = (key2) => {
     try {
-      return JSON.parse(localStorage.getItem(key) || "null");
+      return JSON.parse(localStorage.getItem(key2) || "null");
     } catch {
       return null;
     }
-  }, writeJSON = (key, value) => {
+  }, writeJSON = (key2, value) => {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(key2, JSON.stringify(value));
     } catch {
     }
   }, applyPatch = (items, patch) => {
@@ -706,24 +981,13 @@
     if (!signed) {
       signed = readJSON(SIGNED_KEY) || {};
       let now = Date.now();
-      Object.keys(signed).forEach((p2) => {
-        now - signed[p2].t < SIGN_REUSE_MS || delete signed[p2];
+      Object.keys(signed).forEach((p3) => {
+        now - signed[p3].t < SIGN_REUSE_MS || delete signed[p3];
       });
     }
     let hit = signed[path6];
     return hit ? hit.url : (signing.has(path6) || signing.set(path6, hass.callWS({ type: "auth/sign_path", path: path6, expires: SIGN_SECONDS }).then((r2) => (signed[path6] = { url: r2.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r2.path)).finally(() => signing.delete(path6))), signing.get(path6).then(() => onReady && onReady(), () => {
     }), "");
-  }, shrinkPhoto = async (file, max = 1600) => {
-    try {
-      let bmp = await createImageBitmap(file), scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      if (scale === 1 && file.size < 15e5) return file;
-      let canvas = document.createElement("canvas");
-      canvas.width = Math.round(bmp.width * scale), canvas.height = Math.round(bmp.height * scale), canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
-      let blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-      return blob && blob.size < file.size ? blob : file;
-    } catch {
-      return file;
-    }
   }, hubs = /* @__PURE__ */ new Map(), Hub = class {
     constructor(entryId) {
       this.entryId = entryId, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._detachTimer = null, this._delta = !0, this._storeKey = `picnic-market:state:${entryId || ""}`;
@@ -776,25 +1040,25 @@
     }
     /** Search with a short-lived cache (memory + localStorage, 6 h) so shelves fill instantly. */
     async search(term, limit = 12) {
-      let key = `${term.toLowerCase()}|${limit}`, mem = this.searchCache.get(key);
+      let key2 = `${term.toLowerCase()}|${limit}`, mem = this.searchCache.get(key2);
       if (mem && Date.now() - mem.t < 6 * 36e5) return mem.p;
       try {
-        let stored = JSON.parse(localStorage.getItem(`picnic-market:${key}`) || "null");
+        let stored = JSON.parse(localStorage.getItem(`picnic-market:${key2}`) || "null");
         if (stored && Date.now() - stored.t < 6 * 36e5)
-          return this.searchCache.set(key, stored), stored.p;
+          return this.searchCache.set(key2, stored), stored.p;
       } catch {
       }
       let result = await queue(() => this.call("search", { term, limit })), entry = { t: Date.now(), p: result.products || [] };
-      this.searchCache.set(key, entry);
+      this.searchCache.set(key2, entry);
       try {
-        localStorage.setItem(`picnic-market:${key}`, JSON.stringify(entry));
+        localStorage.setItem(`picnic-market:${key2}`, JSON.stringify(entry));
       } catch {
       }
       return entry.p;
     }
   }, hub = (entryId) => {
-    let key = entryId || "";
-    return hubs.has(key) || hubs.set(key, new Hub(entryId)), hubs.get(key);
+    let key2 = entryId || "";
+    return hubs.has(key2) || hubs.set(key2, new Hub(entryId)), hubs.get(key2);
   }, waiting = [], running = 0, queue = (fn) => new Promise((resolve, reject) => {
     waiting.push({ fn, resolve, reject }), pump();
   }), pump = () => {
@@ -842,13 +1106,34 @@
     } catch {
     }
   }, OURS = /picnic-market/;
-  window.__picnicMarketReports || (window.__picnicMarketReports = !0, window.addEventListener("error", (e2) => {
-    let stack = String(e2.error?.stack || "");
-    !OURS.test(e2.filename || "") && !OURS.test(stack) || report("karte", "fehler", e2.message || String(e2.error), { where: `${(e2.filename || "").split("/").pop().split("?")[0]}:${e2.lineno}:${e2.colno}`, stack: stack.slice(0, 600) });
-  }), window.addEventListener("unhandledrejection", (e2) => {
-    let stack = String(e2.reason?.stack || "");
-    OURS.test(stack) && report("karte", "fehler", e2.reason?.message || String(e2.reason), { promise: !0, stack: stack.slice(0, 600) });
+  window.__picnicMarketReports || (window.__picnicMarketReports = !0, window.addEventListener("error", (e3) => {
+    let stack = String(e3.error?.stack || "");
+    !OURS.test(e3.filename || "") && !OURS.test(stack) || report("karte", "fehler", e3.message || String(e3.error), { where: `${(e3.filename || "").split("/").pop().split("?")[0]}:${e3.lineno}:${e3.colno}`, stack: stack.slice(0, 600) });
+  }), window.addEventListener("unhandledrejection", (e3) => {
+    let stack = String(e3.reason?.stack || "");
+    OURS.test(stack) && report("karte", "fehler", e3.reason?.message || String(e3.reason), { promise: !0, stack: stack.slice(0, 600) });
   }));
+  function stockText(card, stock2) {
+    return (stock2.match === "name" ? "\u2248 " : "") + card.t("stock_home", { n: stock2.qty });
+  }
+  function stockLines(card, stock2, links = !1) {
+    let tag = links ? "button" : "div";
+    return stock2.entries.map((item, index) => {
+      let where = [item.location || card._state.locations?.[0]?.name, item.compartment].filter(Boolean).join(" \xB7 "), date = item.best_before && /^\d{4}-\d{2}-\d{2}$/.test(item.best_before) ? item.best_before : "", meta = [item.status && item.status !== "ok" ? card.t("status_" + item.status) : "", date && card.t("stock_mhd", { date: date.split("-").reverse().join(".") })].filter(Boolean);
+      return `<${tag} class="stock-line" ${links ? `type="button" data-place="${index}"` : ""}><span><strong>${esc(where || card.t("unsorted"))}</strong>
+      <span>${esc(item.name)}${meta.length ? " \xB7 " + esc(meta.join(" \xB7 ")) : ""}</span></span>
+      <b>\xD7 ${esc(item.status === "empty" ? 0 : item.qty ?? 1)}</b>${links ? '<i aria-hidden="true">\u203A</i>' : ""}</${tag}>`;
+    }).join("");
+  }
+  function cartStock(card, line3) {
+    let match = stockFor(card._state, line3);
+    if (!match) return "";
+    let label = [stockText(card, match), match.ordered && card.t("status_ordered")].filter(Boolean).join(" \xB7 ");
+    return `<details class="cart-stock" data-line="${esc(line3.id)}">
+    <summary>${esc(label)}</summary>${stockLines(card, match)}
+    ${match.match === "name" ? `<span>${esc(card.t("stock_by_name"))}</span>` : ""}
+  </details>`;
+  }
   var PicnicBaseCard = class extends HTMLElement {
     setConfig(config) {
       this._config = { ...this.constructor.defaults(), ...config || {} }, this.shadowRoot && this._render();
@@ -864,17 +1149,19 @@
       this._hub && this._hass && this._hub.attach(this, this._hass);
     }
     disconnectedCallback() {
-      this._hub && this._hub.detach(this);
+      this._dismissDuplicate?.(), this._hub && this._hub.detach(this);
     }
     picnicState(state) {
       let previous = this._state;
       this._state = state, this._stateChanged(previous, state);
+      let stockChanged = !previous || previous.pantry !== state.pantry || previous.locations !== state.locations;
+      stockChanged && this._stockUpdate?.(), (stockChanged || previous.stock_targets !== state.stock_targets || previous.stock_targets_read_only !== state.stock_targets_read_only || previous.cart !== state.cart && this.shadowRoot.querySelector(".shopping")) && this._refreshSheet?.();
     }
     picnicError(err) {
       /unknown command|not_loaded/i.test(err?.code || err?.message || "") ? this._missing = !0 : report(this.localName.replace(/^picnic-|-card$/g, ""), "warnung", `Verbindung: ${err?.code || ""} ${err?.message || err}`.trim()), this._render();
     }
-    t(key, vars) {
-      return t(this._hass, key, vars);
+    t(key2, vars) {
+      return t(this._hass, key2, vars);
     }
     money(v) {
       return money(this._hass, v);
@@ -888,12 +1175,14 @@
       }, action ? 6e3 : 2600);
     }
     sheet(html, onReady) {
+      this._dismissDuplicate?.(), this._refreshSheet = null;
       let el = this.shadowRoot.getElementById("sheet");
-      el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${html}</div>`, el.hidden = !1, el.onclick = (e2) => {
-        (e2.target === el || e2.target.closest(".sheet-x")) && this.closeSheet();
+      el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${html}</div>`, el.hidden = !1, el.onclick = (e3) => {
+        (e3.target === el || e3.target.closest(".sheet-x")) && this.closeSheet();
       }, onReady && onReady(el.querySelector(".sheet-in"));
     }
     closeSheet() {
+      this._dismissDuplicate?.(), this._refreshSheet = null;
       let el = this.shadowRoot.getElementById("sheet");
       el.hidden = !0, el.innerHTML = "";
     }
@@ -905,45 +1194,80 @@
         throw this.toast(this.t("failed", { error: err?.message || err }), { error: !0 }), err;
       }
     }
+    // When the user already has a cart or a pantry editor open, keep it intact
+    // under the confirmation. Back, Escape, closing and disconnecting all cancel.
+    async confirmExtra(product, consumeUid = null) {
+      if (this._dismissDuplicate || this._config.wish_mode) return !1;
+      let row2 = duplicate(this._state, product, consumeUid);
+      if (!row2) return !0;
+      let sheet = this.shadowRoot.getElementById("sheet"), previous = !sheet.hidden && sheet.querySelector(".sheet-in"), focus = this.shadowRoot.activeElement, note = row2.status === "ordered" ? this.t("plan_dup_order") : row2.status === "unknown" ? this.t("plan_dup_unknown") : row2.status === "name" ? this.t("stock_by_name") : this.t("plan_dup_detail", { qty: row2.qty, count: row2.count ?? "\u2013", n: row2.minimum }), heading = ["ordered", "unknown", "name"].includes(row2.status) ? this.t("plan_check") : this.t("plan_dup_title"), html = `<h3>${esc(heading)}</h3><section data-duplicate>
+      <strong>${esc(product.name || row2.name)}</strong>
+      <p>${esc(note)}${consumeUid ? " " + esc(this.t("plan_dup_consume")) : ""}</p>
+      <div class="duplicate-actions"><button type="button" class="plan-primary" id="dup-cancel">${esc(this.t("plan_cancel"))}</button>
+      <button type="button" id="dup-add">${esc(this.t(consumeUid ? "plan_dup_remove" : "plan_dup_extra"))}</button></div>
+      </section>`;
+      previous ? (previous.hidden = !0, sheet.insertAdjacentHTML("beforeend", `<div class="sheet-in" role="alertdialog" aria-label="${esc(heading)}">${html}</div>`)) : this.sheet(html);
+      let panel = sheet.lastElementChild, guard = new AbortController();
+      sheet.addEventListener("pointerdown", () => guard.abort(), { signal: guard.signal, capture: !0 }), sheet.addEventListener("click", (e3) => {
+        e3.detail && (e3.preventDefault(), e3.stopImmediatePropagation());
+      }, { signal: guard.signal, capture: !0 });
+      let cancel = panel.querySelector("#dup-cancel");
+      return cancel.focus({ preventScroll: !0 }), new Promise((resolve) => {
+        let finish = (yes, closing = !1) => {
+          if (this._dismissDuplicate !== dismiss) return;
+          guard.abort(), this._dismissDuplicate = null;
+          let allow = yes && this.isConnected && !this._config.wish_mode && panel.isConnected;
+          previous ? (panel.remove(), previous.hidden = !1) : closing || this.closeSheet(), !closing && focus?.isConnected && focus.focus({ preventScroll: !0 }), resolve(allow);
+        }, dismiss = () => finish(!1, !0);
+        this._dismissDuplicate = dismiss, cancel.onclick = () => finish(!1), panel.querySelector("#dup-add").onclick = () => finish(!0);
+      });
+    }
     /** Wish dashboards show quantities without controls that edit the shared cart. */
     showCart() {
       let draw = () => {
-        let cart = this._state?.cart || { lines: [] }, rows2 = (cart.lines || []).map((l2) => `
+        let cart = this._state?.cart || { lines: [] }, rows2 = (cart.lines || []).map((l3) => `
         <div class="cart-row">
-          ${l2.image ? `<img src="${esc(l2.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
-          <div class="cart-name">${esc(l2.name)}<small>${esc(l2.unit || "")}</small></div>
-          ${this._config?.wish_mode ? `<b>\xD7 ${esc(l2.count)}</b>` : `<div class="stepper"><button data-minus="${esc(l2.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${esc(l2.count)}</b><button data-plus="${esc(l2.id)}" aria-label="${esc(this.t("more"))}">+</button></div>`}
-          <span class="cart-price">${this.money(l2.price)}</span>
+          ${l3.image ? `<img src="${esc(l3.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
+          <div class="cart-name">${esc(l3.name)}<small>${esc(l3.unit || "")}</small>
+            <div class="cart-match" data-product="${esc(l3.id)}" data-name="${esc(l3.name)}">${cartStock(this, l3)}</div></div>
+          ${this._config?.wish_mode ? `<b>\xD7 ${esc(l3.count)}</b>` : `<div class="stepper"><button data-minus="${esc(l3.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${esc(l3.count)}</b><button data-plus="${esc(l3.id)}" aria-label="${esc(this.t("more"))}">+</button></div>`}
+          <span class="cart-price">${this.money(l3.price)}</span>
         </div>`).join("");
         return `<h3>${esc(this.t("cart"))} <span class="muted">${cart.count ?? "\u2013"} \xB7 ${this.money(cart.total)}</span></h3>
         <div class="cart-list">${rows2 || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
         <p class="muted small">${esc(this.t(this._config?.wish_mode ? "wish_cart_hint" : "checkout_hint"))}</p>`;
       };
       this.sheet(draw(), (root) => {
-        this._config?.wish_mode || root.addEventListener("click", async (e2) => {
+        this._refreshSheet = () => {
+          for (let slot of root.querySelectorAll(".cart-match")) {
+            let open = slot.querySelector("details")?.open, focused = slot.contains(this.shadowRoot.activeElement);
+            slot.innerHTML = cartStock(this, { id: slot.dataset.product, name: slot.dataset.name }), open && slot.firstChild && (slot.firstChild.open = !0), focused && slot.querySelector("summary")?.focus({ preventScroll: !0 });
+          }
+        }, !this._config?.wish_mode && root.addEventListener("click", async (e3) => {
           if (this._config?.wish_mode) return;
-          let minus = e2.target.closest("[data-minus]"), plus = e2.target.closest("[data-plus]");
+          let minus = e3.target.closest("[data-minus]"), plus = e3.target.closest("[data-plus]");
           if (!minus && !plus) return;
-          e2.stopPropagation();
+          e3.stopPropagation();
           let id = (minus || plus).dataset.minus || (minus || plus).dataset.plus;
-          if (await this.run(minus ? this._hub.call("cart/remove", { product_id: id }) : this._hub.call("cart/add", { product_id: id })).catch(() => {
-          }), !root.isConnected) return;
-          let key = minus ? "minus" : "plus", keepFocus = root.contains(this.shadowRoot.activeElement);
-          root.innerHTML = `<button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${draw()}`, keepFocus && ([...root.querySelectorAll(`[data-${key}]`)].find((button) => button.dataset[key] === id) || root.querySelector(".sheet-x")).focus({ preventScroll: !0 });
+          if (plus && !await this.confirmExtra({ id, name: plus.closest(".cart-row").querySelector(".cart-match")?.dataset.name }) || !root.isConnected || this._config?.wish_mode || (await this.run(minus ? this._hub.call("cart/remove", { product_id: id }) : this._hub.call("cart/add", { product_id: id })).catch(() => {
+          }), !root.isConnected)) return;
+          let key2 = minus ? "minus" : "plus", keepFocus = root.contains(this.shadowRoot.activeElement);
+          root.innerHTML = `<button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${draw()}`, keepFocus && ([...root.querySelectorAll(`[data-${key2}]`)].find((button) => button.dataset[key2] === id) || root.querySelector(".sheet-x")).focus({ preventScroll: !0 });
         });
       });
     }
-    addToCart(product, el) {
-      return el && el.classList.add("busy"), this.run(
-        this._hub.call("cart/add", {
-          ...product.product_id || product.id && !String(product.id).startsWith("name:") ? { product_id: product.product_id || product.id } : { name: product.name },
-          image: product.image || null,
-          remember_as: product.remember_as || void 0
-        }),
-        this.t("added", { name: product.name })
-      ).finally(() => {
-        el && (el.classList.remove("busy"), el.classList.remove("ok"), el.offsetWidth, el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
-      });
+    async addToCart(product, el, onAccept) {
+      if (await this.confirmExtra(product))
+        return el?.isConnected && onAccept?.(), el && el.classList.add("busy"), this.run(
+          this._hub.call("cart/add", {
+            ...product.product_id || product.id && !String(product.id).startsWith("name:") ? { product_id: product.product_id || product.id } : { name: product.name },
+            image: product.image || null,
+            remember_as: product.remember_as || void 0
+          }),
+          this.t("added", { name: product.name })
+        ).finally(() => {
+          el && (el.classList.remove("busy"), el.classList.remove("ok"), el.offsetWidth, el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
+        });
     }
     // Hooks for subclasses
     static defaults() {
@@ -963,26 +1287,26 @@
     } catch {
       resolve(null);
     }
-  })), dbPromise), deviceGet = async (key) => {
+  })), dbPromise), deviceGet = async (key2) => {
     let db = await openDb();
     return db ? new Promise((resolve) => {
       try {
-        let req = db.transaction("kv").objectStore("kv").get(key);
+        let req = db.transaction("kv").objectStore("kv").get(key2);
         req.onsuccess = () => resolve(req.result), req.onerror = () => resolve(void 0);
       } catch {
         resolve(void 0);
       }
-    }) : memoryStore.get(key);
-  }, deviceSet = async (key, value) => {
+    }) : memoryStore.get(key2);
+  }, deviceSet = async (key2, value) => {
     let db = await openDb();
     if (!db) {
-      memoryStore.set(key, value);
+      memoryStore.set(key2, value);
       return;
     }
     await new Promise((resolve) => {
       try {
         let tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(value, key), tx.oncomplete = resolve, tx.onerror = resolve, tx.onabort = resolve;
+        tx.objectStore("kv").put(value, key2), tx.oncomplete = resolve, tx.onerror = resolve, tx.onabort = resolve;
       } catch {
         resolve();
       }
@@ -1001,8 +1325,8 @@
       return [];
     }
     _draw() {
-      !this._hass || !this._config || (this._form || (this._form = document.createElement("ha-form"), this._form.computeLabel = (s) => t(this._hass, s.label_key || s.name), this._form.addEventListener("value-changed", (e2) => {
-        let config = { ...e2.detail.value };
+      !this._hass || !this._config || (this._form || (this._form = document.createElement("ha-form"), this._form.computeLabel = (s) => t(this._hass, s.label_key || s.name), this._form.addEventListener("value-changed", (e3) => {
+        let config = { ...e3.detail.value };
         Object.keys(config).forEach((k) => {
           (config[k] === "" || Array.isArray(config[k]) && !config[k].length) && delete config[k];
         }), this._config = config, this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: !0, composed: !0 }));
@@ -1013,7 +1337,7 @@
       super.setConfig({ start_in_3d: !0, ...config });
     }
     _schema() {
-      let l2 = lang(this._hass);
+      let l3 = lang(this._hass);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
@@ -1025,7 +1349,7 @@
         { name: "hidden", label_key: "ed_hidden", selector: { select: {
           multiple: !0,
           mode: "list",
-          options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l2] || d.label.en}` }))
+          options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l3] || d.label.en}` }))
         } } },
         ENTRY
       ];
@@ -1040,11 +1364,16 @@
       ];
     }
   }, PantryEditor = class extends BaseEditor {
+    setConfig(config) {
+      super.setConfig({ animations: !0, ...config });
+    }
     _schema() {
-      let locations = (hub(this._config?.entry_id).state?.locations || []).map((l2) => l2.name);
+      let locations = (hub(this._config?.entry_id).state?.locations || []).map((l3) => l3.name);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "locations", label_key: "ed_locations", selector: locations.length ? { select: { options: locations, multiple: !0, custom_value: !0, mode: "list" } } : { text: { multiple: !0 } } },
+        { name: "camera_entity", label_key: "ed_camera", selector: { entity: { domain: "camera" } } },
+        { name: "animations", label_key: "ed_animations", selector: { boolean: {} } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
         { name: "wish_mode", label_key: "ed_wish_mode", selector: { boolean: {} } },
         ENTRY
@@ -1064,31 +1393,31 @@
      *                               onStart(item), onSwipe(item, el, 'left'|'right') – touch only }
      */
     constructor(root, opts) {
-      this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e2) => this._down(e2)), root.addEventListener("pointermove", (e2) => this._move(e2)), root.addEventListener("pointerup", (e2) => this._up(e2)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e2) => {
-        (this.drag || this.swipe) && e2.preventDefault();
-      }, { passive: !1 }), root.addEventListener("contextmenu", (e2) => {
-        e2.target.closest(this.o.items) && e2.preventDefault();
+      this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e3) => this._down(e3)), root.addEventListener("pointermove", (e3) => this._move(e3)), root.addEventListener("pointerup", (e3) => this._up(e3)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e3) => {
+        (this.drag || this.swipe) && e3.preventDefault();
+      }, { passive: !1 }), root.addEventListener("contextmenu", (e3) => {
+        e3.target.closest(this.o.items) && e3.preventDefault();
       });
     }
     get active() {
       return !!this.drag;
     }
-    _down(e2) {
-      let el = e2.target.closest(this.o.items);
-      if (!el || el.classList.contains("placeholder") || e2.button && e2.button > 0 || e2.target.closest("button:not([data-drag])")) return;
+    _down(e3) {
+      let el = e3.target.closest(this.o.items);
+      if (!el || el.classList.contains("placeholder") || e3.button && e3.button > 0 || e3.target.closest("button:not([data-drag])")) return;
       this.cancel();
-      let mouse = e2.pointerType === "mouse";
-      this.down = { el, x: e2.clientX, y: e2.clientY, id: e2.pointerId, t: Date.now(), mouse }, mouse || (this.down.timer = setTimeout(() => this._pick(), HOLD_MS)), el.classList.add("pressed");
+      let mouse = e3.pointerType === "mouse";
+      this.down = { el, x: e3.clientX, y: e3.clientY, id: e3.pointerId, t: Date.now(), mouse }, mouse || (this.down.timer = setTimeout(() => this._pick(), HOLD_MS)), el.classList.add("pressed");
     }
-    _move(e2) {
+    _move(e3) {
       let d = this.down;
-      if (!(!d || e2.pointerId !== d.id)) {
+      if (!(!d || e3.pointerId !== d.id)) {
         if (this.swipe) {
-          this._swipeMove(e2.clientX - d.x);
+          this._swipeMove(e3.clientX - d.x);
           return;
         }
         if (!this.drag) {
-          let dx = e2.clientX - d.x, dy = e2.clientY - d.y, dist = Math.hypot(dx, dy);
+          let dx = e3.clientX - d.x, dy = e3.clientY - d.y, dist = Math.hypot(dx, dy);
           if (d.mouse && dist > SLOP_MOUSE) this._pick();
           else if (!d.mouse && this.o.onSwipe && Math.abs(dx) > SLOP_TOUCH && Math.abs(dx) > Math.abs(dy) * 1.5) {
             clearTimeout(d.timer), this.swipe = { dx: 0 }, d.el.classList.add("swiping"), this._swipeMove(dx);
@@ -1099,7 +1428,7 @@
           } else return;
           if (!this.drag) return;
         }
-        this._place(e2.clientX, e2.clientY), this._hover(this._targetAt(e2.clientX, e2.clientY));
+        this._place(e3.clientX, e3.clientY), this._hover(this._targetAt(e3.clientX, e3.clientY));
       }
     }
     _swipeMove(dx) {
@@ -1146,9 +1475,9 @@
       let prev = this.drag.target;
       prev && (!target || prev.el !== target.el) && prev.el.classList.remove("drop-hover"), target && target.el.classList.add("drop-hover"), this.drag.target = target;
     }
-    _up(e2) {
+    _up(e3) {
       let d = this.down;
-      if (!d || e2.pointerId !== d.id) return;
+      if (!d || e3.pointerId !== d.id) return;
       if (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.swipe) {
         let dx = this._endSwipe();
         if (this.down = null, Math.abs(dx) > SWIPE_MIN) {
@@ -1158,11 +1487,11 @@
         return;
       }
       if (this.drag) {
-        let { item, el } = this.drag, target = this._targetAt(e2.clientX, e2.clientY);
+        let { item, el } = this.drag, target = this._targetAt(e3.clientX, e3.clientY);
         this._finish(target), target && this.o.onDrop(item, el, target);
         return;
       }
-      if (this.down = null, Date.now() - d.t < TAP_MS && Math.hypot(e2.clientX - d.x, e2.clientY - d.y) < SLOP_TOUCH && this.o.onTap) {
+      if (this.down = null, Date.now() - d.t < TAP_MS && Math.hypot(e3.clientX - d.x, e3.clientY - d.y) < SLOP_TOUCH && this.o.onTap) {
         let item = this.o.item(d.el);
         item && this.o.onTap(item, d.el);
       }
@@ -1182,12 +1511,12 @@
       let d = this.down;
       d && (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.swipe && this._endSwipe(), this.drag && this._finish(null), this.down = null);
     }
-  }, flyTo = (root, fromEl, toEl, image, emoji = "\u{1F6CD}\uFE0F") => {
+  }, flyTo = (root, fromEl, toEl, image2, emoji = "\u{1F6CD}\uFE0F") => {
     if (!toEl || toEl.offsetParent === null) return;
-    let r2 = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), z = toEl.getBoundingClientRect(), g2 = document.createElement("div");
-    g2.className = "ghost", g2.innerHTML = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(emoji)}</span>`, g2.style.transform = `translate(${a.left - r2.left + a.width / 2 - 40}px, ${a.top - r2.top + 10}px)`, root.appendChild(g2), requestAnimationFrame(() => requestAnimationFrame(() => {
-      g2.classList.add("fly"), g2.style.transform = `translate(${z.left - r2.left + z.width / 2 - 40}px, ${z.top - r2.top + z.height / 2 - 40}px) scale(.2)`, g2.style.opacity = "0";
-    })), setTimeout(() => g2.remove(), 500);
+    let r2 = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), z = toEl.getBoundingClientRect(), g3 = document.createElement("div");
+    g3.className = "ghost", g3.innerHTML = image2 ? `<img src="${esc(image2)}" alt="">` : `<span>${esc(emoji)}</span>`, g3.style.transform = `translate(${a.left - r2.left + a.width / 2 - 40}px, ${a.top - r2.top + 10}px)`, root.appendChild(g3), requestAnimationFrame(() => requestAnimationFrame(() => {
+      g3.classList.add("fly"), g3.style.transform = `translate(${z.left - r2.left + z.width / 2 - 40}px, ${z.top - r2.top + z.height / 2 - 40}px) scale(.2)`, g3.style.opacity = "0";
+    })), setTimeout(() => g3.remove(), 500);
   };
 
   // frontend/src/market-catalog.js
@@ -1205,9 +1534,9 @@
         boards.slice(0, 4).forEach((el) => this._allFill(a, +el.dataset.secI, el, token));
         return;
       }
-      this._io = new IntersectionObserver((entries) => entries.forEach((e2) => {
-        let el = e2.target, i = +el.dataset.secI;
-        clearTimeout(a.wait[i]), e2.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
+      this._io = new IntersectionObserver((entries) => entries.forEach((e3) => {
+        let el = e3.target, i = +el.dataset.secI;
+        clearTimeout(a.wait[i]), e3.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
           token === this._token && this._all === a && this._allFill(a, i, el, token);
         }, 120)) : a.shown.has(i) && (a.wait[i] = setTimeout(() => {
           token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, this._rowIo && el.querySelectorAll("[data-vrow]").forEach((r2) => this._rowIo.unobserve(r2)), el.innerHTML = empty(a.sections.find((x) => x.i === i)));
@@ -1221,14 +1550,14 @@
       let have = this._bundles.get(id);
       if (have && have.updated === updated) return have.promise;
       let promise = (async () => {
-        let key = `dept:${this._config.entry_id || ""}:${id}`, copy = null;
+        let key2 = `dept:${this._config.entry_id || ""}:${id}`, copy = null;
         try {
-          copy = await deviceGet(key);
+          copy = await deviceGet(key2);
         } catch {
         }
         if (copy && copy.updated === updated && Array.isArray(copy.sections)) return copy;
         let fresh = await this._hub.call("catalog/all", { dept: id });
-        return !fresh || !Array.isArray(fresh.sections) || !fresh.sections.length ? null : (deviceSet(key, fresh), fresh);
+        return !fresh || !Array.isArray(fresh.sections) || !fresh.sections.length ? null : (deviceSet(key2, fresh), fresh);
       })().catch(() => null);
       this._bundles.set(id, { updated, promise });
       for (let k of [...this._bundles.keys()].slice(0, -2)) this._bundles.delete(k);
@@ -1237,8 +1566,8 @@
     // The products of one shelf.
     _allData(a, i) {
       if (!a.data[i]) {
-        let meta = a.sections.find((x) => x.i === i), hidden = new Set(this._state?.excluded || []), single = () => this._hub.call("catalog/page", { ...a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p2) => !p2.excluded), () => (delete a.data[i], null));
-        a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b) => b && b.sections[i] ? b.sections[i].products.filter((p2) => !hidden.has(p2.id)) : single());
+        let meta = a.sections.find((x) => x.i === i), hidden = new Set(this._state?.excluded || []), single = () => this._hub.call("catalog/page", { ...a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p3) => !p3.excluded), () => (delete a.data[i], null));
+        a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b2) => b2 && b2.sections[i] ? b2.sections[i].products.filter((p3) => !hidden.has(p3.id)) : single());
       }
       return a.data[i];
     }
@@ -1262,12 +1591,12 @@
     // is still there at the next start and is handed to Home Assistant, so the cause can be found.
     _trail(step, extra) {
       try {
-        let key = "picnic-market:trail";
+        let key2 = "picnic-market:trail";
         if (step === null) {
-          localStorage.removeItem(key), this._trailNow = null;
+          localStorage.removeItem(key2), this._trailNow = null;
           return;
         }
-        this._trailNow = { ...this._trailNow || {}, ...extra || {}, step, t: Date.now() }, localStorage.setItem(key, JSON.stringify(this._trailNow));
+        this._trailNow = { ...this._trailNow || {}, ...extra || {}, step, t: Date.now() }, localStorage.setItem(key2, JSON.stringify(this._trailNow));
       } catch {
       }
     }
@@ -1275,8 +1604,8 @@
       try {
         if (!this._trailRead) {
           this._trailRead = !0;
-          let key = "picnic-market:trail", left2 = JSON.parse(localStorage.getItem(key) || "null");
-          localStorage.removeItem(key), left2 && Date.now() - left2.t < 3 * 24 * 36e5 && (this._left = left2);
+          let key2 = "picnic-market:trail", left2 = JSON.parse(localStorage.getItem(key2) || "null");
+          localStorage.removeItem(key2), left2 && Date.now() - left2.t < 3 * 24 * 36e5 && (this._left = left2);
         }
         if (!this._left || !this._hub || !this._state) return;
         let left = this._left;
@@ -1293,10 +1622,10 @@
     _prepareCatalog(now = !1) {
       if (this._prepared && !now || !this._state || !this._hub) return;
       this._prepared = !0;
-      let key = "picnic-market:catalog-prepared";
+      let key2 = "picnic-market:catalog-prepared";
       try {
-        if (!now && Date.now() - +(localStorage.getItem(key) || 0) < 20 * 36e5) return;
-        localStorage.setItem(key, String(Date.now()));
+        if (!now && Date.now() - +(localStorage.getItem(key2) || 0) < 20 * 36e5) return;
+        localStorage.setItem(key2, String(Date.now()));
       } catch {
       }
       setTimeout(async () => {
@@ -1311,10 +1640,10 @@
           }
           if (st && st.state === "ready" && st.updated && !navigator.connection?.saveData && this._view === "market")
             try {
-              let key2 = `dept:${this._config.entry_id || ""}:${id}`, copy = await deviceGet(key2);
+              let key3 = `dept:${this._config.entry_id || ""}:${id}`, copy = await deviceGet(key3);
               if (!copy || copy.updated !== st.updated) {
                 let fresh = await this._hub.call("catalog/all", { dept: id });
-                fresh && fresh.sections && fresh.sections.length && await deviceSet(key2, fresh), await new Promise((r2) => setTimeout(r2, 400));
+                fresh && fresh.sections && fresh.sections.length && await deviceSet(key3, fresh), await new Promise((r2) => setTimeout(r2, 400));
               }
             } catch {
             }
@@ -1323,8 +1652,1025 @@
     }
   };
 
+  // frontend/src/market-icons.js
+  var paths = {
+    cube: '<path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
+    map: '<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/>',
+    shop: '<path fill="#fff5d8" stroke="none" d="M4 10h16v11H4z"/><path fill="#16644e" stroke="none" d="M7 14h5v7H7zm7 0h4v4h-4z"/><path stroke="none" fill="#ffb745" d="M4 3h16l3 6a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 12 9a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 1 9z"/><path stroke="none" fill="#fff5d8" d="M8 3h4v6a2.75 2.75 0 0 1-5.5 0zm8 0h4l3 6a2.75 2.75 0 0 1-5.5 0z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
+    truck: '<path d="M2 5h12v12H9m-5 0H2V9m12-1h4l4 5v4h-1m-5 0h-2m4-8v4h4"/><circle cx="6.5" cy="17.5" r="2.2"/><circle cx="18.5" cy="17.5" r="2.2"/>',
+    cart: '<path d="M2 4h3l3 11h11l3-8H6m2 8-1 2h12"/><circle cx="9" cy="20" r=".8"/><circle cx="18" cy="20" r=".8"/>',
+    route: '<circle cx="5" cy="18" r="2.6"/><circle cx="19" cy="6" r="2.6"/><path d="M7.6 18H17a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9.4"/>',
+    next: '<path d="m9 5 7 7-7 7"/>',
+    recipes: '<path d="M6 14a4.5 4.5 0 1 1 1.5-8.8 5 5 0 0 1 9 0A4.5 4.5 0 1 1 18 14v7H6zm0 3h12m-7 0-1-5m3 5 1-5"/>',
+    wishes: '<path fill="#f46281" d="M12 21 3.8 13C-2 6.6 6 0 12 6.2 18 0 26 6.6 20.2 13Z"/><path stroke="#fff" d="M5.5 9c0-1.1.8-2 2-2"/>',
+    promo: '<path fill="#fff6d8" stroke="none" d="m2 12 10-10h8q2 0 2 2v8L12 22q-1 1-2 0l-8-8q-1-1 0-2"/><circle cx="17.5" cy="6.5" r="1.7" fill="#ce4229" stroke="none"/><path stroke="#ce4229" d="m10.5 9.5.5 7M8 13h.1m5.4 0h.1"/>'
+  }, marketIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
+
+  // frontend/src/pantry-interior.js
+  var INTERIOR_CSS = `
+  .inside > svg.pantry-interior { position:absolute; inset:0; width:100%; height:100%; z-index:-1;
+    border-radius:11px; overflow:hidden; pointer-events:none; user-select:none; }
+  .pantry-interior { --lining:#e9f8fb; --recess:#93bdcd; --pool:#bafaff66; --edge:#618998; }
+  .dark .pantry-interior { --lining:#254957; --recess:#112b36; --pool:#69dfff30; --edge:#284855; }
+  .pantry-interior[data-finish=ice] { --lining:#e0f6ff; --recess:#79abd3; --pool:#c1efff99; --edge:#46759a; }
+  .dark .pantry-interior[data-finish=ice] { --lining:#244665; --recess:#102238; --pool:#61b8ff38; --edge:#23496c; }
+  .pantry-interior[data-finish=oak] { --lining:#f8e6c6; --recess:#bf8854; --pool:#ffdc8599; --edge:#814623; }
+  .dark .pantry-interior[data-finish=oak] { --lining:#594432; --recess:#352116; --pool:#ffd66d33; --edge:#6e3c22; }
+  .pantry-interior[data-finish=secondary] { --lining:#e8f4ff; --recess:#88a5cb; --pool:#dbfaffbd; --edge:#23384e; }
+  .dark .pantry-interior[data-finish=secondary] { --lining:#2a4568; --recess:#0d192f; --pool:#83ceff4d; --edge:#101d31; }
+  .inside > .pantry-interior[data-finish=rack] { --lining:#fff6e3; --recess:#d4be9e; --pool:#ffdc8abc; --edge:#51301c; border-radius:3px; }
+  .dark .pantry-interior[data-finish=rack] { --lining:#4a423b; --recess:#281f1b; --pool:#ffbe5647; --edge:#402218; }
+`, rect = (x, y, w, h, fill, r2 = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${fill}"/>`, face = (d, fill) => `<path d="${d}" fill="${fill}"/>`, full = "100%", instance = 0;
+  function pantryInterior(type, variant = "") {
+    let wood2 = type === "shelf", ice3 = type === "freezer", rack = wood2 && variant === "rack", secondary = type === "fridge" && variant === "secondary", finish = rack ? "rack" : secondary ? "secondary" : wood2 ? "oak" : ice3 ? "ice" : "steel", prefix = "pm-liner-" + ++instance + "-", paint = (key2) => `url(#${prefix}${key2})`, mirror = (name, art2) => `<g id="${prefix}${name}">${art2}</g><use x="-100%" transform="scale(-1 1)" href="#${prefix}${name}"/>`, gradient = (name, colors, direction = "vertical") => {
+      let tag = direction === "spot" ? "radialGradient" : "linearGradient";
+      return `<${tag} id="${prefix}${name}"${direction === "vertical" ? ' x2="0" y2="1"' : ""}>` + colors.map((color, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${color}"/>`).join("") + `</${tag}>`;
+    }, pattern = (name, width, height, art2) => `<pattern id="${prefix}${name}" width="${width}" height="${height}" patternUnits="userSpaceOnUse">${art2}</pattern>`, lamp = wood2 ? "#ffe5a0" : ice3 ? "#8bd5ff" : "#93f6ff", trim = secondary ? ["#0c1826", "#92a7bf", "#384e68", "#192c42", "#506780", "#0a1728"] : rack ? ["#724221", "#ffe1a3", "#de9e5e", "#cd8d4a", "#b17239", "#65351b"] : wood2 ? ["#6b361b", "#fcce8e", "#b67036", "#914926", "#e4a95c", "#63351a"] : ["#223c47", "#f4ffff", "#8ca7b1", "#536c78", "#bccfd5", "#2d4955"], defs = [
+      gradient("lining", ["var(--recess)", "var(--lining)", "var(--lining)", "var(--lining)", "var(--recess)"], "across"),
+      gradient("side", ["var(--edge)", "var(--recess)", "var(--lining)", "var(--edge)"], "across"),
+      gradient("cap", trim),
+      gradient("gasket", trim, "across"),
+      gradient("pool", ["var(--pool)", wood2 ? "#ffcb6100" : "#8be9ff00"], "spot"),
+      gradient("shade", ["#0410214d", "#12233800"]),
+      pattern("mount", 4, 17, rect(0, 4, 2, 6, "#ffffff79", 1) + rect(0, 3, 2, 6, "#17282e77", 1)),
+      rack ? pattern(
+        "grain",
+        152,
+        15,
+        face("M0 5C25 6 46 2 65 5S99 9 152 5Q89 12 64 6T0 5M0 13Q28 10 66 13T152 13V14Q96 17 61 14T0 13", "#5b2b184d") + face("M8 9Q30 6 53 9T94 10Q66 13 52 10T8 9M78 4Q89 0 105 3Q89 7 78 4", "#ffe5ae73") + face("M83 3Q90 2 99 3Q90 5 83 3", "#61321d66")
+      ) : wood2 ? pattern(
+        "grain",
+        71,
+        116,
+        face("M0 0H2V116H0ZM14 0Q20 57 14 116Q16 57 14 0M50 0Q38 58 50 116Q42 60 50 0", "#6c341417") + face("M3 0H4V116H3ZM34 9Q42 40 34 109Q40 52 34 9", "#ffedca49")
+      ) : pattern("fins", 5, 14, face("M2 3H4L3 11H1Z", "#7a98a4") + face("M2 3H3L2 11H1Z", "#c2d7df")),
+      rack ? pattern("wall", 67, 1, rect(0, 0, 1, 1, "#56291515") + rect(1, 0, 2, 1, "#fff4d51a")) : "",
+      secondary ? gradient("copper", ["#733822", "#ffe4be", "#ce7b4e", "#7f442b"], "across") : ""
+    ].join(""), svg = (art2) => `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" class="pantry-interior"
+      data-finish="${finish}" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+    <defs>${defs}</defs>${rect(0, 0, full, full, paint("lining"))}${art2}
+  </svg>`, glow = (x) => `<ellipse cx="${x}" cy="23" rx="33%" ry="113" fill="${paint("pool")}"/>`;
+    if (rack) {
+      let bolt = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#141d20"/>
+      <circle cx="${x}" cy="${y - 0.4}" r="2" fill="#d39855"/><circle cx="${x - 0.5}" cy="${y - 1}" r="1" fill="#ffe1a2"/>`, upright2 = rect(0, 0, 17, full, "#6d4026") + rect(0, 0, 9, full, paint("gasket")) + rect(10, 0, 5, full, "#a66b35") + rect(12, 0, 3, full, paint("mount")) + face("M8 51L42 18H52L9 60Z", "#321b1638") + face("M8 44L38 15H47L8 54Z", "#3d524d") + face("M8 51L44 15H47L8 55Z", "#152b28"), bracket = face("M0 0H30V16H12V40L9 43H0Z", "#203834") + face("M1 1H29V5H5V41H1Z", "#557069") + bolt(6, 8) + bolt(23, 8) + bolt(6, 35), beam = rect(0, 0, full, 23, "var(--edge)") + rect(0, 0, full, 16, paint("cap")) + rect(0, 0, full, 15, paint("grain")) + rect(0, 23, full, 24, paint("shade")), light2 = rect("17%", 16, "15%", 7, "#221911", 3) + rect("18%", 17, "13%", 6, "#eca454", 3) + rect("19%", 18, "11%", 4, "#fff6db", 2);
+      return svg(rect(0, 0, full, full, paint("wall")) + glow("24.5%") + glow("75.5%") + mirror("post", upright2) + beam + mirror("bracket", bracket + light2) + `<g transform="translate(0 -10)">${rect(0, full, full, 10, "#243a37")}
+        <g transform="translate(0 1)">${rect(2, full, full, 2, "#617972")}</g></g>`);
+    }
+    let post = rect(0, 0, 14, full, paint("side")) + rect(0, 0, 5, full, paint("gasket")) + (secondary ? rect(1, 0, 3, full, paint("copper")) + rect(5, 0, 4, full, "#6ccaff") + rect(6, 0, 2, full, "#efffff") : rect(5, 0, 2, full, wood2 ? "#f5bc7977" : "#e1ffffb3")) + rect(9, 0, 3, full, paint("mount")) + rect(14, 0, 1, full, "#122a3540") + face("M4 24L15 34V36L4 26Z", "#10202d55") + face("M5 24H15V34Z", "#0b253344"), panel = rect(0, 0, full, 18, paint("cap")) + rect(0, 16, full, 10, "var(--edge)") + rect(0, 17, full, 8, paint("shade")) + (secondary ? mirror("strip", rect("4%", 18, "40%", 5, "#78cdff", 2.5) + rect("5%", 19, "38%", 3, "#fff", 1.5)) : rect("7%", 18, "86%", 5, lamp, 2.5) + rect("8%", 19, "84%", 3, "#fffefa", 1.5)) + rect(0, 25, full, 12, paint("shade")), badge = secondary ? `
+    ${rect(-29, 0, 58, 24, paint("copper"), 8)}${rect(-27, 1, 54, 21, "#101f32", 7)}
+    ${[-12, 12].map((x) => `<g transform="translate(${x} 11.5)">
+      <circle r="8.5" fill="#091525" stroke="#7186a1"/>
+      ${[0, 72, 144, 216, 288].map((a) => `<path transform="rotate(${a})" d="M0 0Q-7-8 1-7Q5-7 0 0" fill="#97afc9"/>`).join("")}
+      <circle r="2.5" fill="${paint("copper")}"/></g>`).join("")}` : `
+      ${rect(-21, 0, 42, 16, paint("gasket"), 3)}
+      ${rect(-17, 1, 34, 13, "#122b32", 3)}
+      <g transform="translate(-7 7.5)" stroke="${lamp}" stroke-width="1.25" stroke-linecap="round">
+        ${[0, 60, 120].map((a) => `<path transform="rotate(${a})" d="M0 -4.5V4.5M-1 -3.8L0 -3 1 -3.8M-1 3.8L0 3 1 3.8" fill="none"/>`).join("")}
+      </g>
+      ${rect(2, 6, 9, 3, ice3 ? "#59c9ff" : "#4cf2ac", 1.5)}`, cooling = rect("7%", 3, "86%", 10, "#dfedf4", 4) + rect("7%", 2, "86%", 10, "#19333e", 4) + rect("8%", 2, "84%", 10, paint("fins")) + `<defs><g id="${prefix}badge">${badge}</g></defs><use x="50%" href="#${prefix}badge"/>`, base = `<g transform="translate(0 -10)">${rect(0, full, full, 10, paint("cap"))}
+    <g transform="translate(0 1)">${rect("4%", full, "92%", 1, "#ffffffc2")}</g></g>`, lights = glow("32%") + glow("68%"), header = panel + (wood2 ? rect(0, 0, full, 16, paint("grain")) : cooling);
+    return svg((wood2 ? rect(0, 0, full, full, paint("grain")) : "") + mirror("post", post) + (secondary ? lights + header : header + lights) + base);
+  }
+
+  // frontend/src/pantry-art.js
+  var p = (d, fill, stroke3 = "none", w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, l = (d, color, width = 2) => p(d, "none", color, width), e = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, c = (x, y, r2, color) => e(x, y, r2, r2, color), r = (x, y, w, h, rad, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="${color}"/>`, g = (transform, art2) => `<g transform="${transform}">${art2}</g>`, at = (x, y, angle, scale, art2) => g(`translate(${x} ${y}) rotate(${angle}) scale(${scale})`, art2), white = "#fffefa", cream = "#fff4cc", gold = "#ffbf23", amber = "#e98119", scarlet = "#ec392e", wine = "#a21b32", pine = "#145339", green = "#259449", lime = "#8bc844", blue = "#287ecc", navy = "#144c81", ice = "#c9e6f4", leaves = p("M0 0Q-10 1-12-9Q-3-10 0 0", green) + p("M0 0Q1-12 13-9Q10 1 0 0", lime) + l("M-8-6L0 0 9-7", pine, 1), tomato = e(0, 0, 14, 13, wine) + e(-1, -1, 13, 12, scarlet) + e(-4, -2, 9, 10, "#ff5533") + p("M0-10L7-13 5-9 11-7 3-7 0-3-2-7-10-6-5-10-6-13Z", pine) + l("M-10-1Q-9-5-6-5", "#ffc3a0", 2.4), egg = p("M0-12C-8-12-16 12 0 12S8-12 0-12", "#ce7735", "#a96133") + e(-1.5, -1, 7.5, 10.5, "#f3b974") + e(-4, -5, 2, 3.5, cream), salami = c(0, 0, 12.5, "#7c1d21") + c(0, 0, 11.5, "#ffd3ab") + c(0, 0, 10, "#cf4540") + [[-5, -4, 2], [4, -6, 1.4], [2, 2, 2.4], [-5, 4, 1.6], [6, 5, 1.3], [0, -3, 1]].map(([x, y, a]) => c(x, y, a, cream)).join(""), bean = e(0, 0, 8.5, 5.8, "#41211c") + e(-1, -1, 7.5, 4.7, "#8e4d2a") + l("M-7 0Q-1-3 1 0T7 0", "#e4a866", 1.7), cap = (color, shine, w = 19) => r(32 - w / 2, 4, w, 8, 2, color) + e(32, 4.6, w / 2, 1.6, shine) + l("M27 7V10M30 7V10M33 7V10", shine, 1.3), sauce = (mustard) => {
+    let dark2 = mustard ? "#ba6011" : "#9d1c2b", base = mustard ? gold : "#e73227", trim = mustard ? navy : pine;
+    return [
+      p("M25 14H39V19Q39 21 45 26Q49 30 48 36L47 53Q47 59 32 59T17 53L16 36Q15 30 19 26Q25 21 25 19Z", dark2, dark2),
+      p("M25 15H35Q35 21 40 27Q44 32 41 53Q40 58 26 57Q18 57 18 52L17 34Q17 29 22 25Q27 21 25 15", base),
+      l("M27 20Q27 24 22 27L20 31", mustard ? "#ffeb8f" : "#ff9678", 2.6),
+      p("M24 12Q24 9 27 9L29 3H35L37 9Q41 9 40 12V16H24Z", trim),
+      l("M26 11H37M30 5L30 8", mustard ? "#68b8d7" : "#6dc989", 1.6),
+      p("M18 33L24 32Q32 26 40 32L46 33L44 46Q32 57 20 46Z", white, trim, 1.8),
+      mustard ? p("M23 39L32 32 41 39 32 48Z", gold) + l("M27 41L32 35 37 41", navy, 2.8) : at(32, 40, 0, 0.59, tomato),
+      l("M22 53L25 54", mustard ? "#fff092" : "#ff8065", 2.6)
+    ].join("");
+  }, tub = (top, side, badge, picture2) => [
+    p("M8 20H56L53 49Q52 55 31 56T11 49Z", side, "#6a8fa1"),
+    p("M9 23L45 22 43 53Q13 56 12 48Z", white),
+    p("M10 31Q25 40 54 32L53 47Q35 56 11 47Z", badge),
+    p("M47 24H55L53 48 45 51Z", "#08355226"),
+    e(32, 23, 26, 8, side),
+    r(6, 17, 52, 6, 2, side),
+    e(32, 17, 26, 8, top),
+    e(32, 17, 22, 6, white),
+    e(32, 17, 18, 4, top),
+    l("M14 17Q18 14 26 14", white, 1.6),
+    e(30, 40, 12, 10, white),
+    picture2
+  ].join(""), apple = [
+    p("M0-12C-14-23-24-9-18 6Q-10 23 0 17Q12 23 18 5C25-11 13-21 0-12Z", wine, "#8e2427"),
+    p("M0-12C-12-21-22-9-17 5Q-11 19 0 14Q12 16 15 0Q17-17 0-12Z", scarlet),
+    p("M0-11Q-2-26 16-23Q13-13 0-11Z", lime, pine),
+    l("M0-10Q-1-18-6-21", "#643120", 3),
+    l("M-13-3Q-12-9-7-10", "#ffb695", 3.3)
+  ].join(""), spice = (powder, lid, art2) => [
+    r(15, 9, 34, 50, 8, "#7494a1"),
+    r(16, 10, 32, 47, 7, "#e1f3f5"),
+    r(18, 18, 28, 37, 5, powder),
+    e(32, 19, 14, 2.4, powder),
+    e(32, 19, 14, 2.4, "#ffffff3b"),
+    p("M38 16H46V50Q46 56 37 55Z", "#220e1235"),
+    ...[[24, 22], [29, 24], [37, 21], [42, 23], [26, 50], [34, 52], [41, 49]].map(([x, y]) => c(x, y, 1.3, "#2f1e1659")),
+    r(15, 7, 34, 10, 2.5, lid),
+    e(32, 7, 17, 3, lid),
+    e(32, 6.6, 15, 2, "#ffffff47"),
+    l("M20 11V14M24 11V14M28 11V14M32 11V14M36 11V14M40 11V14M44 11V14", "#fff5", 1.8),
+    p("M17 25Q32 29 47 25V45Q32 49 17 45Z", cream),
+    c(32, 36, 11, lid),
+    c(32, 36, 9.5, white),
+    art2,
+    l("M19 18V23M20 47V51", "#ffffffbf", 2.4)
+  ].join(""), mound = (color) => p("M23 41L30 31Q32 28 34 31L41 41Z", color, "#9f5a1a") + l("M28 38L32 32", cream, 2.5) + c(35, 38, 1.5, "#8b411e"), chili = p("M25 42Q32 39 33 32Q39 28 40 34Q38 41 25 42Z", scarlet, wine) + l("M35 32Q36 28 40 29", pine, 2.6) + l("M30 40L35 36", "#ffad75", 1.5), tin = (label, art2) => [
+    p("M10 13H54V52C54 61 10 61 10 52Z", "#7c9daa", "#526b79"),
+    p("M11 14H53V51C53 58 11 58 11 51Z", label),
+    p("M11 23Q32 29 53 23V45Q32 51 11 45Z", cream),
+    p("M42 13H53V54L42 57Z", "#17243847"),
+    l("M15 19V48", "#ffffff78", 3),
+    l("M11 51C11 58 53 58 53 51", "#eafaff", 2.3),
+    c(32, 36, 14, white),
+    art2,
+    e(32, 13, 23, 6.8, "#526978"),
+    e(32, 12, 23, 6.5, "#e4f0ef"),
+    e(32, 12, 20, 5, "#879fa8"),
+    e(32, 12.5, 18, 3.8, "#bfd0d3"),
+    e(36, 12, 6, 2.7, "#617986"),
+    e(36, 11, 6, 2.3, white),
+    e(36, 11, 3, 1.3, "#809898")
+  ].join(""), corn = g("rotate(22 32 36)", [
+    r(26, 24, 12, 23, 6, amber),
+    ...[28, 32, 36, 40].map((y) => c(29.5, y, 2.3, "#ffe878") + c(34.5, y, 2.2, gold)),
+    p("M32 49Q22 45 21 32Q32 37 32 49Z", green) + p("M31 49Q29 37 43 31Q44 43 31 49Z", lime, pine)
+  ].join("")), beans = [[26, 31, -36], [38, 34, 43], [29, 42, 18]].map(([x, y, a]) => at(
+    x,
+    y,
+    a,
+    0.9,
+    p("M-7 0C-7-8 7-8 7 0Q7 7 0 3Q-6 7-7 0Z", "#bd4131", "#80202b") + l("M-4-1Q-3-4 1-3", "#ff9e7d")
+  )).join(""), drink = (juice) => [
+    p("M24 10H40V17C40 22 48 22 48 32V54C48 62 16 62 16 54V32C16 22 24 22 24 17Z", juice ? "#d57f1e" : "#4186b3", juice ? "#9e521c" : navy),
+    p("M25 11H37V18C37 23 43 24 43 31V55Q20 59 18 53V31C18 23 25 23 25 18Z", juice ? "#ffc039" : "#7ddcff"),
+    cap(juice ? pine : blue, juice ? lime : ice),
+    l("M26 17Q26 21 21 26M21 51V54", "#ffffffaf", 2.8),
+    p("M17 29Q32 33 47 29V49Q32 53 17 49Z", juice ? cream : white),
+    juice ? at(32, 40, 0, 0.54, apple) : [
+      p("M17 42Q24 35 33 40Q41 44 47 37V48Q32 52 17 48Z", blue),
+      l("M18 45Q27 40 34 44T46 43", "#6bd5f7", 2),
+      c(29, 35, 3.2, "#4fc4f2"),
+      c(37, 36, 1.7, blue),
+      c(35, 24, 2.1, white),
+      c(40, 28, 1.3, white),
+      c(30, 20, 1.2, white)
+    ].join("")
+  ].join(""), prepared = [
+    [
+      /\b(?:paprika[ ,()-]*(?:pulver|edelsuss|edelsuess|rosenscharf|gerauchert|gemahlen)|geraucherte paprika|smoked paprika|paprika powder)\b/,
+      spice("#df4922", scarlet, mound(scarlet))
+    ],
+    [
+      /\b(?:dosentomaten|tomaten(?:stucke|[ ,()-]+(?:(?:aus der|in der|in) )?(?:dose|konserve|stuckig|gehackt|geschalt))|(?:dose|konserve|stuckige|gehackte|geschalte) tomaten|canned tomatoes)\b/,
+      tin(scarlet, at(32, 36, 0, 0.92, tomato))
+    ]
+  ], products = [
+    [/ketchup|catsup/, sauce(!1)],
+    [/senf|mustard/, sauce(!0)],
+    [/frischk(?:ä|ae)se|cream cheese|quark|cottage cheese/, at(0, 10, 0, 1, g("scale(1 .82)", tub("#7fc877", "#348464", green, at(30, 43, 0, 0.75, leaves))))],
+    [/gouda|emmental|cheddar|k(?:ä|ae)se|cheese/, [
+      p("M5 31L36 12Q50 11 59 24V47Q57 54 5 56Z", "#c96514", "#9c5013"),
+      p("M5 30L58 23V45Q45 50 5 52Z", gold),
+      p("M5 30L36 11Q43 10 46 14Q46 18 52 16Q57 19 59 23Z", "#ffe470", "#de8b14"),
+      ...[[14, 36, 3, 3], [29, 43, 5, 4], [42, 32, 4, 4], [52, 40, 3, 3], [37, 19, 5, 3], [23, 25, 3, 1.5]].map(([x, y, w, h]) => e(x, y + 1, w, h, "#ffef9d") + e(x, y, w, h, "#d76f13") + e(x + 0.8, y + 1, w - 0.9, h - 0.9, "#ed9217")),
+      l("M7 31L56 24", cream, 1.7)
+    ].join("")],
+    [/salami|pepperoni|wurst|sausage/, [
+      p("M17 33L8 16 15 15 13 8 24 17Z", wine),
+      l("M11 17L21 10", cream, 3),
+      p("M9 30Q4 14 23 10Q38 16 50 29L36 48Q24 44 9 30Z", "#852430", "#621b22"),
+      p("M8 25Q7 15 23 10Q36 15 50 29L43 39Q27 33 8 25Z", "#c13835"),
+      l("M12 20Q14 15 21 14M15 28Q23 19 32 16M23 32Q32 23 37 21", "#ed8e66", 2.5),
+      at(42, 38, 12, 1.22, salami),
+      at(27, 46, 15, 1, salami),
+      at(46, 49, 10, 0.88, salami)
+    ].join("")],
+    [/jogh?urt|yogh?urt|skyr/, [
+      p("M11 16H53L47 52Q46 58 31 58T17 52Z", "#c5cce4", "#736397"),
+      p("M12 16H42L38 55Q19 57 18 51Z", white),
+      p("M14 26Q33 34 51 24L48 46Q33 54 17 45Z", "#ce3374"),
+      p("M43 28L51 24 48 46 39 50Z", "#932263"),
+      e(32, 17, 23, 7, "#86356e"),
+      e(32, 14, 24, 7, "#fa78a0"),
+      e(32, 14, 19, 5, "#fff0f2"),
+      p("M48 13L60 17 52 21 44 17Z", "#ea5289"),
+      e(31, 37, 11, 11, white),
+      p("M31 34C17 24 26 46 31 46S45 24 31 34", scarlet),
+      at(31, 34, 6, 0.58, leaves),
+      l("M28 37V38M32 40V41M34 36V37", cream, 1.4)
+    ].join("")],
+    [/butter(?!milch|milk)/, [
+      p("M3 32L22 19 59 24 61 48 42 57 4 52Z", "#b28b42", "#99722c"),
+      p("M4 33L22 20 59 24 42 36Z", "#fff2bc"),
+      p("M4 33L42 36V55L4 51Z", "#ffcb40"),
+      p("M42 36L59 24 60 47 42 55Z", "#e7a639"),
+      l("M5 33L42 36 58 24", white, 2),
+      p("M7 36L38 39V52L7 48Z", blue),
+      p("M43 39L57 29 58 43 43 51Z", navy),
+      l("M12 42L18 45 24 42 32 46", cream, 3),
+      p("M19 22L24 19 32 20 17 33 10 33Z", white),
+      p("M23 24L35 15 53 17 43 26 43 32 23 30Z", "#ffd653", "#d79d1d"),
+      p("M23 24L35 15 53 17 43 26Z", "#fff29c"),
+      p("M43 26L53 17V23L43 32Z", "#eeb02a")
+    ].join("")],
+    [/paprika|bell pepper|capsicum|sweet pepper/, [
+      p("M26 22Q29 11 22 8Q28 3 31 7Q36 10 34 21Z", green, pine, 2),
+      p("M17 20Q22 12 31 19Q41 12 47 21Q59 23 53 45Q48 60 39 55Q33 63 24 55Q11 56 9 38Q7 21 17 20Z", wine, "#8b1724"),
+      p("M19 50Q11 48 10 35Q10 19 21 21Q17 37 23 49Z", "#ed3025"),
+      p("M37 20Q46 14 51 24Q56 38 44 50Q40 52 39 41Z", "#dc2c32"),
+      p("M20 31Q20 19 31 20Q42 21 39 40Q38 58 30 56Q20 57 20 31Z", "#fe462d"),
+      l("M24 31Q25 25 29 25M15 33L16 28M44 23L47 26", "#ffa088", 3),
+      p("M30 16L17 16 26 21 24 26 32 21 40 23 37 19 45 16Z", pine)
+    ].join("")],
+    [/gurke|cucumber|gherkin/, [
+      g("rotate(36 32 32)", [
+        r(18, 2, 24, 57, 12, pine),
+        r(18, 3, 19, 55, 10, green),
+        r(20, 6, 9, 46, 5, "#65b943"),
+        l("M24 11L24 38", "#b7df71", 2.8),
+        l("M34 9V48", "#12673d", 2.5),
+        ...[11, 22, 33, 44].map((y) => c(29, y, 1.6, pine) + c(21, y + 5, 1.3, "#3a9538"))
+      ].join("")),
+      ...[[9, 44], [22, 49], [35, 52]].map(([x, y]) => at(
+        x + 8,
+        y,
+        17,
+        0.8,
+        e(0, 2, 14, 10, pine) + e(0, -2, 14, 10, green) + e(0, -2, 12, 8.5, "#cef384") + e(0, -2, 7, 5, "#f5f6b6") + l("M-4-3L-2-2M3-5L2-3M1 0V2", "#8fbc50")
+      ))
+    ].join("")],
+    [/tomat/, at(39, 26, 14, 1.42, tomato) + at(21, 40, -14, 1.25, tomato) + at(44, 45, 19, 1, tomato) + l("M18 26Q31 26 38 11Q33 7 28 8M38 11Q43 9 49 12", pine, 3.4)],
+    [/schokolad|chocolate|schoko/, g("rotate(-10 32 32)", [
+      r(15, 5, 35, 52, 3, "#512622"),
+      ...[8, 19, 30].flatMap((y) => [18, 33].map((x) => r(x, y, 13, 9, 1.5, "#945036") + l(`M${x + 2} ${y + 6}v-4h8`, "#d58b58"))),
+      p("M14 26L23 30 31 28 42 33 51 29V53H14Z", ice, "#7798b1"),
+      p("M13 30L51 37V58H13Z", "#702064"),
+      p("M13 30L44 36V58H13Z", "#a13281"),
+      l("M16 35L41 40M17 54H41", "#ffc251", 1.5),
+      l("M20 48L26 42 31 48 36 44", cream, 3)
+    ].join(""))],
+    [/milch|milk|haferdrink|oat drink/, [
+      p("M23 9H41V18Q41 20 46 25Q50 28 50 34V54Q50 60 32 60T14 54V34Q14 28 18 25Q23 20 23 18Z", "#bdd9eb", "#6e9eb9"),
+      p("M24 10H36V18Q36 22 41 28V56Q18 59 16 53V33Q16 29 21 25Q24 21 24 18Z", white),
+      cap(navy, "#54b1ff", 22),
+      p("M15 29Q32 33 49 29V50Q32 55 15 50Z", blue),
+      p("M41 30L49 29V50L41 52Z", navy),
+      l("M19 33V48", "#66c8ff", 2.6),
+      p("M31 33Q24 41 24 44A7 6 0 0 0 38 44Q38 41 31 33Z", white),
+      l("M27 43Q27 46 30 46", "#89ceec"),
+      l("M20 54L26 55", white, 2.7)
+    ].join("")],
+    [/eier|\bei\b|\beggs?\b/, [
+      p("M4 31L16 17 59 21 61 42 50 56 7 52Z", "#5d887b", "#356858"),
+      ...[[20, 21, 0], [34, 21, 7], [49, 23, 7], [13, 33, -7], [28, 34, -8], [43, 35, 0]].map(([x, y, a]) => at(x, y, a, 0.92, egg)),
+      p("M3 34L14 38 20 34 28 40 35 36 43 41 51 38 61 28 59 43 50 56 7 52Z", "#93cabe", "#507f73"),
+      p("M51 38L61 28 59 43 50 56Z", "#4d8177"),
+      l("M10 39L13 48M24 42L26 51M40 43L41 52", "#65a598", 4),
+      l("M12 39L14 46M26 42L27 48M42 44L43 49", "#c6f2da", 1.7)
+    ].join("")],
+    [/pizza/, [
+      e(32, 34, 28, 25, "#a74d16"),
+      e(32, 30, 28, 25, "#f2a640"),
+      e(32, 30, 24, 21, "#c93219"),
+      e(32, 30, 22, 19, "#ffcf59"),
+      ...[[17, 27], [27, 18], [42, 22], [44, 37], [28, 42], [30, 30]].map(([x, y]) => c(x, y, 5.2, "#b72a21") + c(x - 1, y - 1, 4, scarlet) + c(x - 2, y - 2, 1.3, "#ff9b59")),
+      ...[[20, 35], [35, 14], [51, 29], [34, 39]].map(([x, y]) => at(x, y, -14, 0.38, leaves)),
+      l("M10 19Q17 10 27 9M46 12L50 15", "#ffe591", 3)
+    ].join("")],
+    [/\beis\b|speiseeis|eiscreme|eiskrem|vanilleeis|schokoeis|ice[ -]?cream|gelato/, [
+      p("M14 30L32 60 50 30Z", "#da8530", "#a8521a"),
+      p("M14 30L32 60 39 30Z", "#ffba55"),
+      l("M19 38L29 32M23 45L40 34M28 52L40 44M24 33L41 44M20 38L37 50M27 50L34 55", "#ad6725", 1.8),
+      c(44, 23, 11, "#62301e"),
+      c(43, 21, 10, "#95502a"),
+      c(20, 25, 11, "#d78927"),
+      c(19, 23, 10, cream),
+      p("M11 30Q17 35 23 30Q31 36 38 30Q43 34 52 28Q51 38 43 35Q41 44 38 35Q34 38 29 36Q21 39 20 34Q14 36 11 30Z", "#f16389"),
+      c(31, 17, 13, "#ed5f8c"),
+      c(29, 15, 11, "#ff98ba"),
+      l("M22 14L26 10M31 19L34 17M15 22L17 19", white, 2.4),
+      l("M37 9L35 11M29 24L26 22M45 19L48 21", cream, 2.5)
+    ].join("")],
+    [/lachs|salmon/, [
+      p("M5 38L26 12Q42 8 58 26L56 40Q43 51 24 57L7 48Z", "#194b5b", "#103943"),
+      p("M6 38L25 13Q41 9 58 25L55 36Q45 48 24 53L8 45Z", "#e3543e"),
+      p("M6 38L24 12Q40 7 58 25Q47 31 25 46Z", "#ff8861", "#bd4532"),
+      l("M19 20Q25 16 31 20L44 33M15 26Q22 23 28 27L37 37M10 33Q17 31 24 34L31 41M29 12L42 18 51 29M9 39L25 48 52 31", "#ffdbc0", 2.2),
+      l("M31 53Q37 44 51 42M43 47L44 38M42 47H54M36 50L36 42M36 50L48 53", pine, 2.4)
+    ].join("")],
+    [/spaghetti|spagetti|nudeln|pasta/, g("rotate(8 32 32)", [
+      p("M18 5H46L44 58H20Z", "#bf6414", "#9a4f15"),
+      ...Array.from({ length: 9 }, (_, i) => l(`M${20 + i * 3} 6L${22 + i * 2.5} 57`, i % 2 ? "#ee991c" : "#ffce4d", 2.8)),
+      r(17, 4, 30, 6, 1, pine),
+      r(19, 53, 26, 6, 1, pine),
+      p("M18 23L45 22 44 43 19 44Z", "#ac261a"),
+      p("M19 23L39 22 38 43 20 44Z", scarlet),
+      e(31, 33, 10, 8, cream),
+      at(31, 36, 0, 0.62, leaves),
+      l("M22 13V20M23 46V50", cream, 2)
+    ].join(""))],
+    [/(?:\b|langkorn|vollkorn|jasmin|natur|wild|sushi)reis\b|\brice\b|basmati|risotto/, [
+      p("M13 5H51L49 13Q58 27 52 51L55 58H9L12 51Q6 27 15 13Z", "#1b5083", navy),
+      p("M15 8H43L41 13Q49 27 42 51L43 56H11L14 50Q10 22 17 14Z", blue),
+      p("M14 16Q32 21 51 16L54 43Q38 51 11 45Z", ice),
+      p("M15 16Q29 19 43 17L45 44Q31 48 12 44Z", white),
+      ...[[20, 34], [26, 30], [33, 27], [38, 33], [44, 31]].map(([x, y]) => at(x, y, -24, 1, e(0, 0, 3.8, 6, "#ffe5a7"))),
+      p("M16 33H48Q46 45 32 45T16 33Z", navy),
+      l("M18 35H46", "#519dab"),
+      l("M16 9H43M18 52H41", "#7bcefa", 2.3),
+      at(38, 28, 12, 0.54, leaves)
+    ].join("")],
+    [/kaffee|coffee|espresso/, [
+      p("M11 9L38 4 48 9 51 53 42 58 7 56Z", "#46281c", "#331e19"),
+      p("M11 9L38 6 42 57 8 55Z", "#90502d"),
+      p("M11 14L39 12 41 47 8 47Z", "#602d22"),
+      p("M38 5L48 10 47 23 39 16Z", "#c5844c"),
+      l("M14 11L36 9M12 52H38", "#f5bd6f"),
+      e(25, 30, 12, 13, cream),
+      at(25, 30, -48, 1.06, bean),
+      at(46, 45, 24, 0.94, bean),
+      at(53, 54, -38, 1, bean),
+      at(36, 54, -16, 0.96, bean)
+    ].join("")]
+  ], pantryGoods = [
+    [/\b(?:salz|speisesalz|jodsalz|meersalz|steinsalz|tafelsalz|krautersalz|salt)\b/, spice(
+      "#ecfaff",
+      blue,
+      p("M24 40L29 32 34 39 37 35 40 41H24Z", ice, navy) + c(35, 31, 1.8, blue)
+    )],
+    [/\b(?:pfeffer(?:korner)?|peppercorns?|black pepper)\b/, spice(
+      "#594738",
+      "#293946",
+      [[28, 34], [36, 33], [33, 40]].map(([x, y]) => c(x, y, 3.8, "#3b2b26") + c(x - 1, y - 1, 1.4, "#a78e74")).join("")
+    )],
+    [/\b(?:curry(?:pulver| powder)?|madrascurry)\b/, spice("#cf7718", "#975320", mound(amber))],
+    [/\b(?:kurkuma(?:pulver)?|turmeric)\b/, spice(gold, "#d46816", mound(gold))],
+    [/\b(?:chill?i(?:pulver|flocken|schoten| powder| flakes)?|cayennepfeffer)\b(?![ -]+con carne)/, spice("#b42a1d", wine, chili)],
+    [/\boregano\b(?![ ,()-]+frisch)/, spice("#789337", pine, at(32, 41, -10, 0.68, leaves))],
+    [/\bbasilikum\b(?![ ,()-]+frisch)|\bdried basil\b/, spice(green, "#396b21", at(32, 40, 20, 0.62, leaves) + at(31, 35, -20, 0.46, leaves))],
+    [/\b(?:dosen(?:zucker)?mais|zuckermais|mais|canned corn|sweetcorn)\b/, tin(green, corn)],
+    [/^bohnen$|\b(?:dosenbohnen|dosenkidneybohnen|kidneybohnen|kidney beans|baked beans|canned beans|bohnen[ ,()-]+(?:(?:aus der|in der|in) )?(?:dose|konserve))\b|\b(?:dose|konserve)\s+(?:(?:rote|schwarze|weisse)\s+)?bohnen\b/, tin(wine, beans)],
+    [/\b(?:[a-z]*(?:konfiture|marmelade)|fruchtaufstrich|jam|marmalade)\b/, [
+      r(10, 16, 44, 43, 9, "#77404d"),
+      r(12, 16, 40, 41, 8, "#b82249"),
+      r(14, 18, 28, 37, 7, "#e53756"),
+      p("M11 26Q32 29 53 26V47Q32 51 11 47Z", cream),
+      e(32, 38, 15, 12, white),
+      p("M32 34C17 24 21 42 32 47C43 42 47 24 32 34Z", scarlet, wine),
+      at(32, 34, 0, 0.7, leaves),
+      l("M26 36V37M32 41V42M37 36V37", cream, 1.7),
+      p("M13 11H51L57 23Q52 26 47 22Q39 28 32 22Q24 28 17 22Q10 26 7 23Z", cream, wine),
+      r(10, 8, 44, 10, 3, scarlet),
+      e(32, 9, 22, 4, "#ff7461"),
+      ...[14, 24, 34, 44].map((x) => r(x, 12, 5, 5, 0, white) + r(x + 4, 18, 5, 5, 0, "#ff9b8e")),
+      l("M15 28V46", "#ffffff99", 2.7)
+    ].join("")],
+    [/\b(?:mineralwasser|sprudelwasser|tafelwasser|wasser|sprudel|(?:mineral |sparkling )?water)\b/, drink(!1)],
+    [/\b(?:apfel[ -]?(?:direkt)?saft|apple juice)\b/, drink(!0)],
+    [/\b(?:apfel|aepfel|apples?)\b(?![ -]+(?:saft|mus|kuchen|chips|essig|juice|pie|sauce))/, at(32, 35, -8, 1.23, apple)],
+    [/\b(?:bananen?|bananas?)\b/, [
+      p("M34 14Q40 35 13 44Q4 47 8 37Q27 29 28 14Z", gold, "#b66813", 1.8),
+      p("M39 14C51 32 39 55 14 54L8 48Q40 39 33 15Z", "#ffe84d", "#af641b", 1.8),
+      p("M43 14C65 32 48 62 21 58L17 53Q47 44 38 16Z", gold, "#bf6810", 1.8),
+      p("M43 15C59 35 41 53 21 55Q50 42 39 15Z", "#fff271"),
+      l("M23 45Q36 39 36 26M15 37Q24 33 27 27", cream, 2.6),
+      p("M27 17L31 5 38 6 44 17Z", lime, "#7c7723"),
+      l("M31 6L37 7M7 38V42M10 49L13 52M19 54L21 57", "#74441e", 3.4)
+    ].join("")],
+    [/\b(?:orangen?|apfelsinen?)\b(?![ -]+(?:saft|juice))/, [
+      c(26, 32, 22, "#cd6018"),
+      c(25, 31, 20.5, "#ff961c"),
+      c(22, 28, 16, "#ffb524"),
+      l("M12 29Q13 23 18 20", "#fff2ab", 3.5),
+      at(27, 14, 8, 1.18, leaves),
+      c(44, 42, 17, amber),
+      c(44, 42, 15, cream),
+      c(44, 42, 13, "#ff9c12"),
+      ...[0, 45, 90, 135].map((a) => g("rotate(" + a + " 44 42)", l("M44 28V56", cream, 1.8))),
+      c(44, 42, 2.5, cream)
+    ].join("")]
+  ];
+  function pantryArt(name) {
+    let key2 = String(name ?? "").normalize("NFC").toLowerCase(), folded = key2.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss"), match = prepared.find(([pattern]) => pattern.test(folded)) || products.find(([pattern]) => pattern.test(key2)) || pantryGoods.find(([pattern]) => pattern.test(folded));
+    return match ? `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="56.5" rx="23" ry="4.5" fill="#133c35" opacity=".17"/>${match[1]}</svg>` : "";
+  }
+
+  // frontend/src/pantry-view.js
+  var DAY = 864e5;
+  function today(hass) {
+    let local = /* @__PURE__ */ new Date(), zone = hass?.config?.time_zone;
+    if (zone)
+      try {
+        let parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(local), n = (type) => Number(parts.find((p3) => p3.type === type).value);
+        return Date.UTC(n("year"), n("month") - 1, n("day")) / DAY;
+      } catch {
+      }
+    return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) / DAY;
+  }
+  function expiry(item, day) {
+    if (!item.best_before || item.status === "empty" || item.qty === 0) return null;
+    let date = Date.parse(item.best_before + "T00:00:00Z");
+    if (!Number.isFinite(date)) return null;
+    let left = date / DAY - day;
+    return { date, left, kind: left < 0 ? "past" : left <= 3 ? "soon" : "later" };
+  }
+  var icons = {
+    fridge: '<rect x="5" y="2" width="14" height="19" rx="3"/><path d="M5 10h14M8 6v1m0 6v3m-1 5v1m10-1v1"/>',
+    freezer: '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m12 0-1 4 4 1M3 14l4 1-1 4m12 0-1-4 4-1"/>',
+    shelf: '<rect x="3" y="3" width="18" height="17" rx="2"/><path d="M12 3v17M9 10v3m6-3v3M5 21v1m14-1v1"/>',
+    add: '<path d="M5 12h14M12 5v14"/>',
+    phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/>',
+    gallery: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 17 6-6 4 4 3-3 5 5"/><circle cx="16" cy="8" r="1"/>',
+    camera: '<path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v2m0 3v.1"/>',
+    bin: '<path d="M3 6h18M9 5V3h6v2M5 6l1 14h12l1-14m-9 4v6m4-6v6"/>',
+    low: '<path d="M3 19h3v2H3zm7-7h3v9h-3zm7-8h3v17h-3z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/>'
+  }, icon = (id) => icons[id] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">${icons[id]}</svg>` : marketIcon(id), door = (c2) => /(tür|door|deur|porte)/i.test(c2), crisper = (c2) => /(gemüse|vegetable|groente|légume|zero|crisper)/i.test(c2);
+  function cabinetKind(loc) {
+    return /(gefrier|tiefkühl|freezer|vriez|congél)/i.test(loc.name) ? "freezer" : /(kühl|fridge|koelkast|frigo|réfrig|^siemens$)/i.test(loc.name) || loc.compartments.some((c2) => door(c2) || crisper(c2)) ? "fridge" : "shelf";
+  }
+  function finishFor(loc, all) {
+    let type = cabinetKind(loc);
+    if (type === "fridge")
+      return all.filter((l3) => cabinetKind(l3) === "fridge").findIndex((l3) => l3.name === loc.name) > 0 || /(?:kühlschrank|fridge)\s*(?:2|ii)$|zweiter|second fridge/i.test(loc.name) ? "secondary" : "";
+    if (type === "shelf") {
+      if (/gewürz|gewuerz|spice|épice|kruiden/i.test(loc.name)) return "spices";
+      if (/obst|fruit|gemüsekorb/i.test(loc.name)) return "fruit";
+      if (/regal|rack|shelving|étagère/i.test(loc.name)) return "rack";
+    }
+    return "";
+  }
+  function allPlaces(st) {
+    let known = [...st.locations || []], names = new Set(known.map((l3) => l3.name));
+    for (let it of st.pantry || [])
+      it.location && !names.has(it.location) && (names.add(it.location), known.push({ name: it.location, compartments: [] }));
+    return (!known.length || !st.locations?.length && st.pantry?.some((i) => !i.location)) && known.push({ name: "", compartments: [] }), known;
+  }
+  function picture(card, item) {
+    let art2 = pantryArt(item.name) || esc(emojiFor(item.name)), src = item.image && card._img(item.image);
+    return src ? `<img src="${esc(src)}" alt="" loading="lazy" draggable="false"><span class="fallback">${art2}</span>` : art2;
+  }
+  function itemButton(card, item, best, format) {
+    let tag = card._readOnly ? "div" : "button", qty = item.qty ?? 1, status = item.status || "ok", dateText = best && (best.left === 0 ? card.t("due_today") : best.left === 1 ? card.t("due_tomorrow") : format.format(best.date)), label = [item.name, qty, card.t("status_" + status), best && card.t("best_before") + " " + item.best_before].filter(Boolean).join(", ");
+    return `<${tag} ${card._readOnly ? "" : 'type="button" data-drag'} class="it st-${esc(status)}" data-uid="${esc(item.uid)}" title="${esc(item.name)}" aria-label="${esc(label)}">
+    <span class="pic">${picture(card, item)}</span>
+    ${qty !== 1 ? `<span class="qty">${esc(qty)}</span>` : ""}
+    <span class="nm">${esc(item.name)}</span>
+    ${status !== "ok" ? `<span class="state">${esc(card.t("status_" + status))}</span>` : ""}
+    ${best ? `<span class="date ${best.kind}" title="${esc(item.best_before)}">${best.left < 0 ? "! " : ""}${esc(dateText)}</span>` : ""}
+  </${tag}>`;
+  }
+  function drawPantry(card) {
+    let $ = (id) => card.shadowRoot.getElementById(id), st = card._state, locations = card._locations();
+    card._room && !locations.some((l3) => l3.name === card._room) && (card._room = null);
+    let shown = locations.filter((l3) => card._room == null || l3.name === card._room), first = st.locations?.[0]?.name || "", place = (i) => i.location || first, names = new Set(shown.map((l3) => l3.name)), items = (st.pantry || []).filter((i) => names.has(place(i))), low = (i) => i.status === "low" || i.status === "empty";
+    card._today = today(card._hass);
+    let dates = new Map(items.map((i) => [i.uid, expiry(i, card._today)])), due = (i) => dates.get(i.uid)?.left <= 3, lowCount = items.filter(low).length, dueCount = items.filter(due).length;
+    lowCount || (card._lowOnly = !1), dueCount || (card._dueOnly = !1);
+    let visible = (i) => card._lowOnly ? low(i) : card._dueOnly ? due(i) : !0, chip = (attr, text, on, type = "") => `<button class="chip ${type}${on ? " on" : ""}" aria-pressed="${on}" ${attr}>${text}</button>`, tabs = locations.length > 1 ? [
+      chip('data-room=""', esc(card.t("all")), !card._room),
+      ...locations.map((l3) => chip(`data-room="${esc(l3.name)}"`, esc(l3.name), card._room === l3.name))
+    ] : [], alerts = [];
+    lowCount && alerts.push(chip('data-low="1"', icon("low") + esc(card.t("low_n", { n: lowCount })), card._lowOnly, "alert")), dueCount && alerts.push(chip('data-due="1"', icon("calendar") + esc(card.t("due_n", { n: dueCount })), card._dueOnly, "due")), $("filters").innerHTML = [tabs, alerts].filter((group3) => group3.length).map((group3) => `<div>${group3.join("")}</div>`).join("");
+    let format = new Intl.DateTimeFormat(lang(card._hass), { day: "numeric", month: "short", timeZone: "UTC" }), current = shown.map((l3) => l3.name).join(`
+`);
+    current !== card._cabView && (card._cabView = current, card._opened = performance.now());
+    let elapsed = performance.now() - card._opened, html = shown.map((loc, index) => {
+      let here = items.filter((i) => place(i) === loc.name && visible(i));
+      if ((card._lowOnly || card._dueOnly) && !here.length) return "";
+      let known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
+        let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name);
+        if (!list.length && (card._filtering || card._lowOnly || card._dueOnly || unsorted && known.size)) return "";
+        let heading = esc(unsorted ? card.t("unsorted") : name), scan = !card._readOnly && !unsorted && st.can_scan && st.locations?.some((l3) => l3.name === loc.name) ? `<button type="button" class="scan-place" data-scan-place aria-label="${esc(card.t("scan_title"))} \xB7 ${heading}">${heading}${icon("camera")}</button>` : heading;
+        return `<section class="comp${unsorted ? " unsorted" : ""}${crisper(name) ? " crisper" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(name)}">
+        <h4 class="label">${scan}</h4><div class="items">${list.map((i) => itemButton(card, i, dates.get(i.uid), format)).join("")}</div></section>`;
+      }, main = loc.compartments.filter((c2) => !door(c2)).map((c2) => comp(c2)).join("") + comp("", !0), side = loc.compartments.filter(door).map((c2) => comp(c2)).join(""), type = cabinetKind(loc), finish = finishFor(loc, st.locations || locations), variant = finish === "spices" ? "rack spices" : finish, opening = type === "fridge" && !index && elapsed < 1e3 && card._config.animations !== !1;
+      return `<section class="cab ${type}${variant ? " " + variant : ""}" data-name="${esc(loc.name)}">
+      <h3 class="cab-title">${icon(type)}<span>${esc(loc.name || card.t("pantry"))}</span><small>${esc(card.t("stock_n", { n: here.length }))}</small></h3>
+      <div class="inside">${pantryInterior(type, finish === "spices" ? "rack" : finish)}${main ? `<div class="main">${main}</div>` : ""}${side ? `<div class="doorcol">${side}</div>` : ""}
+        ${opening ? `<span class="fridge-doors" aria-hidden="true" style="--elapsed:${-elapsed}ms"><i></i><i></i></span>` : ""}</div>
+      ${here.length ? "" : `<div class="empty">${esc(card.t("pantry_empty"))}</div>`}</section>`;
+    }).join(""), top = $("body").scrollTop;
+    $("body").innerHTML = `<div class="rooms">${html || `<div class="empty">${esc(card.t("no_places"))}</div>`}</div>`, $("body").scrollTop = top;
+  }
+
+  // frontend/src/stock-art.js
+  var p2 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, l2 = (d, stroke3, w = 1) => `<path d="${d}" stroke="${stroke3}" stroke-width="${w}" fill="none"/>`, b = (x, y, w, h, fill, r2 = 1) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${fill}"/>`, e2 = (x, y, rx, ry, fill) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, g2 = (transform, parts) => `<g transform="${transform}">${parts.join("")}</g>`, at2 = (x, y, scale, ...parts) => g2(`translate(${x} ${y}) scale(${scale})`, parts), white2 = "#fffcf1", dark = "#203849", shade = "#0b203452", light = "#ffffff88", red = "#df4c30", green2 = "#88b928", gold2 = "#ffb62e", blue2 = "#1881b6", teal = "#228b83", wood = "url(#_oak)", metal = "url(#_steel)", glass = "url(#_glass)", ice2 = "url(#_ice)", palettes = {
+    steel: "#96aab7 #f9fcff #b7cad5 #8597a8 #edf8ff",
+    glass: "#16223367 #ffffff82 #ffffff00 #05101c0a #01192d65",
+    navy: "#102335 #315373 #1e405b #0c2136 #294967",
+    brass: "#864426 #ffcf89 #f9a764 #974d24",
+    oak: "#995634 #d9904c #f4bb75 #ce8145 #974a27",
+    ice: "#598da9 #c7f7ff #edffff #97d8e5",
+    inside: "#462c26 #895338 #633a26",
+    glaze: "#124c57 #43b2a1 #128381 #074154",
+    apple: "#ff8051 #f33c27 #9d1324",
+    orange: "#ffdd56 #ff9a19 #dd5206",
+    pear: "#edf683 #aecb2b #608925",
+    grape: "#ad80c9 #673d93 #382350",
+    shadow: "#15192378 #17273536 #18273800"
+  };
+  function jar(color, lid = gold2, spice2 = !1) {
+    return [
+      e2(0, 0, 7, 1.6, shade),
+      b(-6, -16, 12, 16, "#dae6dd", 3),
+      b(-5.6, -14, 11.2, 13.5, color, 2.4),
+      e2(0, -13.6, 5.3, 1.15, light),
+      spice2 ? p2("M-3-11h1v1h-1zm5-1h1v1H2zM-2-3h1v1h-1zm4 0h1v1H2", "#45160677") : "",
+      b(-5.5, -10.5, 11, 6, "#fff0c8", 1.4),
+      spice2 ? p2("M0-9.6l2 2-2 2-2-2Z", color) : e2(0, -7.5, 2.5, 2.4, color),
+      b(-6, -16, 12, 16, glass, 3),
+      l2("M-4-12v7", light),
+      b(-5.6, -18.8, 11.2, 4, lid),
+      b(-5.6, -18.8, 11.2, 4, glass),
+      e2(0, -18.7, 5.6, 1.25, spice2 ? "#fac989" : "#ffebbd")
+    ].join("");
+  }
+  function bottle(color) {
+    return [
+      e2(0, 0, 5.5, 1.3, shade),
+      p2("M-2-23H2V-17C2-14 5-15 5-10V-2Q5 1 0 0Q-5 1-5-2V-10C-5-15-2-14-2-17Z", color),
+      b(-5, -11, 10, 7, "#fff2c9"),
+      e2(0, -7.5, 2.6, 2.5, color),
+      b(-5, -14, 10, 14, glass, 3),
+      l2("M-1-20v4l-2 3v7", light, 1.2),
+      b(-2.6, -24, 5.2, 3, gold2)
+    ].join("");
+  }
+  function box(color, milk = !1) {
+    return [
+      p2(milk ? "M0-15L3-20H11L14-16Z" : "M0-17L4-19H14L10-17Z", white2),
+      b(0, milk ? -16 : -17, 10, milk ? 16 : 17, color, 0.3),
+      p2("M10 0V-17L14-19V-2Z", color),
+      p2("M10 0V-17L14-19V-2Z", shade),
+      p2("M0-10Q5-7 10-11V-4Q5-1 0-5Z", white2),
+      e2(5, -7, 2.1, 2, color),
+      milk ? b(2, -21, 10, 2.4, color) : l2("M2-15H7", light, 1.5)
+    ].join("");
+  }
+  var can = (color) => [
+    b(-7, -15, 14, 15, metal, 1.6),
+    b(-7, -13, 14, 11, color),
+    e2(0, -7, 4, 3.8, white2),
+    e2(0, -7, 2.4, 2.2, color),
+    b(-7, -15, 14, 15, glass),
+    e2(0, -15, 7, 1.6, "#f4f3df"),
+    e2(0, -15, 5.7, 1, "#9ba29f")
+  ].join("");
+  function fridge(night) {
+    let panel = night ? "url(#_navy)" : metal, trim = night ? "url(#_brass)" : metal, side = night ? "#0c2032" : "#607688", face2 = [
+      b(2, 86, 69, 5, dark),
+      b(0, 0, 74, 88, dark, 3),
+      b(0, 0, 37, 64, panel, 2),
+      b(2, 2, 34, 60, "#39677c", 2),
+      b(4, 4, 32, 57, ice2, 2),
+      p2("M4 5L10 10V56L4 61Z", "#558ba4"),
+      p2("M4 4H36V9H10Z", "#91bfd4"),
+      b(9, 6, 26, 2, "#fff", 1),
+      l2("M6 9V56", "#e9ffff", 1.8),
+      ...[22, 39, 55].map((y) => at2(
+        4,
+        y,
+        1,
+        p2("M0 0L6-4H32V0Z", "#f0ffff"),
+        b(0, 0, 32, 2, "#518ba2"),
+        l2("M0 0H32", "#c4faff", 1.5)
+      )),
+      at2(10, 21, 0.68, box(blue2, !0)),
+      at2(25, 21, 0.57, bottle("#26845d")),
+      at2(32, 21, 0.58, bottle(gold2)),
+      at2(14, 38, 0.72, jar(red, red)),
+      at2(24, 38, 0.61, jar(blue2)),
+      at2(32, 38, 0.51, jar(green2)),
+      e2(14, 49, 5, 5, green2),
+      e2(22, 49, 5, 4.7, red),
+      e2(30, 48, 5.8, 6, "#41a844"),
+      b(5, 49, 31, 11, "#bdebf4a1", 1.7),
+      l2("M6 49H35M15 52H26", white2, 1.7),
+      b(37, 0, 37, 64, panel, 2),
+      l2("M39 1H72V61", light, 0.7),
+      b(40, 13, 3.5, 42, shade),
+      b(39, 12, 3.4, 42, trim, 1.5),
+      b(47, 15, 21, 28, side, 2),
+      b(48, 16, 19, 26, "#122630", 1.5),
+      b(50, 23, 15, 17, "url(#_navy)"),
+      p2("M50 40L53 37H63L65 40Z", metal),
+      b(55, 22, 5, 3, side),
+      l2("M52 19H57M61 19H63", "#63eeff", 1.8),
+      p2("M44 47L73 33V42L44 56Z", "#ffffff12"),
+      b(0, 66, 74, 22, panel, 2),
+      b(8, 69, 58, 4, shade, 2),
+      b(7, 68, 58, 3, trim, 1.4),
+      l2("M3 86H71", "#000e2150")
+    ];
+    return [
+      e2(78, 96, 73, 15, "url(#_shadow)"),
+      p2("M42 13L62 4H134L114 16Z", panel),
+      p2("M114 16L134 4V88L114 103Z", side),
+      l2("M115 80L134 67", dark, 2),
+      g2("matrix(1 .045 0 1 40 12)", face2),
+      g2("matrix(1 -.38 0 1 13 22)", [
+        b(-3, 0, 31, 65, panel, 2),
+        b(0, 1, 26, 62, "#d4edf2", 1.7),
+        b(2, 3, 22, 57, ice2, 1.5),
+        l2("M4 4V58", white2, 1.4),
+        at2(9, 27, 0.73, bottle(red)),
+        at2(18, 27, 0.79, bottle("#679433")),
+        at2(9, 55, 0.82, bottle("#f09b16")),
+        at2(18, 55, 0.81, bottle("#187c66")),
+        ...[21, 49].map((y) => at2(1, y, 1, b(0, 0, 25, 9, "#b9e8f4bc", 2), l2("M0 0H25", white2, 2), b(0, 8, 25, 2, "#5599b0"))),
+        b(-5, 10, 2.5, 44, trim)
+      ])
+    ].join("");
+  }
+  function pantry(open) {
+    let board = (y) => at2(
+      0,
+      y,
+      1,
+      p2("M0 0L10-5H104L94 0Z", "#fbc17e"),
+      p2("M94 0L104-5V-1L94 4Z", "#93502a"),
+      b(0, 0, 94, 4, wood),
+      l2("M1 0H93", "#ffe1a3"),
+      b(4, 4, 86, 1.7, "#22100431")
+    ), post = (x) => at2(
+      x,
+      0,
+      1,
+      b(0, 0, 5, 91, dark),
+      b(1, 0, 1, 89, "#748799"),
+      ...[6, 16, 34, 43, 61, 70, 85].map((y) => b(3, y, 1, 2, "#071d2c"))
+    ), door2 = [
+      b(0, 0, 22, 86, wood, 1.6),
+      b(3, 4, 16, 78, "#8e4828", 1.6),
+      b(4, 6, 14, 75, "#d18b52", 1.3),
+      l2("M5 80V7H17M9 10V59", "#ffcf8780", 1.2),
+      b(16, 35, 3, 19, "url(#_brass)")
+    ];
+    return [
+      e2(80, 97, 77, 14, "url(#_shadow)"),
+      g2("matrix(1 .04 0 1 30 9)", [
+        ...open ? [at2(10, -5, 0.99, post(0), post(90)), l2("M12 5L100 82M100 5L12 82", "#486078", 2)] : [b(0, 0, 96, 89, "url(#_inside)"), p2("M94 0L104-5V83L94 89Z", "#804124")],
+        ...[0, 27, 55, 83].map(board),
+        at2(13, 26, 0.96, jar(red)),
+        at2(27, 26, 1.06, jar("#8ea62c", red)),
+        at2(40, 26, 0.9, jar("#dfa029", teal)),
+        at2(48, 26, 1.05, box(teal)),
+        at2(61, 26, 0.98, box(gold2)),
+        at2(76, 26, 0.87, bottle("#237c54")),
+        at2(85, 26, 0.9, bottle("#e79a28")),
+        at2(6, 54, 1.12, box(red)),
+        at2(19, 54, 1, box(blue2)),
+        ...[red, green2, red].map((color, i) => at2(39 + i * 14, 54, 0.96, can(color))),
+        at2(81, 54, 1.1, jar("#fda128", red)),
+        ...[teal, teal, "#964124", "#a9621d"].map((color, i) => at2(11 + i * 11, 82, 0.97, bottle(color))),
+        at2(49, 82, 1.15, box("#eb8c1f")),
+        at2(73, 82, 0.95, jar(red)),
+        at2(85, 82, 0.95, jar(teal)),
+        ...open ? [post(0), post(90)] : [
+          g2("matrix(-1 .47 0 1 1 2)", door2),
+          g2("matrix(1 .35 0 1 93 2)", door2)
+        ]
+      ])
+    ].join("");
+  }
+  function spices() {
+    let colors = ["#d5411d", "#fcac13", "#738830", "#73492c", "#cc572f", "#517428", "#ffc649"];
+    return [
+      e2(78, 96, 74, 14, "url(#_shadow)"),
+      g2("matrix(1 .055 0 1 17 10)", [
+        p2("M114 81L133 67V-4L121 1V29L114 34Z", "#784023"),
+        p2("M-3 31L9 25V41H-3Z", "#b5733d"),
+        b(9, 0, 115, 50, wood, 3),
+        b(12, 4, 109, 40, "#864324"),
+        ...[0, 1].map((i) => at2(
+          9 - i * 9,
+          38 + i * 35,
+          1,
+          p2("M0 0L10-6H124L114 0Z", "#ffc87c"),
+          ...colors.map((_, j) => at2(9 + j * 16, -2, 1, g2(
+            "scale(1.27 1.52)",
+            [jar(colors[(j + i * 3) % 7], wood, !0)]
+          ))),
+          b(-1, -3, 117, 10, wood, 2),
+          l2("M1-2H113", "#ffecb5", 1.5),
+          e2(4, 2, 1.5, 1.5, dark),
+          e2(110, 2, 1.5, 1.5, dark)
+        )),
+        b(-3, 31, 5, 50, "#99502a"),
+        b(113, 32, 5, 50, "#9d4c22")
+      ])
+    ].join("");
+  }
+  function fruit() {
+    return [
+      e2(80, 99, 78, 12, "url(#_shadow)"),
+      p2("M7 79L26 67H152L134 91H7Z", "#f9c177"),
+      p2("M7 79L134 85 152 67V79L134 97 7 91Z", wood),
+      l2("M12 80L133 86 149 70", "#ffe8af", 1.6),
+      l2("M16 74L138 80", "#cc813e"),
+      e2(79, 80, 58, 9, "url(#_shadow)"),
+      b(57, 78, 46, 7, "url(#_glaze)", 3),
+      e2(79, 52, 50, 11, "#0f4e56"),
+      p2("M36 17C35 41 58 47 91 32C74 63 26 58 31 16Z", "#eb8b08"),
+      p2("M36 9Q56 37 86 21C71 45 38 41 31 11Z", "#ffcf27"),
+      l2("M39 18Q51 32 73 27", "#fff189", 3),
+      l2("M31 15L29 9", "#673e23", 4),
+      p2("M94 21C91 33 69 47 96 53C131 57 112 32 108 22Q101 9 94 21Z", "url(#_pear)"),
+      l2("M101 18Q100 12 104 8", "#7b471e", 2.8),
+      p2("M104 12Q118 15 122 5Q107 3 104 12", "#429333"),
+      e2(52, 48, 17, 16, "url(#_orange)"),
+      l2("M41 44Q43 39 48 38", "#fff1aa", 2.7),
+      p2("M78 34C53 24 56 66 77 63C101 69 106 23 78 34Z", "url(#_apple)"),
+      l2("M78 35L75 26", "#663b22", 2.6),
+      p2("M77 31Q92 34 96 23Q82 20 77 31", "#4b9930"),
+      l2("M65 45Q65 40 70 39", "#ffbb9b", 3),
+      p2("M29 52Q79 67 129 52Q119 87 79 83T29 52Z", "url(#_glaze)"),
+      l2("M29 52Q79 67 129 52", "#fff3cb", 3),
+      l2("M34 60Q79 73 124 60", "#f7be5b", 1.8),
+      l2("M44 67L51 72", light, 3),
+      ...[[115, 36], [106, 43], [119, 46], [99, 50], [111, 54], [123, 55], [105, 62], [117, 65], [110, 72]].map(([x, y]) => e2(x, y, 6, 6, "url(#_grape)") + e2(x - 2, y - 2, 1.6, 1, light)),
+      p2("M117 37Q120 21 135 28Q131 39 117 37", "#45973c")
+    ].join("");
+  }
+  function freezer() {
+    return [
+      e2(82, 96, 75, 15, "url(#_shadow)"),
+      g2("matrix(1 .055 0 1 15 4)", [
+        b(6, 83, 91, 9, dark),
+        b(22, 0, 104, 35, metal, 4),
+        b(26, 3, 96, 29, "#6d96a9", 3),
+        b(29, 6, 90, 25, ice2, 3),
+        b(50, 25, 50, 3, white2),
+        p2("M0 49L22 30H126L103 49Z", white2),
+        p2("M6 48L24 33H117L99 48Z", "#226586"),
+        at2(20, 51, 1.1, box(blue2)),
+        at2(37, 51, 1, box(teal)),
+        at2(52, 51, 0.85, box(gold2)),
+        at2(71, 50, 1.1, box(red)),
+        at2(88, 49, 0.85, box("#53afdf")),
+        l2("M9 46H101M11 42H107M21 43V49M37 43V49M53 43V49M70 43V49M85 43V49", "#d2f6ff", 1.4),
+        p2("M103 49L126 30V69L103 88Z", "#7693a5"),
+        b(0, 48, 104, 41, metal, 2),
+        b(1, 50, 102, 38, "#eaf7fbaf", 2),
+        b(33, 48, 36, 6, dark, 2),
+        b(36, 48, 30, 2, metal),
+        b(78, 75, 21, 9, dark, 2),
+        e2(83, 79, 2, 2, "#60ee94"),
+        l2("M89 79H95", "#84dcff", 2),
+        ...[0, 60, 120].map((a) => g2(`translate(51 70) rotate(${a})`, [
+          l2("M0-12V12M-4-10L0-6 4-10M-4 10L0 6 4 10", blue2, 2.5)
+        ])),
+        ...[0, 1, 2, 3].map((i) => l2(`M110 ${69 + i * 3}l10-8`, dark, 1.3))
+      ])
+    ].join("");
+  }
+  var scenes = {
+    fridge: () => fridge(!1),
+    secondary: () => fridge(!0),
+    rack: () => pantry(!0),
+    shelf: () => pantry(!1),
+    spices,
+    fruit,
+    freezer
+  }, instance2 = 0;
+  function storageArt(kind) {
+    let body = (Object.prototype.hasOwnProperty.call(scenes, kind) ? scenes[kind] : scenes.shelf)(), prefix = "stock-art-" + ++instance2 + "-";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><defs>${Object.entries(palettes).filter(([key2]) => body.includes("#_" + key2 + ")")).map(([key2, colors]) => {
+      let radial = ["shadow", "apple", "pear", "grape", "orange"].includes(key2), tag = radial ? "radialGradient" : "linearGradient", direction = radial ? key2 === "shadow" ? "" : 'cx="30%" cy="24%" r="80%"' : ["ice", "inside"].includes(key2) ? 'x2="0" y2="1"' : "", stops = colors.split(" ").map((color, i, all) => `<stop offset="${i / (all.length - 1)}" stop-color="${color}"/>`).join("");
+      return `<${tag} id="${prefix + key2}" ${direction}>${stops}</${tag}>`;
+    }).join("")}</defs>${body.replaceAll("#_", "#" + prefix)}</svg>`;
+  }
+
+  // frontend/src/shopping.js
+  var canEdit = (card) => Array.isArray(card._state?.stock_targets) && !card._config.wish_mode && !card._state.stock_targets_read_only, image = (name) => `<span class="plan-image">${pantryArt(name) || icon("shelf")}</span>`, management = (card) => esc(card.t("plan_min"));
+  function goalButton(card, product, short = !1) {
+    if (!canEdit(card)) return "";
+    let t2 = targetFor(card._state, product);
+    return `<button type="button" class="plan-edit" data-goal>${management(card)}${t2 ? " \xB7 " + t2.minimum : " +"}</button>`;
+  }
+  function editGoal(card, item, back) {
+    if (!canEdit(card)) return;
+    let t2 = targetFor(card._state, item), id = idOf(item), name = t2?.name || item.name, ref = t2 || { name, product_id: id }, total = estimate(card._state, ref).qty, goBack = () => back ? back() : card.closeSheet();
+    card.sheet(`<h3>${management(card)}</h3>
+    <form class="goal-form">
+      <div class="plan-heading">${image(name)}<div><strong>${esc(name)}</strong>
+        <span>${esc(card.t("stock_home", { n: total }))}</span></div></div>
+      <label for="goal-min">${esc(card.t("plan_goal_label"))}</label>
+      <div class="goal-set"><button type="button" data-step="-1" aria-label="${esc(card.t("less"))}">\u2212</button>
+        <input required id="goal-min" type="number" step="1" inputmode="numeric" min="1" max="999" value="${t2?.minimum ?? ""}" placeholder="1\u2013999">
+        <button type="button" data-step="1" aria-label="${esc(card.t("more"))}">+</button></div>
+      <p>${esc(card.t(id ? "plan_goal_info" : "plan_by_name"))}</p>
+      <p class="plan-error" role="alert" hidden></p>
+      <div class="goal-actions"><button type="button" id="goal-back">${esc(card.t("plan_cancel"))}</button>
+        <button type="submit" class="plan-primary" id="goal-save">${esc(card.t("save"))}</button></div>
+      ${t2 ? `<button type="button" id="goal-remove">${esc(card.t("plan_remove"))}</button>` : ""}
+    </form>`, (root) => {
+      let field = root.querySelector("#goal-min"), form = root.querySelector("form"), error = form.querySelector(".plan-error"), busy = !1, save = async (minimum) => {
+        if (busy || !canEdit(card) || !Number.isInteger(minimum) || minimum < 0 || minimum > 999) return;
+        let data = t2 ? { uid: t2.uid, expected: t2.minimum, minimum } : { name, ...id ? { product_id: id } : {}, expected: 0, minimum };
+        busy = !0;
+        for (let control of form.elements) control.disabled = !0;
+        try {
+          await card._hub.call("stock_target/set", data), form.isConnected && goBack();
+        } catch {
+          if (!form.isConnected) return;
+          error.textContent = card.t("plan_conflict"), error.hidden = !1, busy = !1;
+          for (let control of form.elements) control.disabled = !1;
+        }
+      };
+      form.onsubmit = (event) => {
+        event.preventDefault(), field.checkValidity() && save(field.valueAsNumber);
+      }, root.querySelector("#goal-back").onclick = goBack, t2 && (root.querySelector("#goal-remove").onclick = () => save(0));
+      for (let b2 of root.querySelectorAll("[data-step]")) b2.onclick = () => {
+        field.value = Math.max(1, Math.min(999, (field.valueAsNumber || 0) + Number(b2.dataset.step)));
+      };
+      field.focus({ preventScroll: !0 });
+    });
+  }
+  function candidates(state, term, existing) {
+    if (!term) return [];
+    let matches2 = [];
+    for (let item of [...state.pantry || [], ...state.cart?.lines || [], ...state.staples || []]) {
+      let key2 = keyOf(item);
+      if (!item.name || existing.has(key2) || !nameKey(item.name).includes(term)) continue;
+      existing.add(key2);
+      let stock2 = stockFor(state, item);
+      matches2.push({ name: item.name, product_id: idOf(item), qty: stock2?.qty || 0, entries: stock2?.entries || [], status: "new" });
+    }
+    return matches2;
+  }
+  function tabBar(card, active) {
+    let title = (id) => esc(card.t(id));
+    return `<div class="plan-tabs">
+    <button type="button" data-map-open aria-pressed="${!active}">${title("stock_map")}</button>
+    <button type="button" data-list-open aria-pressed="${active}">${title("plan_title")}</button>
+  </div>`;
+  }
+  function shoppingList(card, toRooms, initial = "") {
+    card.sheet(`${tabBar(card, !0)}
+    <div class="shopping"><input type="search" id="target-q" autocomplete="off" placeholder="${esc(card.t("plan_search"))}"
+       aria-label="${esc(card.t("plan_search"))}">
+    <div class="plan-results"></div></div>`, (root) => {
+      root.querySelector("[data-map-open]").onclick = toRooms, root.setAttribute("aria-label", card.t("plan_title"));
+      let input = root.querySelector("#target-q"), results = root.querySelector(".plan-results");
+      input.value = initial;
+      let message = "", pending = /* @__PURE__ */ new Set();
+      function draw() {
+        let st = card._state, query = nameKey(input.value), { goals, manual } = restockPlan(st), need = goals.filter((r2) => r2.status === "need"), done = goals.filter((r2) => r2.status === "enough" || r2.status === "cart"), check = goals.filter((r2) => ["ordered", "name", "unknown"].includes(r2.status)), manualRows = manual.map((it) => {
+          let stock2 = stockFor(st, it);
+          return { name: it.name, product_id: idOf(it), qty: stock2?.qty || 0, entries: stock2?.entries || [it], status: it.status, manual: !0 };
+        }), items = [...need, ...manualRows, ...check, ...done], extra = candidates(st, query, new Set(items.map(keyOf))), all = [...items, ...extra], indices = new Map(all.map((r2, i) => [r2, i])), drawRow = (r2) => {
+          let { name, target, status, qty, count, minimum, missing } = r2, index = indices.get(r2), reason = r2.manual ? card.t("status_" + status) : card.t("plan_" + status, { n: missing }), fill = status === "need" && canEdit(card) && card._hass?.connected !== !1, places = [...new Set(r2.entries.map((it) => it.location).filter(Boolean))].join(" \xB7 "), metric = [
+            (status === "name" ? "\u2248 " : "") + card.t("stock_home", { n: qty }),
+            count != null && card.t("plan_in_cart", { n: count }),
+            target && card.t("plan_min_n", { n: minimum })
+          ].filter(Boolean).join(" \xB7 "), percent = (n) => Math.min(100, n * 100 / minimum);
+          return `<article data-plan-id="${esc(keyOf(r2))}" data-index="${index}"${r2.manual ? " data-manual" : ""} class="plan-row plan-${status}">
+          <div class="plan-top">${image(name)}<strong>${esc(name)}</strong><span class="plan-state">${esc(reason)}</span></div>
+          <div class="plan-metric">${esc(metric)}</div>
+          ${target ? `<div class="plan-track" aria-hidden="true"><i style="width:${percent(qty + (count || 0))}%"></i><b style="width:${percent(qty)}%"></b></div>` : ""}
+          ${places ? `<div class="plan-place">${esc(places)}</div>` : ""}
+          ${status === "name" ? `<div class="plan-place">${esc(card.t("plan_by_name"))}</div>` : ""}
+          ${canEdit(card) ? `<div class="plan-actions">${goalButton(card, r2, !0)}
+            ${fill ? `<button type="button" class="plan-primary" data-fill ${pending.has(target.uid) ? "disabled" : ""}>${esc(card.t("plan_fill", { n: Math.min(50, missing) }))}</button>` : ""}</div>` : ""}
+        </article>`;
+        }, part = (title, rows2) => {
+          let hits = rows2.filter((r2) => !query || nameKey(r2.name).includes(query));
+          return hits.length ? `<h4>${esc(card.t(title))} \xB7 ${hits.length}</h4>${hits.map(drawRow).join("")}` : "";
+        }, sections = part("plan_buy", need) + part("plan_manual", manualRows) + part("plan_check", check) + part("plan_done", done) + part("plan_more", extra), position = results.scrollTop, units = need.reduce((n, r2) => n + r2.missing, 0), summary = units ? card.t("plan_total", { n: units }) : check.length || !goals.length ? card.t("plan_no_auto") : card.t("plan_zero");
+        results.innerHTML = `${message ? `<p class="plan-error" role="alert">${esc(message)}</p>` : ""}
+        ${query ? "" : `<div class="plan-overview"><b>${esc(summary)}</b>
+          <span>${esc(card.t(goals.length ? "plan_context" : "plan_intro"))}</span></div>`}
+        ${sections || `<p class="empty">${esc(card.t(query ? "stock_empty" : "plan_intro"))}</p>`}`, results.scrollTop = position, results.onclick = async (event) => {
+          let el = event.target.closest("[data-index]");
+          if (!el || !canEdit(card)) return;
+          let row2 = all[Number(el.dataset.index)];
+          if (event.target.closest("[data-goal]")) {
+            editGoal(card, row2, () => shoppingList(card, toRooms, input.value));
+            return;
+          }
+          let button = event.target.closest("[data-fill]");
+          if (!button || button.disabled || !row2.target || pending.has(row2.target.uid)) return;
+          let live = targetFor(card._state, row2), fresh = live && estimate(card._state, live);
+          if (!fresh || live.uid !== row2.target.uid || fresh.status !== "need" || fresh.missing !== row2.missing || card._hass?.connected === !1) return draw();
+          pending.add(live.uid), button.disabled = !0, message = "";
+          try {
+            await card._hub.call("cart/add", { product_id: live.product_id, count: Math.min(50, fresh.missing), stock_target_uid: live.uid });
+          } catch {
+            message = card.t("plan_check_cart");
+          } finally {
+            pending.delete(live.uid), root.isConnected && draw();
+          }
+        };
+      }
+      input.oninput = () => {
+        results.scrollTop = 0, draw();
+      }, card._refreshSheet = draw, draw(), root.querySelector(".sheet-x").focus({ preventScroll: !0 });
+    });
+  }
+
+  // frontend/src/shopping-styles.js
+  var SHOPPING_CSS = `
+  .box .sheet-in:has(.plan-tabs) { position:relative; display:flex; flex-direction:column; width:100%; height:96%;
+    padding:10px; max-width:740px; box-sizing:border-box; max-height:96%; overflow:hidden; }
+  .sheet-in:has(.plan-tabs) .sheet-x { position:absolute; top:10px; right:10px; z-index:1; }
+  .plan-tabs { display:flex; align-items:center; margin:0 50px 9px 0; gap:3px; flex:none; background:#15725b15;
+    padding:3px; border-radius:14px; }
+  .plan-tabs button, .shopping button, .goal-form button, .sheet-in .plan-edit, .duplicate-actions button {
+    border:0; border-radius:11px; font-size:13px; font-weight:700; cursor:pointer; padding:8px 11px; min-height:40px;
+    background:#17806915; color:inherit; line-height:1.2; overflow-wrap:anywhere; }
+  .plan-tabs button { flex:1; padding:5px 2px; min-width:0; background:none; font-size:clamp(11px,3.55cqw,14px); }
+  .plan-tabs button[aria-pressed=true], .sheet-in button.plan-primary { background:#12694e; color:white; }
+  .box.dark .plan-tabs { background:#0b211f80; }
+  .box.dark .plan-tabs button[aria-pressed=true], .box.dark .sheet-in button.plan-primary { background:#ffe099; color:#183e31; }
+  .box.dark .sheet-in .plan-edit { background:#e4faeb17; }
+  .shopping { --plan-bg:#eef5ef; --plan-face:white; --plan-ink:#18392e; display:flex; flex-direction:column;
+    color:var(--plan-ink); background:var(--plan-bg); overflow:hidden; border-radius:14px; flex:1; min-height:0; }
+  .box.dark .shopping { --plan-bg:#102723; --plan-face:#1b3c35; --plan-ink:#effff5; }
+  .shopping input { flex:none; border:1px solid #7fa79d; border-radius:11px; background:white;
+    color:#102d23; font:inherit; font-size:16px; height:42px; margin:9px 9px 4px; padding:0 10px; min-width:0; }
+  .plan-results { overflow:auto; flex:1; min-height:0; overscroll-behavior:contain; padding:5px 9px 12px; }
+  .plan-overview { display:flex; gap:3px; flex-direction:column; border-radius:12px; background:linear-gradient(114deg,#155341,#19715b);
+    padding:13px 15px; color:white; }
+  .plan-overview b { font-size:19px; line-height:1.28; }
+  .plan-overview span, .plan-place { font-size:12px; line-height:1.35; opacity:.87; }
+  .plan-results h4 { font-size:14px; margin:15px 3px 7px; color:var(--plan-ink); }
+  .plan-row { padding:9px 12px 10px; margin:0 0 8px; background:var(--plan-face); border:1px solid #819f951f;
+    box-shadow:0 2px 3px #072d2110; border-radius:15px; overflow-wrap:anywhere; }
+  .plan-top,.plan-heading { display:flex; gap:9px; align-items:center; margin:0 0 5px; font-size:15px; line-height:1.22; }
+  .plan-top strong { flex:1; min-width:0; }
+  .plan-state { padding:5px 8px; border-radius:9px; background:#ffe4a8; font-size:12px; font-weight:700;
+    color:#653b0b; max-width:42%; }
+  .plan-cart .plan-state,.plan-enough .plan-state { color:#16523e; background:#d1f6df; }
+  .plan-empty .plan-state { color:#89291e; background:#ffe3d8; }
+  .plan-image { flex:none; display:grid; place-items:center; width:39px; height:39px; border-radius:12px; background:#ecf4ed; color:#16513b; }
+  .plan-image svg { width:34px; height:34px; }
+  .plan-metric { font-size:13px; line-height:1.42; font-weight:600; }
+  .plan-track { height:6px; background:#85968d47; border-radius:4px; position:relative; overflow:hidden; margin:7px 0; }
+  .plan-track i,.plan-track b { position:absolute; inset:0 auto 0 0; background:#eab348; }
+  .plan-track b { background:#16966c; }
+  .box.dark .plan-track b { background:#70dcb0; }
+  .plan-actions, .goal-actions, .duplicate-actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin:9px 0 0; }
+  .plan-actions .plan-edit { padding:8px; font-size:12px; }
+  .plan-actions [data-fill] { flex:1; }
+  .plan-actions button:disabled,.goal-form button:disabled { opacity:.58; cursor:wait; }
+  .plan-heading { clear:both; margin:0 0 17px; overflow-wrap:anywhere; font-size:17px; }
+  .plan-heading span:not(.plan-image) { display:block; font-size:13px; margin:2px 0; }
+  .goal-form, [data-duplicate] { clear:both; padding:8px 1px; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+  .goal-form label { display:block; font-weight:650; }
+  .goal-set { display:flex; gap:6px; margin:9px 0; }
+  .goal-set button { width:48px; font-size:21px; }
+  .goal-set input { min-width:0; flex:1; font-size:19px; text-align:center; min-height:44px; border:1px solid #81b6a2;
+    border-radius:11px; background:#f7fbf7; color:#13382d; }
+  .goal-actions button, .duplicate-actions button { min-height:44px; flex:1; }
+  .goal-form #goal-remove { margin:12px 0 0; width:100%; color:#912d18; background:#fee8db; }
+  .plan-error { padding:10px; font-size:14px; border-radius:10px; color:#862613; background:#fee7df; }
+  [data-duplicate] p { padding:12px; border-radius:12px; background:#ffedc8; color:#64421d; }
+  [data-duplicate] strong { font-size:17px; }
+  .stock-detail > .plan-edit { width:100%; margin:0 0 9px; }
+  .home-btn { position:relative; }
+  .home-btn [data-plan-count] { position:absolute; right:-5px; top:-5px; min-width:18px; height:18px;
+     line-height:18px; font-size:11px; background:#a63825; border:1px solid #fff4d4; color:white; border-radius:12px; }
+`;
+
   // frontend/src/styles.js
   var BASE_CSS = `
+  .stock-line { display:flex; align-items:center; gap:9px; justify-content:space-between; padding:9px 0;
+    font-size:14px; line-height:1.35; border-bottom:1px solid #718a802e; text-align:left; overflow-wrap:anywhere; }
+  .stock-line strong, .stock-line span { display:block; }
+  .stock-line span { font-size:12px; font-weight:500; opacity:.87; }
+  .stock-line b { white-space:nowrap; padding:4px 7px; color:#16523e; background:#e2f5e8; border-radius:8px; }
+  .cart-stock { margin-top:5px; font-size:12px; font-weight:500; overflow-wrap:anywhere; white-space:normal; }
+  .cart-stock summary { cursor:pointer; padding:5px 7px; width:fit-content; color:#134734; background:#dbf3e6; border-radius:8px; font-weight:700; }
+  .cart-stock .stock-line { font-size:12px; flex-wrap:wrap; gap:4px; }
+  .cart-stock .stock-line span { font-size:11px; }
+  .cart-stock[open] { min-width:0; }
+  .cart-row:has(.cart-stock[open]) { flex-wrap:wrap; }
+  .cart-row:has(.cart-stock[open]) .cart-name { flex-basis:calc(100% - 60px); }
+  .cart-row:has(.cart-stock[open]) .stepper { margin-left:auto; }
+  /* Reserve the same shelf height with or without a stock button. */
+  .p:has([data-stock]) .img { height:70px; }
+  .p .stock-slot:not(:empty) { height:34px; display:flex; justify-content:center; align-items:center; }
+  .aisle .stock-slot { background:white; }
+  .p [data-stock] { pointer-events:auto; display:flex; cursor:pointer; padding:0 6px; justify-content:center; align-items:center;
+    border:1px solid #ffffffbe; border-radius:9px; color:white; background:#0b5b46; box-shadow:0 1px 5px #132f384a;
+    min-height:31px; line-height:1.1; font-size:11px; font-weight:750; gap:3px; touch-action:manipulation; }
+  .p [data-stock] svg { height:14px; width:14px; flex:none; }
+  .p [data-stock].low { background:#ffdf8b; color:#623900; }
+  .p [data-stock].empty { background:#a23325; }
+  .p [data-stock].ordered { background:#18578b; }
+  .p [data-stock]:focus-visible, .cart-stock summary:focus-visible { outline:3px solid #007bcd; }
+
   :host { display:block; }
   ha-card { display:block; overflow:hidden; }
   .box { position:relative; display:flex; flex-direction:column; overflow:hidden;
@@ -1354,7 +2700,7 @@
   .p .img { height:104px; background:var(--tile); border-radius:10px 10px 4px 4px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(0,0,0,.15); }
   .p .img img { max-width:92%; max-height:92%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
   .p .img .emo { font-size:44px; }
-  .p .name { font-size:12px; line-height:1.2; margin:5px 2px 3px; height:2.4em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .p .name { font-size:12px; line-height:1.2; margin:5px 2px 3px; height:2.4em; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .p .tag { background:#fff; color:#111; border-radius:4px 4px 0 0; padding:3px 6px 4px; height:40px; box-sizing:border-box; display:flex; flex-direction:column;
     align-items:flex-start; border:1px solid rgba(0,0,0,.15); border-bottom:none; }
   .p .tag .z { display:flex; gap:5px; align-items:baseline; white-space:nowrap; }
@@ -1432,45 +2778,543 @@
   @media (prefers-reduced-motion: reduce) { .bounce, .p.ok::after, .p.placeholder .img, .toast.in { animation:none; } .ghost.fly { transition:none; } }
 `, smallOk = !0, noSmallPictures = () => {
     smallOk = !1;
-  }, small = (url) => smallOk ? String(url).replace(/\/medium\.png$/, "/small.png") : url, tileHtml = ({ p: p2, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
-    let promo = !!p2.promo, price = promo && p2.promo_price != null ? `<span class="z"><b>${money2(p2.promo_price)}</b><s>${money2(p2.regular_price)}</s></span>` : `<span class="z"><b>${money2(p2.price) || "&nbsp;"}</b></span>`, e2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-    return `<div class="p${promo ? " promo" : ""}" data-list="${e2(list)}" data-i="${i}" title="${e2(p2.name)}">
-    <div class="img">${p2.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e2(small(p2.image))}" data-full="${e2(p2.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
-    ${promo ? `<span class="flag">${e2((p2.promo_label || "%").slice(0, 18))}</span>` : ""}
-    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e2(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e2(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
-    <div class="name">${e2(p2.name)}</div>
-    <div class="tag${promo ? " promo" : ""}">${price}<small>${e2(p2.unit || "")}</small></div></div>`;
+  }, small = (url) => smallOk ? String(url).replace(/\/medium\.png$/, "/small.png") : url, tileHtml = ({ p: p3, i, list, money: money2, stock: stock2 = "", removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
+    let promo = !!p3.promo, price = promo && p3.promo_price != null ? `<span class="z"><b>${money2(p3.promo_price)}</b><s>${money2(p3.regular_price)}</s></span>` : `<span class="z"><b>${money2(p3.price) || "&nbsp;"}</b></span>`, e3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    return `<div class="p${promo ? " promo" : ""}" data-list="${e3(list)}" data-i="${i}" title="${e3(p3.name)}">
+    <div class="img">${p3.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e3(small(p3.image))}" data-full="${e3(p3.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
+    ${promo ? `<span class="flag">${e3((p3.promo_label || "%").slice(0, 18))}</span>` : ""}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e3(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e3(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
+    <div class="name">${e3(p3.name)}</div><div class="stock-slot">${stock2}</div>
+    <div class="tag${promo ? " promo" : ""}">${price}<small>${e3(p3.unit || "")}</small></div></div>`;
   }, placeholderTiles = (n = 5) => Array.from({ length: n }, () => '<div class="p placeholder"><div class="img"></div><div class="name">&nbsp;</div><div class="tag"><b>&nbsp;</b></div></div>').join("");
+
+  // frontend/src/pantry-styles.js
+  var PANTRY_CSS = `
+  .box { container-type:inline-size; min-height:420px; --floor:#f7f6ef; --ink:#153d32; --trim:#16614f;
+    --face:#fff; --chip:#e4ece4; --rim:#cbd9ce; --glass:#c3dfec; --steel:#edf4f5; --depth:#97b4c3; }
+  .box.dark { --floor:#102724; --ink:#ecf8f2; --trim:#154d41; --face:#1c3833; --chip:#274540; --rim:#3b5f55;
+    --glass:#254453; --steel:#486578; --depth:#132f3d; }
+  .box svg { display:block; width:21px; height:21px; flex:none; }
+  .box button { touch-action:manipulation; }
+  .box button:focus-visible, .box input:focus-visible, .box select:focus-visible { outline:3px solid #228ed5; outline-offset:1px; }
+  .box .head, .box.dark .head { background:var(--trim); color:#fff; padding:8px 14px; border:none; gap:9px; }
+  .head > svg { width:27px; height:27px; }
+  .head .title { font-size:clamp(17px,2.4cqw,22px); letter-spacing:-.025em; }
+  .iconbtn { border:none; border-radius:14px; width:42px; height:42px; display:grid; place-items:center;
+    padding:0; color:white; background:#ffffff22; cursor:pointer; }
+  .iconbtn#add { color:#174332; background:#ffce61; }
+  .iconbtn#add svg { stroke-width:2.5; width:24px; height:24px; }
+  .filters { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; padding:10px 12px 0; }
+  .filters:empty { display:none; }
+  .filters > div { display:flex; flex-wrap:wrap; gap:5px; max-width:100%; }
+  .filters .chip { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:35px; max-width:100%;
+    font-size:13px; font-weight:650; border:none; border-radius:12px; color:var(--ink); background:var(--chip);
+    padding:6px 11px; overflow-wrap:anywhere; }
+  .filters .chip svg { width:16px; height:16px; }
+  .filters .chip.on { color:#fff; background:#15624d; }
+  .filters .alert { color:#754100; background:#ffecbc; }
+  .filters .due { color:#943627; background:#ffe3d7; }
+  .filters .alert.on { color:#fff; background:#944a04; }
+  .filters .due.on { color:#fff; background:#a23426; }
+  .box.dark .filters .chip.on { box-shadow:inset 0 0 0 1px #ffffff90; }
+  .body { min-height:0; overflow-x:hidden; scrollbar-width:thin; }
+  .rooms { display:grid; gap:18px; padding:12px; grid-template-columns:minmax(0,1fr); }
+  .box.panel { min-height:220px; max-height:max(220px,calc(var(--room,100dvh) - max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))); }
+  .box .head, .box.dark .head { background:linear-gradient(112deg,#105947,#103d35); box-shadow:inset 0 -1px #ffcf6a70; }
+  .filters { flex:none; max-height:30%; overflow:auto; scrollbar-width:thin; }
+  .filters .chip, .iconbtn, .dock button:not(.help) { box-shadow:inset 0 1px #ffffff38,inset 0 -2px #0f27191a,0 1px 2px #19322512; }
+  .cab { --metal:linear-gradient(98deg,#6e8a96,#ecf5f8 3%,#94abb4 7%,#d1e4eb 27%,#f0f8fc 44%,#a1bcc9 89%,#e0f0f4 97%,#728b96);
+    --edge:#7292a1; --sign:#114f43; --stripe:#f1c15b;
+    position:relative; border-radius:20px; padding:0 10px 12px; background:var(--metal); border:1px solid var(--edge);
+    box-shadow:inset 0 2px 0 #ffffffa9,inset 0 -4px 0 #203d503b,0 7px 12px -4px #081e2973; }
+  .dark .cab { --metal:linear-gradient(103deg,#26404b,#90a9b5 3%,#486373 9%,#688395 33%,#9fb5bf 52%,#446072 90%,#859faa 98%,#263d46); }
+  .cab-title { display:flex; align-items:center; gap:7px; color:#f4fffe; margin:5px 0; padding:6px 12px;
+    background:linear-gradient(107deg,#ffffff10,transparent 36%,#0002 70%),var(--sign); border-radius:12px 12px 5px 5px;
+    font-size:16px; line-height:1.16; font-weight:750; letter-spacing:-.015em; border-bottom:2px solid var(--stripe);
+    box-shadow:inset 0 2px #031f2547,0 1px #ffffff9e; }
+  .cab-title span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .cab-title small { font-size:12px; font-weight:650; letter-spacing:0; padding:4px 9px; color:#f5fff9;
+    border-radius:7px; background:#051e24a1; box-shadow:inset 0 1px 2px #052430,0 1px #ffffff53; font-variant-numeric:tabular-nums; }
+  .inside { position:relative; display:flex; align-items:stretch; gap:8px; isolation:isolate; border-radius:12px;
+    padding:30px 11px 11px; box-shadow:0 1px 1px 1px #ffffff75,0 -1px 2px 2px #082a3899; }
+  .inside > div { position:relative; min-width:0; flex:1; box-sizing:border-box; display:flex; flex-direction:column; gap:6px; }
+  .inside .main + .doorcol { flex:0 0 28%; padding-left:6px; border-left:3px solid #f1fdff9e;
+    box-shadow:inset 5px 0 8px -6px #00283db3,-2px 0 #32576888; }
+  .comp { position:relative; flex:1 0 auto; min-height:70px; padding:3px 4px 11px; display:flex; flex-direction:column;
+    border-radius:5px; background:linear-gradient(180deg,#0b334022,transparent 19%,transparent 80%,#08374322); }
+  .comp::before, .comp::after { content:''; position:absolute; pointer-events:none; left:-2px; right:-2px; }
+  .comp::before { bottom:7px; height:23px; clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);
+    background:linear-gradient(110deg, transparent 30%,#fff5 31% 39%,transparent 40% 72%,#fff6 73% 80%,transparent 81%),
+      linear-gradient(#528a9f69,#b4e6f4a8 40%,#dbfafdb0); border-top:1px solid #f0ffffad; }
+  .comp::after { bottom:0; height:8px; border-radius:3px;
+    background:linear-gradient(115deg,transparent 15%,#ffffffaf 16% 26%,transparent 27% 68%,#fff9 69% 71%,transparent 72%),
+      linear-gradient(#fff 0 14%,#b0e1ed 18% 44%,#74afc1 55%,#48869e 79%,#ccf2fb 82%);
+    box-shadow:0 3px 5px -1px #0e344c91,inset 0 0 0 1px #eeffff82; }
+  .doorcol .comp, .comp.crisper, .freezer .comp { border:1px solid #f3ffffac; border-radius:11px;
+    box-shadow:inset 0 -8px 13px #dffbff47,0 2px 4px #0923374d; background:#5aa4be21; }
+  .doorcol .comp::before, .comp.crisper::before, .freezer .comp::before { bottom:1px; height:29%; left:0; right:0;
+    clip-path:none; border-radius:4px 4px 10px 10px; background:linear-gradient(116deg,#b4ebff3b 19%,#fffffe5e 19.5% 26%,transparent 26.5% 70%,#fff4 70.5% 72%,transparent 73%),linear-gradient(#c0eeff14,#88cadd61); }
+  .doorcol .comp::after, .comp.crisper::after, .freezer .comp::after { left:0; right:0; height:10px; border-radius:0 0 9px 9px;
+    background:linear-gradient(120deg,transparent 23%,#ffffff9c 24% 31%,transparent 32%),linear-gradient(#fff,#bce3ee 23%,#72a5bf 71%,#315972 88%,#caebf6); }
+  .comp.crisper, .freezer .comp { padding-bottom:14px; }
+  .comp.crisper { background:linear-gradient(175deg,#57b68633,#24956147); --sign:#205839; }
+  .comp.crisper .items::after, .freezer .items::after { content:''; position:absolute; bottom:4px; left:37%; width:26%; height:7px;
+    border-radius:8px; z-index:1; background:linear-gradient(#648592,#c5e1eb 35%,#fff 55%,#a2bfcc); box-shadow:0 2px 3px #153d53bf; pointer-events:none; }
+  .cab.freezer { --sign:#145079; --stripe:#8cdeff; }
+  .cab.shelf, .dark .cab.shelf { --metal:repeating-linear-gradient(86deg,transparent 0 6px,#ffdb8d17 7px,transparent 10px),linear-gradient(98deg,#855130,#ecbb79 4%,#b87944 10%,#d8a76a 58%,#ab6e33 90%,#db9d59 97%,#79401d);
+    --edge:#91623e; --sign:#633c24; --stripe:#eab973; }
+  .shelf .comp::before { background:linear-gradient(#9b5d247a,#f3c585); }
+  .shelf .comp::after { background:linear-gradient(#ffe1a7,#c99055 40% 74%,#946538); }
+  .cab.fridge.secondary { --sign:#193659; --stripe:#ffb781; --edge:#0f2030;
+    --metal:linear-gradient(98deg,#0b192a,#728ba1 3%,#21364a 8%,#506981 40%,#223951 72%,#14253b 90%,#69829c 97%,#122438);
+    --copper:linear-gradient(90deg,#803f26,#f8aa72 17%,#ffe8c7 34%,#d68555 65%,#a9532e 90%,#ffd1a0); }
+  .secondary .cab-title { background:linear-gradient(113deg,#375777,#11243b 39%,#1d334e 88%,#314961); }
+  .secondary .cab-title > svg { color:var(--stripe); }
+  .secondary .inside { box-shadow:0 1px 1px 1px #e6a079,0 -1px 2px 2px #091427; }
+  .secondary .inside .main + .doorcol { border-color:#ffa96b; box-shadow:inset 4px 0 8px -6px #000b,-2px 0 #53321f; }
+  .secondary .comp::after {
+    background:var(--copper) left center / 8px 100% no-repeat,var(--copper) right center / 8px 100% no-repeat,
+      linear-gradient(115deg,transparent 11%,#fff8 11.5% 22%,transparent 23% 69%,#fff6 70% 74%,transparent 75%),
+      linear-gradient(#fff 0 15%,#b4e6ff 18%,#6796bf 41%,#233d60 79%,#a5e1fc 88%);
+    box-shadow:0 3px 5px -1px #0e1e3ba8,inset 0 0 0 1px #ffffff59; }
+  .secondary .comp.crisper .items::after { background:linear-gradient(#7a422d,#f9c59e 32%,#fff3d8 50%,#c47a50); }
+  .secondary .empty { color:#fff; opacity:1; }
+
+  /* Exposed timber uprights with dark corner fittings and a recessed wall. */
+  .cab.shelf.rack { --sign:#20463e; --stripe:#f9ca7b; --edge:transparent;
+    --metal:linear-gradient(90deg,#3b271a,#f7c784 3px,#96562e 6px,#512d18 10px,transparent 10px calc(100% - 10px),#512d18 calc(100% - 10px),#96562e calc(100% - 6px),#e2a35c calc(100% - 3px),#3b271a);
+    border-radius:5px; box-shadow:inset 0 5px #3a4d49,inset 0 -7px #243a37,0 6px 9px -5px #1d100999; }
+  .rack .cab-title { border-radius:2px; background:linear-gradient(110deg,#fff1,transparent 40%,#0002 70%),var(--sign);
+    box-shadow:inset 0 1px #9ca792,inset 0 -2px #11211ca3,0 4px 0 #694225; }
+  .rack .inside { border-radius:3px; box-shadow:0 1px 1px #674224,0 -2px 0 #ffc980; }
+  .rack .comp { background:linear-gradient(#41231132,transparent 22%,transparent 70%,#673a1d1a); }
+  .rack .comp::before { height:25px; bottom:9px; clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);
+    border-color:#85562d; background:repeating-linear-gradient(2deg,#93531a17 0 1px,transparent 1px 5px),
+      linear-gradient(#a56a38,#dfab6d 24%,#f0c991 62%,#ffe0ab);
+    box-shadow:inset 0 2px 4px #69320e38; }
+  .rack .comp::after { height:10px; border-radius:2px;
+    --stud:radial-gradient(circle,#ffe9a7 1px,#bc863e 2px,#162725 2.5px,transparent 3px);
+    background:var(--stud) left center / 14px 100% no-repeat,var(--stud) right center / 14px 100% no-repeat,
+      linear-gradient(90deg,#354945 14px,transparent 14px calc(100% - 14px),#354945 calc(100% - 14px)),
+      repeating-linear-gradient(178deg,#6e3c181f 0 1px,transparent 1px 3px),
+      linear-gradient(#ffe2a8,#d4944f 38%,#b67033 81%,#774321);
+    box-shadow:inset 0 1px #fff4bf91,inset 0 -1px #46220e8a,0 4px 5px -2px #2e140ca8; }
+  .cab.rack.spices { --sign:#713320; --stripe:#ffd488; }
+  .rack.spices .comp::before { background:linear-gradient(#935832,#f0b467 62%,#ffdb9a); }
+  .rack.spices .comp::after { box-shadow:inset 0 1px #fff6cf91,inset 0 -1px #733c15,0 -2px #ffd68a,0 -4px #a86429,0 4px 5px -2px #2e140ca8; }
+  .dark .rack .comp::before { filter:brightness(.7); }
+  .dark .secondary .it .nm { background:#122642ed; }
+  .box:not(.dark) .rack .it .nm, .box:not(.dark) .secondary .it .nm { text-shadow:0 1px 2px #fff,0 0 4px #fff; }
+  .box:not(.dark) .rack .it .nm { border-radius:4px; background:#fff7e2db; box-shadow:0 0 0 2px #fff7e2db; }
+  .comp .label { align-self:center; font-size:12px; font-weight:700; line-height:1.15; color:#fff; max-width:100%;
+    margin:0 0 3px; padding:4px 9px; border-radius:7px; text-align:center; box-sizing:border-box; overflow-wrap:anywhere;
+    background:var(--sign); box-shadow:inset 0 1px #ffffff57,0 2px 0 #0f293bc2,0 3px 5px #14394b42; }
+  .comp .label:has(.scan-place) { padding:0; }
+  .box .scan-place { display:flex; align-items:center; justify-content:center; gap:6px; min-height:28px; max-width:100%;
+    cursor:pointer; padding:4px 9px; color:inherit; border-radius:inherit; background:none; border:0; overflow-wrap:anywhere; }
+  .box .scan-place svg { width:15px; height:15px; color:var(--stripe); }
+  .scan-place:hover { background:#ffffff17; }
+  .fridge-doors { display:none; }
+  @media (prefers-reduced-motion:no-preference) {
+    .motion .fridge-doors { display:flex; position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden;
+      border-radius:11px; perspective:940px; perspective-origin:50% 34%; }
+    .fridge-doors i { flex:1; position:relative; transform-origin:left; --angle:-98deg; border-radius:10px 6px 6px 10px;
+      background:linear-gradient(105deg,#fff3,transparent 21% 45%,#fff3 49%,transparent 62%),linear-gradient(90deg,#6f8793,#d6e5ea 5%,#abbdc5 32%,#eff8fb 80%,#9baeb7 98%,#324851);
+      box-shadow:inset 0 2px 2px #fff9,inset 0 -4px 5px #142b3859,0 0 16px #0a2335; backface-visibility:hidden;
+      animation:open-fridge 930ms cubic-bezier(.42,0,.2,1) var(--elapsed) both; }
+    .fridge-doors i + i { transform-origin:right; --angle:98deg; border-radius:6px 10px 10px 6px;
+      background:linear-gradient(78deg,transparent 28%,#fff5 45%,transparent 60%),linear-gradient(90deg,#43535c,#9eb7c2 2%,#dfecef 16%,#c2d3d9 61%,#99aeb7 93%,#dce4e8 98%,#617686); }
+    .fridge-doors i::after { content:''; position:absolute; top:21%; height:36%; right:7%; width:clamp(10px,4cqw,20px); border-radius:10px;
+      background:linear-gradient(90deg,#426171,#f0ffff 32%,#a4bfca 69%,#527182); box-shadow:2px 4px 5px #102f4199; }
+    .fridge-doors i + i::after { left:7%; }
+    .secondary .fridge-doors i { background:linear-gradient(116deg,transparent 29%,#b7d3e824 40%,transparent 50%),var(--metal); }
+    .secondary .fridge-doors i::after { background:var(--copper); }
+    .fridge-doors i:first-child::before { content:''; position:absolute; top:10%; left:23%; width:44%; height:22px; border-radius:7px;
+      background:radial-gradient(circle at 30% 50%,#66f9a1 2px,transparent 3px),linear-gradient(#6cdddf,#6cdddf) 67% 50% / 28% 3px no-repeat,#112f3a;
+      box-shadow:0 1px 2px white,inset 0 2px 3px #071820; }
+    @keyframes open-fridge { 0%,8% { transform:rotateY(0); } 75% { opacity:1; } 100% { transform:rotateY(var(--angle)); opacity:0; visibility:hidden; } }
+    .motion .it:hover .pic { transform:translateY(-3px) scale(1.05); }
+    .motion .it .pic { transition:transform .2s ease-out; }
+  }
+  .comp.drop-hover { transform:none !important; box-shadow:inset 0 0 0 3px #1672b9 !important; background:#76cfff5c; }
+  .items { display:grid; align-items:start; gap:8px 4px; margin-block:auto;
+    grid-template-columns:repeat(auto-fit, minmax(min(100%,clamp(58px,11cqw,95px)),1fr)); }
+  .items:empty { min-height:45px; }
+  .box .it { position:relative; cursor:grab; display:flex; flex-direction:column; align-items:center; min-width:0;
+    justify-self:center; width:100%; max-width:150px; border:none; border-radius:11px; padding:1px 0 3px; background:none; color:#142f3e; -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none; touch-action:pan-y; transition:transform .15s, opacity .15s; }
+  .dark .it { color:#fff; }
+  .box .it:focus-visible { outline-offset:0; }
+  @media (hover:hover) { .it:hover { background:#ffffff59; } .dark .it:hover { background:#0002; } }
+  .pic { display:grid; place-items:center; width:100%; height:clamp(50px,13cqw,82px); font-size:36px; line-height:1; }
+  .pic .fallback { display:grid; place-items:center; width:100%; height:100%; }
+  .pic img + .fallback { display:none; }
+  .pic img { display:block; width:94%; height:100%; min-height:0; min-width:0; max-width:84px; object-fit:contain; border-radius:9px; pointer-events:none; }
+  .pic svg { width:100%; height:100%; max-width:88px; min-height:0; filter:drop-shadow(1px 4px 2px #0b2b4338); }
+  .it .nm, .it .date, .it .state { max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; text-align:center;
+    line-height:1.15; font-weight:650; font-size:clamp(11px,1.9cqw,13px); }
+  .it .nm { margin:2px 0; line-height:16px; text-wrap:balance; position:relative; font-weight:720; }
+  .doorcol .it .nm, .crisper .it .nm, .freezer .it .nm { border-radius:5px; background:#effbffe0; padding:0 3px; }
+  .dark .it .nm { background:#14333eeb; padding:0 3px; border-radius:5px; }
+  .dark .shelf .it .nm { background:#38291deb; }
+  .dark .crisper .it .nm { background:#133b32eb; }
+  .it .qty { position:absolute; top:0; right:max(2%, calc(50% - 46px)); min-width:20px; box-sizing:border-box; padding:3px 5px;
+    background:#164f42; border-radius:20px; box-shadow:0 1px 4px #18394526; color:white; font-size:12px; line-height:1.12; font-weight:750; }
+  .it .state, .it .date { position:relative; padding:2px 6px; margin-bottom:2px; border-radius:8px; font-size:11px; font-weight:700; }
+  .it .date.later { color:#13583b; background:#dcf7de; }
+  .it .date.soon, .it.st-low .state { color:#694103; background:#ffe399; }
+  .it .date.past, .it.st-empty .state, .it.st-empty .qty { background:#b72f25; color:white; }
+  .it.st-ordered .state { background:#dbeeff; color:#154772; }
+  .it.st-empty .pic { opacity:.64; filter:grayscale(.45); }
+  .it.pressed { transform:translateY(-2px); }
+  .it.busy, .it.lifted { opacity:.45; }
+  .it.swiping { transition:none; z-index:3; }
+  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.5; }
+  .it.swiping.sw-right::before, .it.swiping.sw-left::before { opacity:1; }
+  .it.swiping.to-right::before { content:'\u22121'; background:#1360a7; left:0; }
+  .it.swiping.to-left::before { content:'\u{1F6D2}'; background:#186048; right:0; }
+  .wish .it.swiping.to-left::before { content:'\u2665'; }
+  .dock { display:flex; flex:none; justify-content:space-between; gap:8px; align-items:center; padding:9px 12px;
+    border-top:1px solid var(--rim); background:var(--face); }
+  .dock button { position:static; flex:none; display:flex; align-items:center; justify-content:center; gap:6px; box-sizing:border-box;
+    cursor:pointer; height:48px; border-radius:15px; border:none; font-size:13px; font-weight:650; padding:0 14px; box-shadow:none; }
+  .dock .bin { background:#ffebe5; color:#96332b; }
+  .dock .cartbtn { background:#09654a; color:white; flex-direction:row; width:auto; }
+  .dock .cartbtn b, .dock .cartbtn small { font-size:14px; font-weight:700; }
+  .dock .sum:not(:empty) { border-left:1px solid #ffffff69; padding-left:8px; }
+  .dock .bin.drop-hover { box-shadow:0 0 0 4px #b72a20 !important; }
+  .dock .cartbtn.drop-hover { box-shadow:0 0 0 4px #078652 !important; }
+  .dock .help { padding:0 6px; color:inherit; background:transparent; min-width:36px; }
+  .dock .help span { font-size:12px; }
+  .dock .drop-hover, .box.dragging .cartbtn { transform:scale(1.03) !important; }
+  .box .toast { bottom:76px; width:max-content; max-width:min(480px, calc(100% - 24px)); border-radius:16px; box-sizing:border-box; z-index:50; }
+  .box .toast span { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
+  .box .toast button { flex:none; }
+  .box .sheet-in { background:var(--face); color:var(--ink); box-sizing:border-box; max-width:570px; margin:auto auto 0;
+    padding:16px; max-height:96%; overflow-x:hidden; }
+  .sheet-in .detail-head { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  .detail-head .pic { width:62px; flex:none; height:62px; }
+  .detail-head h3 { margin:0; overflow-wrap:anywhere; }
+  .sheet-in .field { font-weight:600; min-width:0; }
+  .sheet-in .field input, .sheet-in .field select { min-width:0; box-sizing:border-box; max-width:100%; width:100%;
+    color:var(--ink); font-size:16px; font-weight:400; border-color:var(--rim); background:var(--floor); }
+  .sheet-in .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .sheet-in .stepper button, .sheet-in .btn, .sheet-in .chip { min-height:40px; background:var(--chip); border:0; color:var(--ink); }
+  .sheet-in .stepper button { width:40px; }
+  .sheet-in .btn.primary, .sheet-in .chip.on { background:#14644d; color:#fff; }
+  .sheet-in .btn.danger { background:#ffe5de; color:#962e20; }
+  .sheet-in .row { align-items:stretch; }
+  .sheet-in .row button { flex:1 1 auto; }
+  .sheet-in .sheet-x { background:var(--chip); }
+  .sheet-in .cart-name { overflow-wrap:anywhere; }
+  .sheet-in .cart-row { border-color:var(--rim); }
+  .dark .sheet-in .field input { color-scheme:dark; }
+  .sheet-in .amount { display:flex; align-items:center; justify-content:space-between; margin-block:10px; }
+  .check { display:flex; gap:8px; align-items:center; margin:12px 0; font-size:14px; }
+  .sugg { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:200px; overflow:auto; }
+  .sugg button { display:flex; align-items:center; gap:10px; border:1px solid var(--rim); background:none; border-radius:10px; padding:6px 8px; cursor:pointer; text-align:left; overflow-wrap:anywhere; }
+  .sugg button.on { border-color:#15684b; box-shadow:inset 0 0 0 2px #15684b; }
+  .sugg img { width:36px; height:36px; object-fit:contain; }
+  .sugg small { opacity:.75; display:block; }
+  .empty { color:inherit; padding:8px; text-align:center; }
+  @container (max-width:640px) {
+    .filters { padding:8px 8px 0; }
+    .filters > div { flex:1 1 100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .filters > div > :last-child:nth-child(odd) { grid-column:1 / -1; }
+    .filters .chip { padding:6px 5px; font-size:12px; }
+    .rooms { padding:9px 6px 12px; }
+    .cab { padding:0 6px 9px; border-radius:16px; }
+    .cab-title { padding:8px 3px; font-size:15px; }
+    .inside { gap:5px; padding:27px 8px 10px; }
+    .inside .main + .doorcol { flex-basis:27%; padding-left:3px; border-width:2px; }
+    .comp { padding:3px 2px 10px; }
+    .comp .label { font-size:11px; }
+    .box .scan-place { padding:3px 7px; }
+    .doorcol .scan-place { gap:3px; padding-inline:4px; }
+    .doorcol .scan-place svg { width:12px; height:12px; }
+    .items { gap:6px 3px; }
+    .dock { padding:8px; gap:4px; }
+    .dock button { padding:0 10px; font-size:12px; }
+    .dock .help span { display:none; }
+    .it .nm { line-height:14px; letter-spacing:-.02em; }
+    .it .qty { right:max(2%, calc(50% - 32px)); }
+    .it .date, .it .state { font-size:10px; padding:2px 4px; }
+  }
+  @container (max-width:410px) {
+    .box .head { padding:6px 9px; gap:6px; }
+    .box .sheet-in { padding:12px; }
+    .cart-row { display:grid; grid-template-columns:40px 1fr auto; gap:5px; }
+    .cart-row img, .cart-row .cart-ph { grid-row:1 / 3; }
+    .cart-name { grid-column:2 / -1; }
+    .cart-list { clear:both; }
+    .cart-price { justify-self:end; }
+    .it .qty { font-size:11px; padding:2px 4px; min-width:17px; }
+  }
+  @container (max-width:335px) {
+    .doorcol .scan-place svg, .dock .bin span { display:none; }
+    .items { grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr)); }
+    .filters .chip svg { display:none; }
+    .sheet-in .chip { font-size:13px; padding:6px 10px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .box .it, .box .cartbtn, .box .toast { transition:none; animation:none; } }
+`;
+
+  // frontend/src/stock-room.js
+  var key = (s) => String(s || "").normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ");
+  function matches(item, term) {
+    return [item.name, item.location, item.compartment].some((value) => key(value).includes(term));
+  }
+  function stockBadge(card, product) {
+    let match = stockFor(card._state, product);
+    if (!match) return "";
+    let tone = match.ordered ? "ordered" : match.qty ? match.low ? "low" : "" : "empty", value = match.ordered && !match.qty ? card.t("status_ordered") : stockText(card, match), title = [product.name, value, match.match === "name" && card.t("stock_by_name"), card.t("stock_where")].filter(Boolean).join(" \xB7 ");
+    return `<button type="button" class="${tone}" data-stock aria-label="${esc(title)}" title="${esc(title)}">
+    ${icon(match.ordered ? "cart" : "shelf")}${esc(value)}</button>`;
+  }
+  function stockDetail(card, product) {
+    card.sheet(`<h3>${esc(card.t("stock_compare"))}</h3><section class="stock-detail"></section>`, (root) => {
+      let detail = root.querySelector(".stock-detail");
+      card._refreshSheet = () => {
+        let match = stockFor(card._state, product), focused = card.shadowRoot.activeElement, keep = detail.contains(focused);
+        detail.innerHTML = match ? `<div class="stock-product"><strong>${esc(product.name)}</strong>
+        <b class="stock-total">${esc(stockText(card, match))}</b></div>
+        ${stockLines(card, match, !0)}
+        <p>${esc(card.t(match.match === "id" ? "stock_exact" : "stock_by_name"))}</p>
+        ${goalButton(card, product)}
+        <button type="button" class="stock-explore">${icon("cube")}${esc(card.t("stock_map"))}</button>` : `<p>${esc(card.t("stock_lost"))}</p>`;
+        let goal = detail.querySelector("[data-goal]");
+        goal && (goal.onclick = () => editGoal(card, product, () => stockDetail(card, product)));
+        let explore = detail.querySelector(".stock-explore");
+        explore && (explore.onclick = () => showStores(card));
+        let places = detail.querySelectorAll("[data-place]");
+        for (let button of places) {
+          let item = match.entries[button.dataset.place];
+          button.onclick = () => showStores(card, {
+            location: item.location || card._state.locations?.[0]?.name || "",
+            uid: item.uid
+          });
+        }
+        keep && (places[focused.dataset.place] || explore || root.querySelector(".sheet-x")).focus({ preventScroll: !0 });
+      }, card._refreshSheet(), root.querySelector(".sheet-x").focus({ preventScroll: !0 });
+    });
+  }
+  function setupStock(card, lookup) {
+    let body = card.shadowRoot.getElementById("body");
+    body.addEventListener("click", (event) => {
+      let button = event.target.closest("[data-stock]"), link = event.target.closest("[data-at-home]");
+      if (link) {
+        let query = link.dataset.atHome, hit = (card._state?.pantry || []).some((it) => matches(it, key(query)));
+        return showStores(card, { query: hit ? query : "" });
+      }
+      if (!button) return;
+      let product = lookup(button.closest(".p"));
+      product && stockDetail(card, product);
+    }), card._stockUpdate = () => {
+      for (let slot of body.querySelectorAll(".stock-slot")) {
+        let product = lookup(slot.closest(".p")), focused = slot.contains(card.shadowRoot.activeElement);
+        slot.innerHTML = stockBadge(card, product), focused && slot.querySelector("button")?.focus({ preventScroll: !0 });
+      }
+      let link = body.querySelector("[data-at-home]");
+      link && (link.innerHTML = homeSearchLabel(card, link.dataset.atHome));
+    };
+  }
+  function homeSearchLabel(card, query) {
+    let term = key(query), n = (card._state?.pantry || []).filter((item) => matches(item, term)).length;
+    return icon("shelf") + esc(n ? card.t("stock_result", { n }) : card.t("stock_find"));
+  }
+  function homeSearch(card, query) {
+    return `<button type="button" class="home-search" data-at-home="${esc(query)}">${homeSearchLabel(card, query)}</button>`;
+  }
+  function showStores(card, { query = "", location = null, select = !1, uid = null } = {}) {
+    if (!card._state) return;
+    let list = Array.isArray(card._state.stock_targets), title = list ? tabBar(card, !1) : `<h3>${esc(card.t("stock_map"))}</h3>`;
+    card.sheet(`${title}<picnic-stock-room></picnic-stock-room>`, (root) => {
+      root.setAttribute("aria-label", card.t("stock_map")), list && (root.querySelector("[data-list-open]").onclick = () => shoppingList(card, () => showStores(card, { select })));
+      let room = root.querySelector("picnic-stock-room");
+      room.open(card, query, location, select, uid), card._refreshSheet = () => room.refresh(), root.querySelector(".sheet-x").focus({ preventScroll: !0 });
+    });
+  }
+  var ROOM_CSS = `
+  :host { display:block; min-height:0; flex:1; clear:both; }
+  .box { min-height:0; height:100%; border-radius:15px; }
+  .bar, .switch { display:flex; align-items:center; gap:7px; padding:8px; flex:none; }
+  .bar { position:relative; }
+  .bar > svg { position:absolute; left:19px; color:#396759; width:18px; height:18px; }
+  .bar input { min-width:0; flex:1; border-radius:13px; font-size:16px; height:41px; border:1px solid #96b5ae;
+    padding:0 10px 0 36px; box-sizing:border-box; background:#fff; color:#113a32; }
+  .switch { padding:7px 8px 0; justify-content:space-between; }
+  .switch button { display:flex; align-items:center; justify-content:center; gap:4px; background:var(--chip); color:var(--ink);
+    cursor:pointer; padding:0 10px; height:38px; min-width:40px; font-weight:700; font-size:13px; border:none; border-radius:11px; }
+  .switch #home-back { flex:1; }
+  #home-prev svg { transform:rotate(180deg); }
+  #body { overscroll-behavior:contain; }
+  .stores { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:4px 8px 14px; }
+  [data-store] { display:flex; align-items:center; flex-direction:column; cursor:pointer; position:relative;
+    background:var(--face); color:var(--ink); border:1px solid var(--rim); border-radius:15px; font-size:14px; font-weight:750;
+    padding:0 0 9px; box-shadow:inset 0 -3px #26443813,0 3px 4px #0e2c2212; min-width:0; text-align:center; }
+  [data-store]:active { transform:translateY(2px); }
+  .model { width:100%; display:grid; place-items:center; border-radius:14px 14px 0 0; overflow:hidden;
+    background:linear-gradient(180deg,#d9eae8 0%,#e4f0e9 73%,#acc4b7 74%,#c2d7ca 75%,#e4eee7); }
+  .model.warm { background:linear-gradient(#f7ead4,#fff2d6 73%,#c29965 74%,#efd8b9 76%,#f8e9d4); }
+  .dark .model { background:linear-gradient(#20353f,#43616b 73%,#122832 74%,#657e80 76%,#354e53); }
+  .dark .model.warm { background:linear-gradient(#433b35,#6f5543 73%,#3f2a14 74%,#a37d59 76%,#74593c); }
+  .box .model svg { display:block; width:100%; max-height:clamp(89px,14dvh,132px); height:auto; margin:4px 0; }
+  .store-name, .store-count { display:block; overflow-wrap:anywhere; max-width:calc(100% - 10px); }
+  .store-name { margin:6px 0 2px; line-height:1.2; }
+  .store-count { font-size:12px; font-weight:600; opacity:.87; }
+  .rooms { padding-top:7px; }
+  .box .it { cursor:default; user-select:text; }
+  .box .it:hover { background:none; }
+  .box .it.found { outline:3px solid #ffce61; outline-offset:1px; border-radius:12px; background:#ffce612e; }
+  .box.motion .it:hover .pic { transform:none; }
+  .box .it .nm { font-size:12px; }
+  @container (min-width:550px) { .stores { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media (prefers-reduced-motion:no-preference) {
+    .motion .model svg { transition:transform .22s; }
+    .motion [data-store]:hover svg { transform:translateY(-2px) scale(1.05); }
+    .motion .cab { animation:zoom-in .25s ease-out; }
+    @keyframes zoom-in { from { opacity:.62; transform:translateY(5px) scale(.98); } }
+  }
+`, StockRoom = class extends HTMLElement {
+    open(card, query, location, select, uid) {
+      this._highlight = uid, this._host = card, this._readOnly = !0, this._select = select, this._room = location, this._config = card._config, this._hass = card._hass, this.t = (k, vars) => card.t(k, vars);
+      let r2 = this.attachShadow({ mode: "open" });
+      r2.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}${INTERIOR_CSS}${ROOM_CSS}</style>
+      <div id="box" class="box${this._config.animations !== !1 ? " motion" : ""}">
+        <div class="switch" hidden>
+          <button id="home-prev" aria-label="${esc(this.t("stock_prev"))}">${icon("next")}</button>
+          <button id="home-back">${icon("cube")}${esc(this.t("stock_back"))}</button>
+          <button id="home-next" aria-label="${esc(this.t("stock_next"))}">${icon("next")}</button>
+        </div>
+        <div class="bar">${icon("search")}<input type="search" autocomplete="off" id="home-q" aria-label="${esc(this.t("stock_find"))}" placeholder="${esc(this.t("stock_find"))}"></div>
+        <div id="filters" hidden></div><div class="body" id="body"></div>
+      </div>`, this._body = r2.getElementById("body"), this._input = r2.getElementById("home-q"), this._input.value = query, this._input.oninput = () => {
+        this._body.scrollTop = 0, this.refresh();
+      }, this._body.addEventListener("click", (e3) => {
+        let place = e3.target.closest("[data-store]");
+        if (!place) return;
+        let name = place.dataset.store;
+        if (this._select) {
+          card.closeSheet(), card._room = name || null, card._lowOnly = card._dueOnly = !1, card.shadowRoot.getElementById("body").scrollTop = 0, card._draw();
+          return;
+        }
+        this._room = name, this._input.blur(), this._body.scrollTop = 0, this.refresh(), r2.getElementById("home-back").focus({ preventScroll: !0 });
+      }), this._body.addEventListener("error", (event) => {
+        event.target.matches?.(".pic img") && event.target.remove();
+      }, !0), r2.getElementById("home-back").onclick = () => {
+        let last = this._room;
+        this._room = null, this._cabView = null, this.refresh();
+        let button = [...r2.querySelectorAll("[data-store]")].find((b2) => b2.dataset.store === last);
+        (button || this._input).focus({ preventScroll: !0 }), button?.scrollIntoView({ block: "nearest" });
+      };
+      let step = (delta) => {
+        let list = this._visible;
+        if (list.length < 2) return;
+        let index = list.findIndex((l3) => l3.name === this._room);
+        this._room = list[(index + delta + list.length) % list.length].name, this._body.scrollTop = 0, this.refresh();
+      };
+      r2.getElementById("home-prev").onclick = () => step(-1), r2.getElementById("home-next").onclick = () => step(1), this.refresh();
+    }
+    _locations() {
+      return this._visible;
+    }
+    _img(src) {
+      return src.startsWith("media:") ? signedPath(this._hass, src.slice(6), () => {
+        this.isConnected && this.refresh();
+      }) : src;
+    }
+    refresh() {
+      let r2 = this.shadowRoot, st = this._host._state;
+      this._hass = this._host._hass, r2.getElementById("box").classList.toggle("dark", !!this._hass.themes?.darkMode);
+      let locations = this._select ? this._host._locations() : allPlaces(st), term = key(this._input.value);
+      this._filtering = !!term;
+      let rows2 = new Map(locations.map((l3) => [l3.name, []]));
+      for (let item of st.pantry || [])
+        term && !matches(item, term) || rows2.get(item.location || st.locations?.[0]?.name || "")?.push(item);
+      if (this._visible = locations.filter((l3) => !term || rows2.get(l3.name).length), this._visible.some((l3) => l3.name === this._room) || (this._room = null), r2.querySelector(".switch").hidden = this._room == null, r2.getElementById("home-prev").hidden = r2.getElementById("home-next").hidden = this._visible.length < 2, this._room != null) {
+        if (this._state = { ...st, pantry: rows2.get(this._room) }, drawPantry(this), this._highlight) {
+          let target = [...this._body.querySelectorAll(".it")].find((it) => it.dataset.uid === this._highlight);
+          if (target && (target.classList.add("found"), !this._revealed)) {
+            let box6 = this._body.getBoundingClientRect(), tile = target.getBoundingClientRect();
+            this._body.scrollTop += tile.top - box6.top - (box6.height - tile.height) / 2, this._revealed = !0;
+          }
+        }
+        return;
+      }
+      let focus = r2.activeElement?.dataset?.store;
+      this._body.innerHTML = this._visible.length ? `<div class="stores">${this._visible.map((loc) => {
+        let type = cabinetKind(loc), style = finishFor(loc, st.locations || locations), count = rows2.get(loc.name).length;
+        return `<button type="button" data-store="${esc(loc.name)}">
+        <span class="model${type === "shelf" ? " warm" : ""}">${storageArt(style || type)}</span>
+        <span class="store-name">${esc(loc.name || this.t("unsorted"))}</span>
+        <span class="store-count">${esc(this.t("stock_tracked", { n: count }))}</span></button>`;
+      }).join("")}</div>` : `<p class="empty" role="status">${esc(this.t("stock_empty"))}</p>`, focus != null && [...r2.querySelectorAll("[data-store]")].find((el) => el.dataset.store === focus)?.focus({ preventScroll: !0 });
+    }
+  };
+  customElements.get("picnic-stock-room") || customElements.define("picnic-stock-room", StockRoom);
+  var STOCK_CSS = `${SHOPPING_CSS}
+  .box .sheet-in:has(picnic-stock-room) { position:relative; display:flex; flex-direction:column; width:100%; height:96%;
+    padding:10px; max-width:740px; box-sizing:border-box; max-height:96%; overflow:hidden; }
+  .sheet-in:has(picnic-stock-room) h3 { margin:0 0 8px; flex:none; padding:7px 45px 7px 7px; font-size:18px; }
+  .sheet-in:has(picnic-stock-room) .sheet-x { position:absolute; top:10px; right:12px; z-index:1; }
+  .stock-detail { clear:both; overflow-wrap:anywhere; }
+  button.stock-line { background:transparent; color:inherit; border:0; border-bottom:1px solid #718a8040;
+    width:100%; cursor:pointer; padding:11px 3px; }
+  button.stock-line:hover { background:#7ab68b22; }
+  button.stock-line b { margin-left:auto; }
+  button.stock-line i { font-size:22px; font-style:normal; }
+  button.stock-line strong { font-size:14px; }
+  button.stock-line > span { opacity:1; }
+  .stock-product { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin:15px auto 10px; }
+  .stock-total { color:#133f32; background:#ffdf8b; padding:7px 10px; border-radius:10px; font-size:15px; }
+  .stock-detail p { font-size:13px; line-height:1.4; opacity:.86; }
+  .stock-explore, .home-search, .head .home-btn { display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+    border:none; border-radius:13px; background:#155742; color:#fff; font-weight:700; font-size:14px; padding:10px 14px; }
+  .stock-explore { width:100%; min-height:44px; }
+  .home-search { margin:6px auto; font-size:13px; background:#d6f1e2; color:#1b503d; }
+  .head .home-btn { flex:none; color:#153e32; background:#ffce61; min-height:41px; min-width:42px; padding:7px 10px; }
+  .home-btn svg, .stock-explore svg, .home-search svg { width:21px; height:21px; }
+  @container (max-width:520px) {
+    .head .home-btn { flex-direction:column; gap:0; font-size:11px; line-height:13px; padding:4px 8px; }
+    .box:not(.in-aisle) .head .title { font-size:15px; }
+  }
+  @container (max-width:462px) { .box:not(.in-aisle) .head .brand { display:none; } }
+  @container (max-width:380px) {
+    .box:not(.in-aisle) .head .title { white-space:normal; line-height:normal; font-size:14px; overflow-wrap:break-word;
+      display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  }
+`;
 
   // frontend/src/market-rows.js
   var ROW_MAX = 14, ROWS_AT_ONCE = 3, MarketRows = class {
-    _boardHtml(b, i) {
-      return this._rowsHtml(b, i).join("");
+    _boardHtml(b2, i) {
+      return this._rowsHtml(b2, i).join("");
     }
     // A board as its parts: the rail with the name, then one piece of HTML per shelf.
-    _rowsHtml(b, i) {
-      let rail2 = `<div class="rail"><span>${esc(b.label)}</span></div>`;
-      if (!b.items) return [`${rail2}<div class="shelfrow">${placeholderTiles()}</div>`];
-      if (!b.items.length) return [`${rail2}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`];
-      let key = `b${i}`;
-      this._lists[key] = b.items;
-      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles2 = (from, to) => b.items.slice(from, to).map((p2, k) => tileHtml({
-        p: p2,
+    _rowsHtml(b2, i) {
+      let rail2 = `<div class="rail"><span>${esc(b2.label)}</span></div>`;
+      if (!b2.items) return [`${rail2}<div class="shelfrow">${placeholderTiles()}</div>`];
+      if (!b2.items.length) return [`${rail2}<div class="shelfrow"><div class="empty">${esc(b2.error ? this.t("picnic_silent") : b2.hint || this.t("shelf_empty"))}</div></div>`];
+      let key2 = `b${i}`;
+      this._lists[key2] = b2.items;
+      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b2.plain, tiles2 = (from, to) => b2.items.slice(from, to).map((p3, k) => tileHtml({
+        p: p3,
         i: from + k,
-        list: key,
+        list: key2,
+        stock: stockBadge(this, p3),
         money: (v) => this.money(v),
-        staple: b.staple || staples.has(p2.id),
-        fav: hearts ? !!(p2.pinned || favs.has(p2.id)) : void 0,
+        staple: b2.staple || staples.has(p3.id),
+        fav: hearts ? !!(p3.pinned || favs.has(p3.id)) : void 0,
         favLabel: this.t("favourite")
       })).join("");
-      if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail2}<div class="shelfrow">${tiles2(0, b.items.length)}</div>`];
-      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b.items.length / per), rows2 = [rail2];
+      if (!b2.wrap && b2.items.length <= ROW_MAX) return [`${rail2}<div class="shelfrow">${tiles2(0, b2.items.length)}</div>`];
+      let width = (this.shadowRoot.getElementById("body").clientWidth || 360) - 20, per = Math.max(2, Math.floor((width - 10) / 122)), count = Math.ceil(b2.items.length / per), rows2 = [rail2];
       if (count <= ROWS_AT_ONCE) {
-        for (let s = 0; s < b.items.length; s += per) rows2.push(`<div class="shelfrow w${s ? " next" : ""}">${tiles2(s, s + per)}</div>`);
+        for (let s = 0; s < b2.items.length; s += per) rows2.push(`<div class="shelfrow w${s ? " next" : ""}">${tiles2(s, s + per)}</div>`);
         return rows2;
       }
-      this._rowMake = this._rowMake || {}, this._rowMake[key] = (k) => tiles2(k * per, k * per + per);
-      for (let k = 0; k < count; k++) rows2.push(`<div class="shelfrow w vrow${k ? " next" : ""}" data-vrow="${key}:${k}"></div>`);
+      this._rowMake = this._rowMake || {}, this._rowMake[key2] = (k) => tiles2(k * per, k * per + per);
+      for (let k = 0; k < count; k++) rows2.push(`<div class="shelfrow w vrow${k ? " next" : ""}" data-vrow="${key2}:${k}"></div>`);
       return rows2;
     }
     // Watches the empty boards of long shelves (see above) and fills or clears them as they come and go.
@@ -1478,7 +3322,7 @@
       let root = this.shadowRoot.getElementById("body"), fresh = root.querySelectorAll("[data-vrow]:not([data-w])");
       if (!fresh.length) return;
       let fill = (el) => {
-        let [key, k] = el.dataset.vrow.split(":"), make = this._rowMake?.[key];
+        let [key2, k] = el.dataset.vrow.split(":"), make = this._rowMake?.[key2];
         make && !el.firstChild && (el.innerHTML = make(+k), el.style.minHeight = "");
       };
       if (typeof IntersectionObserver > "u") {
@@ -1487,29 +3331,29 @@
         });
         return;
       }
-      this._rowIo || (this._rowWait = /* @__PURE__ */ new WeakMap(), this._rowIo = new IntersectionObserver((entries) => entries.forEach((e2) => {
-        let el = e2.target;
-        clearTimeout(this._rowWait.get(el)), e2.isIntersecting ? fill(el) : el.firstChild && this._rowWait.set(el, setTimeout(() => {
+      this._rowIo || (this._rowWait = /* @__PURE__ */ new WeakMap(), this._rowIo = new IntersectionObserver((entries) => entries.forEach((e3) => {
+        let el = e3.target;
+        clearTimeout(this._rowWait.get(el)), e3.isIntersecting ? fill(el) : el.firstChild && this._rowWait.set(el, setTimeout(() => {
           el.isConnected && (el.style.minHeight = `${el.offsetHeight}px`, el.innerHTML = "");
         }, 1200));
       }), { root, rootMargin: "500px 0px" })), fresh.forEach((el) => {
         el.dataset.w = "1", this._rowIo.observe(el);
       });
     }
-    async _fill(b, i, token) {
-      let limit = b.limit || this._config.per_shelf, results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));
+    async _fill(b2, i, token) {
+      let limit = b2.limit || this._config.per_shelf, results = await Promise.all(b2.terms.map((term) => this._hub.search(term, limit).catch(() => null)));
       if (token !== this._token) return;
       let seen = /* @__PURE__ */ new Set(), items = [];
-      results.forEach((r2) => (r2 || []).forEach((p2) => {
-        !seen.has(p2.id) && !p2.excluded && (seen.add(p2.id), items.push(p2));
-      })), b.items = items.slice(0, b.limit || 16), b.error = results.every((r2) => r2 === null);
+      results.forEach((r2) => (r2 || []).forEach((p3) => {
+        !seen.has(p3.id) && !p3.excluded && (seen.add(p3.id), items.push(p3));
+      })), b2.items = items.slice(0, b2.limit || 16), b2.error = results.every((r2) => r2 === null);
       let section = this.shadowRoot.querySelector(`.board[data-board="${i}"]`);
-      section && (section.innerHTML = this._boardHtml(b, i));
+      section && (section.innerHTML = this._boardHtml(b2, i));
     }
   };
 
   // frontend/src/market-counter.js
-  var path = (d, fill, extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`, stroke = (d, color, width = 1) => path(d, "none", `stroke="${color}" stroke-width="${width}"`), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, rect = (x, y, w, h, fill, r2 = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${fill}"/>`, group = (transform, contents) => `<g transform="${transform}">${contents}</g>`, vertical = (id, stops) => `<linearGradient id="${id}" x2="0" y2="1">${stops.map(([offset, color]) => `<stop offset="${offset}%" stop-color="${color}"/>`).join("")}</linearGradient>`, herb = path("M0 0Q-10 1-10-6Q-3-7 0 0M0 0Q-6-9 0-12Q4-8 0 0M0 0Q6-10 11-7Q10 1 0 0", "#238143") + path("M0 0Q-6-1-8-5Q-4-6 0 0M0 0Q-4-9 0-12Q1-6 0 0M0 0Q6-10 11-7Q4-5 0 0", "#9dce32"), lemon = oval(0, 0, 8, 7, "#c37815") + oval(0, -1.5, 8, 6.5, "#ffbe09") + oval(0, -1.5, 6.6, 5.3, "#fffddd") + oval(0, -1.5, 5.6, 4.5, "#ffdc33") + stroke("M-6-1.5H6M0-6V3M-4-5L4 2M4-5L-4 2", "#ffffe4", 0.85);
+  var path = (d, fill, extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`, stroke = (d, color, width = 1) => path(d, "none", `stroke="${color}" stroke-width="${width}"`), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, rect2 = (x, y, w, h, fill, r2 = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${fill}"/>`, group = (transform, contents) => `<g transform="${transform}">${contents}</g>`, vertical = (id, stops) => `<linearGradient id="${id}" x2="0" y2="1">${stops.map(([offset, color]) => `<stop offset="${offset}%" stop-color="${color}"/>`).join("")}</linearGradient>`, herb = path("M0 0Q-10 1-10-6Q-3-7 0 0M0 0Q-6-9 0-12Q4-8 0 0M0 0Q6-10 11-7Q10 1 0 0", "#238143") + path("M0 0Q-6-1-8-5Q-4-6 0 0M0 0Q-4-9 0-12Q1-6 0 0M0 0Q6-10 11-7Q4-5 0 0", "#9dce32"), lemon = oval(0, 0, 8, 7, "#c37815") + oval(0, -1.5, 8, 6.5, "#ffbe09") + oval(0, -1.5, 6.6, 5.3, "#fffddd") + oval(0, -1.5, 5.6, 4.5, "#ffdc33") + stroke("M-6-1.5H6M0-6V3M-4-5L4 2M4-5L-4 2", "#ffffe4", 0.85);
   function butcher(put, define) {
     let steak = "M-17 1C-18-8-10-12-2-9C3-7 20-10 18-1C16 9 2 11-8 10Q-16 9-17 1Z";
     return define("steak", group("translate(0 3)", path(steak, "#90222a")) + path(steak, "#ffcfad", 'stroke="#aa2b2e"') + path("M-15 0Q-14-10-4-8Q3-5 0 1Q-5 11-12 6Q-15 4-15 0M5-5Q20-7 15 1Q13 7 0 8Q-4 7 3 2Q5 1 5-5", "#ce303a") + path("M-11-3Q-9-8-3-6L-7-3ZM8-4L13-3L6 0Z", "#ff6b5d") + stroke("M-9-7L-10-2L-6 2L-8 6M10-5L6 2L10 5", "#ffad9a", 1.15)), define("link", path("M-17 1Q-12-5 2-4Q19-5 18 2Q17 5 13 5Q-4 1-13 6Q-17 6-17 1", "#902518") + path("M-16 0Q-7-7 14-4Q19-3 17 1Q16 3 10 2Q2-1-13 4Q-17 4-16 0", "#ed7238") + stroke("M-12 0Q-5-4 11-3", "#ffb165", 1.7) + path("M-16 2L-19 1L-18 5ZM17-1L20-2L20 2Z", "#af4025")), define("slice", oval(0, 1, 10, 7, "#aa3730") + oval(0, -1, 10, 7, "#ffe2bd") + oval(0, -1, 8.6, 5.9, "#cd3745") + path("M-6-2l3-1 1 2-3 1ZM0 2l2-2 2 2-3 1ZM1-5l4 1-1 2-3-1ZM-6 1l2 1-1 1Z", "#ffbd9c")), put("herb", 14, 22, -24) + put("steak", 29, 21, -6, 0.95) + put("steak", 26, 34, -12, 1.12) + put("herb", 47, 42, -18, 0.8) + put("herb", 95, 23, 45, 0.85) + put("link", 77, 18, -4) + put("link", 80, 25, -5) + put("link", 82, 32, -4) + put("link", 78, 40, -7, 1.1) + put("herb", 61, 43, -30, 0.65) + put("slice", 119, 20) + put("slice", 132, 18) + put("slice", 143, 21) + put("slice", 119, 29) + put("slice", 132, 27) + put("slice", 143, 30) + put("slice", 119, 38) + put("slice", 132, 36) + put("slice", 143, 39) + put("herb", 150, 43, 42, 0.75);
@@ -1520,16 +3364,16 @@
   function dairy(put, define) {
     return define("wedge", path("M-17 0L-12-11L17-2V8L-17 11Z", "#ca6814") + path("M-17 0L-12-11L17-2L-17 2Z", "#ffec85") + path("M-15 2L17-2V8L-15 11Z", "#ffbe2d") + stroke("M-15 2L16-2", "#fff9b7", 1.2) + oval(-7, 5, 3.1, 2.5, "#de7617") + oval(8, 3, 2.1, 2, "#d67619") + oval(-6, -4, 3, 1.5, "#ffad0c") + oval(-6, -4, 2.2, 0.8, "#da8d10")), define("brie", path("M-15 0H15V6C14 14-15 14-15 6Z", "#ce984b") + path("M-14-1H14V5C13 12-14 12-14 5Z", "#eed997") + oval(0, -1, 15, 6.5, "#fffbea") + oval(0, -1, 12, 4.9, "#fff3ce") + stroke("M-11 4L-11 7M-8 6V9M-4 6V9M1 7V10M6 6V9M10 5V8", "#fffae8", 1)), define("grapes", oval(-3, -5, 4, 4, "#6d2855") + oval(3, -4, 4.2, 4.1, "#91417b") + oval(-4, 0, 4, 4, "#90356a") + oval(1, 2, 3.7, 4, "#592456") + path("M-6-7l3-1-1 2ZM1-6l3-1-1 2ZM-6-1l3-2-1 3Z", "#ff9bcf")), put("wedge", 28, 23, 6) + put("wedge", 26, 34, -3, 1.15) + put("herb", 44, 43, 46, 0.78) + put("wedge", 71, 22, -19, 0.8) + path("M59 23H101V33C101 48 59 48 59 33Z", "#b62a1b") + path("M60 22H100V31C100 44 60 44 60 31Z", "#ef4026") + oval(80, 22, 21, 10, "#f97932") + oval(80, 22, 19, 8.8, "#ffe366") + path("M81 22L101 26L101 35L81 33L68 42V31Z", "#e7821a") + path("M81 22L100 26V34L81 32Z", "#ffc225") + path("M69 32L81 22V32L69 41Z", "#ffda54") + stroke("M68 31L81 22L100 26", "#fff9c3", 1.4) + oval(74, 19, 3.8, 1.9, "#eab01b") + oval(87, 16, 2.9, 1.6, "#f2ac09") + put("grapes", 96, 39, 14, 0.92) + put("grapes", 88, 42, 12, 0.76) + put("brie", 138, 30, -4, 1.13) + put("brie", 138, 20, 6) + put("brie", 121, 34, 3, 0.92) + put("herb", 118, 26, -32) + put("grapes", 116, 22, -26, 1.15);
   }
-  function trays(ice2) {
+  function trays(ice3) {
     return [28, 80, 132].map((x) => group(
       `translate(${x} 0)`,
-      path("M-21 11H21L26 48H-26Z", "#eefcfe") + path("M-19 12H19L24 45H-24Z", ice2 ? "#94cade" : "#3f4b51") + path("M-19 12H19L20 16H-20Z", ice2 ? "#68a4bd" : "#26343c") + (ice2 ? path("M-22 38L-14 28L-20 21L-10 12L2 17L11 12L19 17L17 25L22 34L14 44L5 40L-5 44L-15 41L-23 45Z", "#e0fbff") + path("M-20 40L-17 30L-11 36ZM12 14L18 17L10 23ZM-5 44L-8 40L2 38ZM21 36L12 32L21 30Z", "#fff") : "") + oval(0, 37, 21.5, 7.5, "#11203745") + path("M-26 48H26L24 51H-24Z", "#8eabb6")
+      path("M-21 11H21L26 48H-26Z", "#eefcfe") + path("M-19 12H19L24 45H-24Z", ice3 ? "#94cade" : "#3f4b51") + path("M-19 12H19L20 16H-20Z", ice3 ? "#68a4bd" : "#26343c") + (ice3 ? path("M-22 38L-14 28L-20 21L-10 12L2 17L11 12L19 17L17 25L22 34L14 44L5 40L-5 44L-15 41L-23 45Z", "#e0fbff") + path("M-20 40L-17 30L-11 36ZM12 14L18 17L10 23ZM-5 44L-8 40L2 38ZM21 36L12 32L21 30Z", "#fff") : "") + oval(0, 37, 21.5, 7.5, "#11203745") + path("M-26 48H26L24 51H-24Z", "#8eabb6")
     )).join("");
   }
   function priceCards() {
     return [28, 80, 132].map((x) => group(
       `translate(${x} 42)`,
-      path("M-2 0H2V7H-2Z", "#485056") + rect(-9, -3, 18, 8, "#374449", 1.4) + rect(-8, -3, 16, 6.7, "#fffef0", 0.8) + rect(-8, -3, 16, 1.8, "#ef553b") + rect(-6, 0, 6, 1.7, "#485056", 0.6) + rect(4, -0.4, 2.8, 2.5, "#485056", 0.4)
+      path("M-2 0H2V7H-2Z", "#485056") + rect2(-9, -3, 18, 8, "#374449", 1.4) + rect2(-8, -3, 16, 6.7, "#fffef0", 0.8) + rect2(-8, -3, 16, 1.8, "#ef553b") + rect2(-6, 0, 6, 1.7, "#485056", 0.6) + rect2(4, -0.4, 2.8, 2.5, "#485056", 0.4)
     )).join("");
   }
   var departments = { meat: butcher, fish: fishmonger, cheese: dairy };
@@ -1545,21 +3389,21 @@
       ${vertical(prefix + "back", [[0, "#153948"], [20, "#689baa"], [48, "#c8e8ee"], [100, "#567986"]])}
       ${vertical(prefix + "glass", [[0, "#deffff68"], [12, "#aaf1ff20"], [32, "#fbffff00"], [75, "#b7f4ff06"], [93, "#cefaff54"], [100, "#70bbda88"]])}
     </defs>
-    ${rect(0, 0, 160, 72, "#162d38")}
-    ${rect(0, 0, 160, 5, paint("steel"))}
-    ${rect(0, 5, 160, 47, paint("back"))}
-    ${rect(0, 6, 160, 3.5, "#86daed")}
-    ${rect(0, 6, 160, 2, "#faffff")}
+    ${rect2(0, 0, 160, 72, "#162d38")}
+    ${rect2(0, 0, 160, 5, paint("steel"))}
+    ${rect2(0, 5, 160, 47, paint("back"))}
+    ${rect2(0, 6, 160, 3.5, "#86daed")}
+    ${rect2(0, 6, 160, 2, "#faffff")}
     ${trays(id === "fish")}${products2}${priceCards()}
-    ${rect(0, 5, 160, 45, paint("glass"))}
+    ${rect2(0, 5, 160, 45, paint("glass"))}
     <g class="counter-glint">
       ${path("M28 6H49Q27 29 18 50H3Q12 25 28 6M55 6H60Q40 28 31 50H26Q34 28 55 6M128 6H140Q119 28 113 50H102Q110 25 128 6", "#ffffff36")}
     </g>
     ${stroke("M0 19Q80 13 160 19M0 47H160", "#f4ffff66", 1.3)}
     ${path("M0 5H3Q0 26 3 50H0ZM160 5H157Q160 26 157 50H160Z", "#d2f6ff99")}
-    ${rect(0, 50, 160, 6, paint("steel"))}
-    ${rect(0, 57, 160, 12, paint("steel"))}
-    ${rect(5, 59, 150, 8, "#354b55", 1.6)}
+    ${rect2(0, 50, 160, 6, paint("steel"))}
+    ${rect2(0, 57, 160, 12, paint("steel"))}
+    ${rect2(5, 59, 150, 8, "#354b55", 1.6)}
     ${stroke("M7 61H153M7 64H153", "#132734", 1.5)}
     ${stroke("M7 62H153M7 65H153", "#76929c", 0.7)}
     ${path("M29 59H32V67H29ZM79 59H82V67H79ZM129 59H132V67H129Z", "#6b858b")}
@@ -1567,135 +3411,135 @@
   }
 
   // frontend/src/market-displays.js
-  var box = (x, y, w, h, radius, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}"/>`, oval2 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, path2 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, stroke2 = (d, color, w = 1.5) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`, row = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join(""), white = "#fffdf1", brass = "#ffc767", oak = "#9b5128", shade = "#301e2359";
+  var box2 = (x, y, w, h, radius, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}"/>`, oval2 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, path2 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, stroke2 = (d, color, w = 1.5) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`, row = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join(""), white3 = "#fffdf1", brass = "#ffc767", oak = "#9b5128", shade2 = "#301e2359";
   function cabinet(id, size, draw) {
-    let prefix = "pm-display-" + id + "-", defs = [], body = draw({ paint: (key, stops, horizontal = !1) => {
-      let name = prefix + key;
+    let prefix = "pm-display-" + id + "-", defs = [], body = draw({ paint: (key2, stops, horizontal = !1) => {
+      let name = prefix + key2;
       return defs.push(`<linearGradient id="${name}" ${horizontal ? "" : 'x2="0" y2="1"'}>` + stops.map((s, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${s}"/>`).join("") + "</linearGradient>"), `url(#${name})`;
-    }, stock: (key, svg) => {
-      let name = prefix + key;
+    }, stock: (key2, svg) => {
+      let name = prefix + key2;
       return defs.push(`<g id="${name}">${svg}</g>`), (x, y, angle = 0, scale = 1) => `<use href="#${name}" transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})"/>`;
     } });
     return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${size}" preserveAspectRatio="none" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round"><defs>${defs.join("")}</defs>${body}</svg>`;
   }
-  function woodenStand({ paint, stock }, goods) {
-    let wood = paint("pine", ["#fff0ab", "#e6a054", "#ca7736", "#9d4c25"]), post = paint("post", ["#9a552b", "#f4b863", "#d0803d", "#864425"], !0), pin = stock("pin", oval2(0, 0, 1.4, 1.5, "#713c22") + oval2(-0.4, -0.5, 0.8, 0.8, "#d6a071"));
+  function woodenStand({ paint, stock: stock2 }, goods) {
+    let wood2 = paint("pine", ["#fff0ab", "#e6a054", "#ca7736", "#9d4c25"]), post = paint("post", ["#9a552b", "#f4b863", "#d0803d", "#864425"], !0), pin = stock2("pin", oval2(0, 0, 1.4, 1.5, "#713c22") + oval2(-0.4, -0.5, 0.8, 0.8, "#d6a071"));
     return [
-      box(6, 90, 108, 22, 4, "#63371f"),
-      box(12, 93, 96, 15, 2, "#41281f"),
+      box2(6, 90, 108, 22, 4, "#63371f"),
+      box2(12, 93, 96, 15, 2, "#41281f"),
       path2("M1 88 11 8Q12 4 17 4H103Q108 4 109 8L119 88Z", oak),
       path2("M3 86 13 8H107L117 86Z", "#543220"),
-      box(12, 4, 96, 8, 3, wood),
-      goods(wood),
+      box2(12, 4, 96, 8, 3, wood2),
+      goods(wood2),
       path2("M0 86 11 8 16 8 8 86ZM120 86 109 8 104 8 112 86Z", post),
       stroke2("M2 85 12 9M113 85 105 9", "#ffdb8d", 2),
-      box(0, 84, 120, 23, 3, oak),
-      box(0, 84, 120, 11, 2, wood),
-      box(1, 96, 118, 10, 2, wood),
+      box2(0, 84, 120, 23, 3, oak),
+      box2(0, 84, 120, 11, 2, wood2),
+      box2(1, 96, 118, 10, 2, wood2),
       stroke2("M1 85H119", "#ffe8a6", 2),
       stroke2("M18 90Q42 88 58 91M83 100H107M25 102H64", "#94451b55", 1),
-      ...[1, 110].map((x) => box(x, 84, 9, 24, 2, post) + pin(x + 4, 89) + pin(x + 4, 102)),
-      box(46, 91, 28, 8, 4, "#ffdc85"),
-      box(46, 90, 28, 8, 4, "#64351e")
+      ...[1, 110].map((x) => box2(x, 84, 9, 24, 2, post) + pin(x + 4, 89) + pin(x + 4, 102)),
+      box2(46, 91, 28, 8, 4, "#ffdc85"),
+      box2(46, 90, 28, 8, 4, "#64351e")
     ].join("");
   }
   function produce(brush, vegetables) {
-    let { paint, stock } = brush, round2 = (name, light, base, dark, crown) => stock(
+    let { paint, stock: stock2 } = brush, round2 = (name, light2, base, dark2, crown) => stock2(
       name,
-      oval2(0, 3, 10, 10, shade) + oval2(0, 0, 9.7, 9.5, paint(name + "-skin", [light, base, dark])) + stroke2("M-6-2Q-5-5-3-5", "#fff9ddaa", 2.3) + crown
-    ), leaf2 = path2("M0-7Q-9-6-9-13Q-2-14 0-7", "#427c2e") + stroke2("M0-7 2-12", "#654028", 1.8), red2 = round2("red", "#ff8560", "#f52c24", "#a61227", vegetables ? path2("M0-6 4-11 3-7 8-6 2-5 0-1-2-5-7-6-3-7-4-11Z", "#255e31") : leaf2), pile = (art2, cx, cy) => [[-13, -9], [2, -11], [14, -7], [-8, 0], [8, 1], [-17, 12], [15, 10], [0, 12]].map(([x, y], i) => art2(cx + x, cy + y, i % 2 ? 18 : -13, cy < 50 ? 0.89 : 1)).join(""), back, front;
+      oval2(0, 3, 10, 10, shade2) + oval2(0, 0, 9.7, 9.5, paint(name + "-skin", [light2, base, dark2])) + stroke2("M-6-2Q-5-5-3-5", "#fff9ddaa", 2.3) + crown
+    ), leaf2 = path2("M0-7Q-9-6-9-13Q-2-14 0-7", "#427c2e") + stroke2("M0-7 2-12", "#654028", 1.8), red3 = round2("red", "#ff8560", "#f52c24", "#a61227", vegetables ? path2("M0-6 4-11 3-7 8-6 2-5 0-1-2-5-7-6-3-7-4-11Z", "#255e31") : leaf2), pile = (art2, cx, cy) => [[-13, -9], [2, -11], [14, -7], [-8, 0], [8, 1], [-17, 12], [15, 10], [0, 12]].map(([x, y], i) => art2(cx + x, cy + y, i % 2 ? 18 : -13, cy < 50 ? 0.89 : 1)).join(""), back, front;
     if (vegetables) {
-      let broccoli = stock("broccoli", path2("M-4 12-6 2H6L3 13Z", "#a8d457") + [[-6, -1], [6, -1], [0, 2], [0, -6]].map(([x, y]) => oval2(x, y, 5.8, 6, "#17603d") + oval2(x - 0.5, y - 2, 5.4, 4.5, "#4d9d36") + oval2(x - 2, y - 4, 2.6, 1.5, "#a3d842")).join("")), cucumber = stock("cucumber", box(
+      let broccoli = stock2("broccoli", path2("M-4 12-6 2H6L3 13Z", "#a8d457") + [[-6, -1], [6, -1], [0, 2], [0, -6]].map(([x, y]) => oval2(x, y, 5.8, 6, "#17603d") + oval2(x - 0.5, y - 2, 5.4, 4.5, "#4d9d36") + oval2(x - 2, y - 4, 2.6, 1.5, "#a3d842")).join("")), cucumber = stock2("cucumber", box2(
         -6,
         -20,
         12,
         41,
         6,
         paint("peel", ["#336f2b", "#96cd4c", "#348c39", "#0d5638"], !0)
-      ) + stroke2("M-2-16V8", "#c4e47c") + stroke2("M2 3V16", "#71b143")), carrot = stock("carrot", path2("M-2-8-12-19-4-16-3-23 1-16 7-22 4-10Z", "#79b942") + path2("M-6-9Q-6-14 5-12Q10-11 3 19Q1 27-1 20Z", paint("root", ["#ffb620", "#f67e0f", "#d94816"], !0)) + stroke2("M-3-8-1 4", "#ffde5b", 2) + stroke2("M4-4H1M4 4H2M-2 10H0", "#cd4717"));
-      back = pile(broccoli, 36, 27) + row(5, (i) => cucumber(69 + i * 8, 26 + i % 2 * 4, 13, 0.86)), front = row(5, (i) => carrot(15 + i * 9, 65 + i % 2 * 4, -15 + 3 * i)) + pile(red2, 85, 66);
+      ) + stroke2("M-2-16V8", "#c4e47c") + stroke2("M2 3V16", "#71b143")), carrot = stock2("carrot", path2("M-2-8-12-19-4-16-3-23 1-16 7-22 4-10Z", "#79b942") + path2("M-6-9Q-6-14 5-12Q10-11 3 19Q1 27-1 20Z", paint("root", ["#ffb620", "#f67e0f", "#d94816"], !0)) + stroke2("M-3-8-1 4", "#ffde5b", 2) + stroke2("M4-4H1M4 4H2M-2 10H0", "#cd4717"));
+      back = pile(broccoli, 36, 27) + row(5, (i) => cucumber(69 + i * 8, 26 + i % 2 * 4, 13, 0.86)), front = row(5, (i) => carrot(15 + i * 9, 65 + i % 2 * 4, -15 + 3 * i)) + pile(red3, 85, 66);
     } else {
-      let orange2 = round2("orange", "#ffe161", "#ff9d14", "#df5c0b", oval2(0, -7, 2, 1.2, "#9a7719")), green2 = round2("apple", "#ebf978", "#9dce32", "#538122", leaf2), banana = stock("banana", path2("M-17-10Q-4 9 15-7Q12 9-4 8Q-15 7-17-10", "#d68811") + path2("M-17-10Q-4 6 15-7Q10 5-3 5Q-14 5-17-10", "#ffdc2f") + stroke2("M-15-6Q-5 6 11-3", "#fff994", 2) + stroke2("M-17-11-16-8M15-8 14-7", "#806128", 2.4));
-      back = pile(orange2, 35, 27) + pile(green2, 84, 27), front = pile(red2, 34, 66) + row(5, (i) => banana(84 + (i % 2 ? 6 : -4), 55 + i * 6, 28 - 14 * i, 1.2));
+      let orange2 = round2("orange", "#ffe161", "#ff9d14", "#df5c0b", oval2(0, -7, 2, 1.2, "#9a7719")), green3 = round2("apple", "#ebf978", "#9dce32", "#538122", leaf2), banana = stock2("banana", path2("M-17-10Q-4 9 15-7Q12 9-4 8Q-15 7-17-10", "#d68811") + path2("M-17-10Q-4 6 15-7Q10 5-3 5Q-14 5-17-10", "#ffdc2f") + stroke2("M-15-6Q-5 6 11-3", "#fff994", 2) + stroke2("M-17-11-16-8M15-8 14-7", "#806128", 2.4));
+      back = pile(orange2, 35, 27) + pile(green3, 84, 27), front = pile(red3, 34, 66) + row(5, (i) => banana(84 + (i % 2 ? 6 : -4), 55 + i * 6, 28 - 14 * i, 1.2));
     }
-    return woodenStand(brush, (wood) => back + box(8, 43, 104, 7, 1, wood) + front + box(58, 8, 4, 77, 1, "#eab467"));
+    return woodenStand(brush, (wood2) => back + box2(8, 43, 104, 7, 1, wood2) + front + box2(58, 8, 4, 77, 1, "#eab467"));
   }
   function bakery(brush) {
-    let { stock, paint } = brush, crust = paint("crust", ["#ad4e18", "#ffcd69", "#e18a28", "#ab471b"], !0), baked = paint("baked", ["#ffda78", "#ef932f", "#9c3619"]), baguette = stock("baguette", box(-7, 0, 15, 51, 7.5, crust) + row(4, (i) => stroke2(`M-4 ${10 + 9 * i}l7-4`, "#aa521c", 3.8) + stroke2(`M-4 ${9 + 9 * i}l7-4`, "#ffeba6", 2.7))), loaf = stock("loaf", oval2(0, 2, 17, 12, "#7b3218") + oval2(0, 0, 17, 12, baked) + row(3, (i) => stroke2(`M${-10 + i * 8} -3q5-8 10-5`, "#fff3b7", 2.8))), roll = stock("roll", oval2(0, 1, 11, 10, "#904422") + oval2(0, 0, 11, 10, baked) + stroke2("M-6-4Q0 3 6-5M-4 4Q0-3 3-7", "#fff2b5", 2.3));
-    return woodenStand(brush, (wood) => row(4, (i) => baguette(16 + i * 14, 3 + i % 2 * 5, -12 + i * 6)) + loaf(82, 16, -14) + loaf(91, 32, -19) + loaf(72, 39, 9, 0.88) + box(8, 43, 104, 8, 1, wood) + box(58, 11, 5, 33, 1, wood) + path2("M11 52H109L113 85H7Z", "#f8dbac") + row(5, (i) => roll(19 + i * 20, 60, 16 * i, 0.95)) + row(4, (i) => roll(24 + i * 24, 76, -24 * i, 1.15)));
+    let { stock: stock2, paint } = brush, crust = paint("crust", ["#ad4e18", "#ffcd69", "#e18a28", "#ab471b"], !0), baked = paint("baked", ["#ffda78", "#ef932f", "#9c3619"]), baguette = stock2("baguette", box2(-7, 0, 15, 51, 7.5, crust) + row(4, (i) => stroke2(`M-4 ${10 + 9 * i}l7-4`, "#aa521c", 3.8) + stroke2(`M-4 ${9 + 9 * i}l7-4`, "#ffeba6", 2.7))), loaf = stock2("loaf", oval2(0, 2, 17, 12, "#7b3218") + oval2(0, 0, 17, 12, baked) + row(3, (i) => stroke2(`M${-10 + i * 8} -3q5-8 10-5`, "#fff3b7", 2.8))), roll = stock2("roll", oval2(0, 1, 11, 10, "#904422") + oval2(0, 0, 11, 10, baked) + stroke2("M-6-4Q0 3 6-5M-4 4Q0-3 3-7", "#fff2b5", 2.3));
+    return woodenStand(brush, (wood2) => row(4, (i) => baguette(16 + i * 14, 3 + i % 2 * 5, -12 + i * 6)) + loaf(82, 16, -14) + loaf(91, 32, -19) + loaf(72, 39, 9, 0.88) + box2(8, 43, 104, 8, 1, wood2) + box2(58, 11, 5, 33, 1, wood2) + path2("M11 52H109L113 85H7Z", "#f8dbac") + row(5, (i) => roll(19 + i * 20, 60, 16 * i, 0.95)) + row(4, (i) => roll(24 + i * 24, 76, -24 * i, 1.15)));
   }
   function steel({ paint }) {
     return paint("steel", ["#62848f", "#c4e3e5", "#fcfff9", "#accad0", "#567e90"], !0);
   }
-  function milkCase({ stock, paint }) {
-    let carton = (key, color) => stock(key, box(-9, -31, 18, 31, 1, white) + path2("M-9-31-5-38H7L9-31Z", color) + path2("M5-31 7-38 9-31V0H5Z", "#6190a8") + path2("M-9-6Q-3-10 5-6V0H-9Z", color) + box(-5, -40, 12, 2, 1, white) + path2("M-2-26Q-11-14-2-13Q7-14-2-26Z", color) + oval2(-3, -17, 1, 1.5, "#fff8")), blue3 = carton("milk", "#288cc9"), green2 = carton("organic", "#42a06a"), yoghurt = (key, color) => stock(
-      key,
-      path2("M-11-18H11L8 0H-8Z", "#c5d9de") + path2("M-11-18H7L5 0H-8Z", white) + oval2(0, -18, 12, 3, color) + box(-12, -18, 24, 3, 1, color) + oval2(-1, -8, 4, 4, color) + path2("M-1-11Q-1-16 5-14Q4-10-1-11Z", "#539338")
-    ), berry = yoghurt("berry", "#eb4264"), mango = yoghurt("mango", "#ffad1b"), egg3 = stock("egg", path2("M0-15C-9-15-12 5 0 5S9-15 0-15Z", paint("shell", ["#fff3d4", "#edaa59", "#bf6832"], !0))), tray = stock("tray", box(-21, -22, 42, 18, 4, "#a79c76") + row(3, (i) => egg3(-14 + 14 * i, -14, 0, 0.9)) + row(3, (i) => egg3(-14 + 14 * i, -5)) + path2("M-22-9H22L19 0H-19Z", "#d2c49b") + stroke2("M-21-9H21", "#fff0c7", 2) + stroke2("M-9-6-8-2M9-6 8-2", "#918769", 3));
+  function milkCase({ stock: stock2, paint }) {
+    let carton = (key2, color) => stock2(key2, box2(-9, -31, 18, 31, 1, white3) + path2("M-9-31-5-38H7L9-31Z", color) + path2("M5-31 7-38 9-31V0H5Z", "#6190a8") + path2("M-9-6Q-3-10 5-6V0H-9Z", color) + box2(-5, -40, 12, 2, 1, white3) + path2("M-2-26Q-11-14-2-13Q7-14-2-26Z", color) + oval2(-3, -17, 1, 1.5, "#fff8")), blue4 = carton("milk", "#288cc9"), green3 = carton("organic", "#42a06a"), yoghurt = (key2, color) => stock2(
+      key2,
+      path2("M-11-18H11L8 0H-8Z", "#c5d9de") + path2("M-11-18H7L5 0H-8Z", white3) + oval2(0, -18, 12, 3, color) + box2(-12, -18, 24, 3, 1, color) + oval2(-1, -8, 4, 4, color) + path2("M-1-11Q-1-16 5-14Q4-10-1-11Z", "#539338")
+    ), berry = yoghurt("berry", "#eb4264"), mango = yoghurt("mango", "#ffad1b"), egg3 = stock2("egg", path2("M0-15C-9-15-12 5 0 5S9-15 0-15Z", paint("shell", ["#fff3d4", "#edaa59", "#bf6832"], !0))), tray = stock2("tray", box2(-21, -22, 42, 18, 4, "#a79c76") + row(3, (i) => egg3(-14 + 14 * i, -14, 0, 0.9)) + row(3, (i) => egg3(-14 + 14 * i, -5)) + path2("M-22-9H22L19 0H-19Z", "#d2c49b") + stroke2("M-21-9H21", "#fff0c7", 2) + stroke2("M-9-6-8-2M9-6 8-2", "#918769", 3));
     return [
-      ...[21, 42, 74, 95].map((x, i) => (i < 2 ? blue3 : green2)(x, 59)),
+      ...[21, 42, 74, 95].map((x, i) => (i < 2 ? blue4 : green3)(x, 59)),
       row(4, (i) => (i % 2 ? berry : mango)(23 + i * 24, 84)),
       row(4, (i) => (i % 2 ? mango : berry)(23 + i * 24, 101)),
       tray(34, 143),
       tray(86, 143)
     ].join("");
   }
-  function bottles({ stock, paint }) {
-    let bottle = (name, liquid, label, cap2) => stock(
+  function bottles({ stock: stock2, paint }) {
+    let bottle2 = (name, liquid, label, cap2) => stock2(
       name,
       path2(
         "M-4-36H4V-28Q4-26 8-22V-3Q8 0 5 0H-5Q-8 0-8-3V-22Q-4-26-4-28Z",
         paint(name + "-glass", liquid, !0)
-      ) + box(-4.5, -38, 9, 4, 1, cap2) + box(-8, -20, 16, 13, 1, label) + path2("M3-20H8V-7H4Z", "#102f4638") + oval2(-1, -14, 4, 4, cap2) + stroke2("M-2-32V-28L-5-23M-5-18V-9M-5-5V-3", "#ffffff96", 2)
-    ), juice = bottle("juice", ["#c86a10", "#ffcb35", "#f28212", "#b34715"], "#fff7b2", "#58a43c"), cola = bottle("cola", ["#2f1e25", "#86442d", "#432123", "#201920"], "#e63023", "#ffe8c7"), water = bottle("water", ["#408d9d", "#b9fdfe", "#52b9da", "#2d6898"], "#ecfeff", "#146aaa"), lime3 = bottle("lime", ["#176441", "#93cb44", "#349345", "#15683a"], "#f9da55", "#15766b"), pop = bottle("pop", ["#9d2533", "#ff7541", "#e32f32", "#b6172a"], "#fffaf0", "#ef4633");
+      ) + box2(-4.5, -38, 9, 4, 1, cap2) + box2(-8, -20, 16, 13, 1, label) + path2("M3-20H8V-7H4Z", "#102f4638") + oval2(-1, -14, 4, 4, cap2) + stroke2("M-2-32V-28L-5-23M-5-18V-9M-5-5V-3", "#ffffff96", 2)
+    ), juice = bottle2("juice", ["#c86a10", "#ffcb35", "#f28212", "#b34715"], "#fff7b2", "#58a43c"), cola = bottle2("cola", ["#2f1e25", "#86442d", "#432123", "#201920"], "#e63023", "#ffe8c7"), water = bottle2("water", ["#408d9d", "#b9fdfe", "#52b9da", "#2d6898"], "#ecfeff", "#146aaa"), lime3 = bottle2("lime", ["#176441", "#93cb44", "#349345", "#15683a"], "#f9da55", "#15766b"), pop = bottle2("pop", ["#9d2533", "#ff7541", "#e32f32", "#b6172a"], "#fffaf0", "#ef4633");
     return [[juice, juice, juice, pop, pop], [lime3, lime3, cola, cola, cola], [water, water, water, lime3, lime3]].map((shelf, j) => shelf.map((make, i) => make(22 + i * 19, 59 + 42 * j, 0, i < 2 && j === 1 ? 0.9 : 1)).join("")).join("");
   }
   function upright(brush, chilled) {
     let { paint } = brush, trim = steel(brush), led = paint("led", ["#ffffff", "#c5f8ff", "#6fa6c3"]), inside = paint("well", chilled ? ["#6cabbf", "#164664"] : ["#638085", "#233b42"]), rail2 = paint("rail", ["#f9ffff", "#8caab2", "#527689"]), reflection = '<g class="display-glint">' + path2("M11 45 32 19H48L11 83ZM11 96 53 24 11 109ZM68 140 109 71V96L81 140Z", "#ffffff26") + "</g>";
     return [
-      box(3, 10, 114, 164, 5, "#243e49"),
+      box2(3, 10, 114, 164, 5, "#243e49"),
       path2("M0 13 9 2Q10 0 14 0H106Q110 0 111 2L120 13Z", "#cbe0dc"),
       stroke2("M9 4H110M12 1H108", "#fff", 1.8),
-      box(0, 9, 120, 159, 4, trim),
-      box(6, 14, 108, 136, 2, "#183a49"),
-      ...[17, 64, 106].map((y, i) => box(10, y, 100, i ? 40 : 45, 1, inside) + box(11, y, 98, 4, 1, led)),
+      box2(0, 9, 120, 159, 4, trim),
+      box2(6, 14, 108, 136, 2, "#183a49"),
+      ...[17, 64, 106].map((y, i) => box2(10, y, 100, i ? 40 : 45, 1, inside) + box2(11, y, 98, 4, 1, led)),
       ...[59, 101, 143].map((y) => path2(`M9 ${y}l7-7h88l7 7Z`, "#65909d")),
       chilled ? milkCase(brush) : bottles(brush),
-      ...[59, 101, 143].map((y) => box(8, y, 104, 6, 1, rail2) + box(22, y, 12, 5, 1, brass) + box(77, y, 14, 5, 1, white)),
-      chilled ? reflection + box(56, 16, 7, 133, 1, trim) + box(51, 65, 4, 36, 2, "#365362") + box(65, 65, 4, 36, 2, "#365362") + stroke2("M52 67V96M66 67V96", "#d9f9ff") : "",
-      box(2, 9, 116, 9, 3, rail2),
-      box(7, 12, 106, 5, 2, led),
-      box(7, 153, 106, 10, 3, "#415f69"),
-      row(22, (i) => box(10 + i * 4.6, 154, 2, 8, 1, "#1e3342"))
+      ...[59, 101, 143].map((y) => box2(8, y, 104, 6, 1, rail2) + box2(22, y, 12, 5, 1, brass) + box2(77, y, 14, 5, 1, white3)),
+      chilled ? reflection + box2(56, 16, 7, 133, 1, trim) + box2(51, 65, 4, 36, 2, "#365362") + box2(65, 65, 4, 36, 2, "#365362") + stroke2("M52 67V96M66 67V96", "#d9f9ff") : "",
+      box2(2, 9, 116, 9, 3, rail2),
+      box2(7, 12, 106, 5, 2, led),
+      box2(7, 153, 106, 10, 3, "#415f69"),
+      row(22, (i) => box2(10 + i * 4.6, 154, 2, 8, 1, "#1e3342"))
     ].join("");
   }
   function chest(brush) {
-    let { paint, stock } = brush, trim = steel(brush), face = paint("face", ["#e9ffff", "#9fdcde", "#5397ae"]), glass2 = paint("glass", ["#17576c", "#9ddfe5", "#528a9e"]), packet = (id, fill, art2) => stock(
+    let { paint, stock: stock2 } = brush, trim = steel(brush), face2 = paint("face", ["#e9ffff", "#9fdcde", "#5397ae"]), glass3 = paint("glass", ["#17576c", "#9ddfe5", "#528a9e"]), packet = (id, fill, art2) => stock2(
       id,
-      box(-17, -11, 34, 24, 2, "#163e54") + box(-17, -13, 34, 23, 2, fill) + path2("M-16-12H16V-9H-16Z", "#fff6") + art2 + box(6, 4, 8, 4, 1, white)
-    ), pizza = packet("pizza", "#c84337", oval2(0, -1, 12, 8, "#ffd967") + stroke2("M-4-5h1M5-1h1M-5 2h1", "#d64b38", 4)), peas = packet("peas", "#409d63", oval2(-3, 0, 9, 6, "#daed69") + oval2(3, -3, 5, 4, "#abdb27")), fish = packet("fish", "#267bbd", path2("M-13-6-6-3Q3-10 12-1Q4 7-6 1L-13 5Z", "#e8ffff")), ice2 = packet("ice", "#cc6193", oval2(-6, -2, 7, 6, "#ffe2bc") + oval2(3, -1, 6, 7, "#fff")), snow = stock("crystal", row(3, (i) => `<g transform="rotate(${i * 60})">` + stroke2("M0-7V7M-2-5 0-3 2-5M-2 5 0 3 2 5", white, 1.4) + "</g>")), door2 = (x, goods) => [
-      box(x, 6, 144, 36, 3, glass2),
+      box2(-17, -11, 34, 24, 2, "#163e54") + box2(-17, -13, 34, 23, 2, fill) + path2("M-16-12H16V-9H-16Z", "#fff6") + art2 + box2(6, 4, 8, 4, 1, white3)
+    ), pizza = packet("pizza", "#c84337", oval2(0, -1, 12, 8, "#ffd967") + stroke2("M-4-5h1M5-1h1M-5 2h1", "#d64b38", 4)), peas = packet("peas", "#409d63", oval2(-3, 0, 9, 6, "#daed69") + oval2(3, -3, 5, 4, "#abdb27")), fish = packet("fish", "#267bbd", path2("M-13-6-6-3Q3-10 12-1Q4 7-6 1L-13 5Z", "#e8ffff")), ice3 = packet("ice", "#cc6193", oval2(-6, -2, 7, 6, "#ffe2bc") + oval2(3, -1, 6, 7, "#fff")), snow = stock2("crystal", row(3, (i) => `<g transform="rotate(${i * 60})">` + stroke2("M0-7V7M-2-5 0-3 2-5M-2 5 0 3 2 5", white3, 1.4) + "</g>")), door2 = (x, goods) => [
+      box2(x, 6, 144, 36, 3, glass3),
       ...goods.map((item, i) => item(x + 21 + i * 34, 21, i % 2 ? -7 : 6)),
-      box(x, 7, 144, 34, 3, "#c6f7ff47"),
+      box2(x, 7, 144, 34, 3, "#c6f7ff47"),
       `<g class="display-glint" transform="translate(${x} 7)">`,
       path2("M7 32 27 0H52L32 32ZM39 32 59 0H64L44 32ZM99 32 119 0H131L111 32Z", "#fff6"),
       "</g>",
-      box(x + 1, 6, 142, 3, 1, "#efffff"),
-      box(x + 52, 33, 40, 6, 3, "#537285"),
-      box(x + 53, 32, 38, 4, 2, white)
+      box2(x + 1, 6, 142, 3, 1, "#efffff"),
+      box2(x + 52, 33, 40, 6, 3, "#537285"),
+      box2(x + 53, 32, 38, 4, 2, white3)
     ].join("");
     return [
-      box(7, 42, 466, 30, 5, "#2b4d60"),
+      box2(7, 42, 466, 30, 5, "#2b4d60"),
       path2("M0 44 11 4Q12 0 17 0H463Q468 0 469 4L480 44Z", trim),
       path2("M5 44 16 3H464L475 44Z", "#c3e6ee"),
       door2(16, [pizza, pizza, pizza, peas]),
       door2(168, [peas, peas, fish, fish]),
-      door2(320, [fish, ice2, ice2, ice2]),
-      box(0, 41, 480, 26, 4, face),
-      box(0, 42, 480, 5, 2, "#f4ffff"),
-      row(2, (i) => box(153 + 157 * i, 48, 4, 19, 1, trim)),
+      door2(320, [fish, ice3, ice3, ice3]),
+      box2(0, 41, 480, 26, 4, face2),
+      box2(0, 42, 480, 5, 2, "#f4ffff"),
+      row(2, (i) => box2(153 + 157 * i, 48, 4, 19, 1, trim)),
       ...[30, 240, 450].map((x) => snow(x, 56)),
-      ...[48, 371].map((x) => box(x, 51, 61, 11, 2, "#447487") + row(11, (i) => box(x + 4 + 5.2 * i, 53, 2, 7, 1, "#204a61")))
+      ...[48, 371].map((x) => box2(x, 51, 61, 11, 2, "#447487") + row(11, (i) => box2(x + 4 + 5.2 * i, 53, 2, 7, 1, "#204a61")))
     ].join("");
   }
   function displayArt(id) {
@@ -1716,59 +3560,59 @@
   }
 
   // frontend/src/market-gondola.js
-  var path3 = (d, fill = "currentColor") => `<path d="${d}" fill="${fill}"/>`, cream = "#fff8dd", sheen = "#ffffff73", shade2 = "#2c122c4d", box2 = path3("M1 0H18V24H1Z") + path3("M1 0H18V2H3V22H1Z", sheen) + path3("M15 0H18V24H15Z", shade2), bag = path3("M0 0H18L17 4Q20 11 17 20L18 24H0L1 20Q-1 10 1 4Z") + path3("M0 1H18V3H0ZM2 5H4V18L2 20Z", sheen) + path3("M16 3L17 4Q20 11 17 20L18 23H0V21H14Z", shade2), wrap = path3("M0 8H18V19H0Z", cream), glass = path3("M2 5H5V21H2Z", sheen) + path3("M13 4H17V23H12Z", shade2), jar = path3("M1 22V10L4 6H14L17 10V22Q17 24 15 24H3Q1 24 1 22") + path3("M2 4H16V8H2Z", cream) + path3("M1 12H17V20H1Z", "#ffedb9") + glass, tin = path3("M1 2H17V23H1Z") + wrap + glass + path3("M0 1Q9-1 18 1V4H0ZM0 21H18V24H0Z", "#cedadd") + path3("M2 1H14V2H2ZM1 21H7V23H1Z", "#fff"), tomato = path3("M4 13a5 5 0 1 0 10 0a5 5 0 1 0-10 0", "#f53526") + path3("M4 9H8L10 6V9H14L8 12Z", "#20712b"), rows = /* @__PURE__ */ new Map([
+  var path3 = (d, fill = "currentColor") => `<path d="${d}" fill="${fill}"/>`, cream2 = "#fff8dd", sheen = "#ffffff73", shade3 = "#2c122c4d", box3 = path3("M1 0H18V24H1Z") + path3("M1 0H18V2H3V22H1Z", sheen) + path3("M15 0H18V24H15Z", shade3), bag = path3("M0 0H18L17 4Q20 11 17 20L18 24H0L1 20Q-1 10 1 4Z") + path3("M0 1H18V3H0ZM2 5H4V18L2 20Z", sheen) + path3("M16 3L17 4Q20 11 17 20L18 23H0V21H14Z", shade3), wrap = path3("M0 8H18V19H0Z", cream2), glass2 = path3("M2 5H5V21H2Z", sheen) + path3("M13 4H17V23H12Z", shade3), jar2 = path3("M1 22V10L4 6H14L17 10V22Q17 24 15 24H3Q1 24 1 22") + path3("M2 4H16V8H2Z", cream2) + path3("M1 12H17V20H1Z", "#ffedb9") + glass2, tin2 = path3("M1 2H17V23H1Z") + wrap + glass2 + path3("M0 1Q9-1 18 1V4H0ZM0 21H18V24H0Z", "#cedadd") + path3("M2 1H14V2H2ZM1 21H7V23H1Z", "#fff"), tomato2 = path3("M4 13a5 5 0 1 0 10 0a5 5 0 1 0-10 0", "#f53526") + path3("M4 9H8L10 6V9H14L8 12Z", "#20712b"), rows = /* @__PURE__ */ new Map([
     ["breakfast", [
-      [box2 + path3("M3 5L13 3V7L3 9ZM3 14H14Q9 26 3 14", cream) + path3("M4 14Q8 7 13 14Z", "#ffda42"), "#ef6430", "#178aae"],
-      [jar + path3("M5 15Q9 11 13 15Q9 24 5 15"), "#bb1746", "#83422b"]
+      [box3 + path3("M3 5L13 3V7L3 9ZM3 14H14Q9 26 3 14", cream2) + path3("M4 14Q8 7 13 14Z", "#ffda42"), "#ef6430", "#178aae"],
+      [jar2 + path3("M5 15Q9 11 13 15Q9 24 5 15"), "#bb1746", "#83422b"]
     ]],
     ["baking", [
-      [bag + path3("M1 7Q9 4 17 7V20H1Z", cream) + path3("M9 19L4 14L8 15L5 10L8 11L9 7L11 11L14 10L11 15L15 14Z", "#d48520"), "#cb5d3c", "#52afbd"],
-      [path3("M6 3H12V8L16 12V24H2V12L6 8Z") + path3("M5 0H13V4H5ZM2 14H16V21H2Z", cream) + path3("M5 20Q6 14 12 15Q11 20 5 20", "#50841e") + glass, "#e99d15", "#6c952a"]
+      [bag + path3("M1 7Q9 4 17 7V20H1Z", cream2) + path3("M9 19L4 14L8 15L5 10L8 11L9 7L11 11L14 10L11 15L15 14Z", "#d48520"), "#cb5d3c", "#52afbd"],
+      [path3("M6 3H12V8L16 12V24H2V12L6 8Z") + path3("M5 0H13V4H5ZM2 14H16V21H2Z", cream2) + path3("M5 20Q6 14 12 15Q11 20 5 20", "#50841e") + glass2, "#e99d15", "#6c952a"]
     ]],
     ["sweets", [
-      [box2 + path3("M3 1H15V12H3Z", "#713726") + path3("M3 1H8V5H3ZM10 1H15V5H10ZM3 7H8V11H3Z", "#b66943") + path3("M1 10L16 14L7 18Z", cream), "#f64382", "#9d4ccd"],
-      [bag + path3("M1 8L5 10Q9 3 13 10L17 8V16L13 14Q9 21 5 14L1 16Z", cream), "#ef3384", "#269bd0"]
+      [box3 + path3("M3 1H15V12H3Z", "#713726") + path3("M3 1H8V5H3ZM10 1H15V5H10ZM3 7H8V11H3Z", "#b66943") + path3("M1 10L16 14L7 18Z", cream2), "#f64382", "#9d4ccd"],
+      [bag + path3("M1 8L5 10Q9 3 13 10L17 8V16L13 14Q9 21 5 14L1 16Z", cream2), "#ef3384", "#269bd0"]
     ]],
     ["snacks", [
-      [bag + path3("M2 9L16 6V10L2 13Z", cream) + path3("M4 19Q3 12 11 13Q10 19 4 19M9 19Q15 12 16 17Q15 21 9 19", "#ffdc51"), "#e3381a", "#f78b14"],
-      [bag + path3("M2 12Q9-1 16 12Q9 25 2 12", "#ffd825") + path3("M1 11L17 9V13L1 15Z", cream), "#e33521", "#34853d"]
+      [bag + path3("M2 9L16 6V10L2 13Z", cream2) + path3("M4 19Q3 12 11 13Q10 19 4 19M9 19Q15 12 16 17Q15 21 9 19", "#ffdc51"), "#e3381a", "#f78b14"],
+      [bag + path3("M2 12Q9-1 16 12Q9 25 2 12", "#ffd825") + path3("M1 11L17 9V13L1 15Z", cream2), "#e33521", "#34853d"]
     ]],
     ["household", [
-      [path3("M6 3H12V8Q20 15 16 24H2Q0 14 6 8Z") + path3("M5 0H13V5H5Z", "#ff7553") + path3("M9 10Q-2 22 9 22Q20 22 9 10", cream), "#37cacc", "#3799ef"],
-      [path3("M3 4H10V7Q18 7 18 13V24H1V11L3 9ZM12 10V16H15Q16 10 12 10") + path3("M2 0H11V5H2Z", "#ffd453") + path3("M1 15Q7 6 13 15Q7 28 1 15", cream), "#179a87", "#3879de"]
+      [path3("M6 3H12V8Q20 15 16 24H2Q0 14 6 8Z") + path3("M5 0H13V5H5Z", "#ff7553") + path3("M9 10Q-2 22 9 22Q20 22 9 10", cream2), "#37cacc", "#3799ef"],
+      [path3("M3 4H10V7Q18 7 18 13V24H1V11L3 9ZM12 10V16H15Q16 10 12 10") + path3("M2 0H11V5H2Z", "#ffd453") + path3("M1 15Q7 6 13 15Q7 28 1 15", cream2), "#179a87", "#3879de"]
     ]],
     ["pets", [
-      [bag + path3("M4 18Q9 5 14 18Q9 20 4 18M2 9H6V13H2ZM7 6H11V11H7ZM12 9H16V13H12Z", cream), "#9236b6", "#db9141"],
-      [box2 + path3("M5 12L11 9Q12 4 15 8L16 12L13 13L7 16Q6 21 3 17L2 13Z", cream), "#dd5d34", "#813dac"]
+      [bag + path3("M4 18Q9 5 14 18Q9 20 4 18M2 9H6V13H2ZM7 6H11V11H7ZM12 9H16V13H12Z", cream2), "#9236b6", "#db9141"],
+      [box3 + path3("M5 12L11 9Q12 4 15 8L16 12L13 13L7 16Q6 21 3 17L2 13Z", cream2), "#dd5d34", "#813dac"]
     ]],
     ["pasta", [
-      [box2 + path3("M4 0H13V22H4Z", "#ffc64a") + path3("M6 0H7V22H6ZM9 0H10V22H9Z", cream) + path3("M1 11H15V17H1Z") + path3("M4 13H12V15H4Z", "#ef3426"), "#1554a4", "#19815d"],
-      [jar + tomato, "#bf3421", "#639638"]
+      [box3 + path3("M4 0H13V22H4Z", "#ffc64a") + path3("M6 0H7V22H6ZM9 0H10V22H9Z", cream2) + path3("M1 11H15V17H1Z") + path3("M4 13H12V15H4Z", "#ef3426"), "#1554a4", "#19815d"],
+      [jar2 + tomato2, "#bf3421", "#639638"]
     ]],
     ["cans", [
-      [tin + tomato, "#ea382d", "#189978"],
-      [tin + path3("M4 11H8V15H4ZM9 13H13V17H9ZM10 9H14V12H10Z"), "#80a323", "#db8e16"]
+      [tin2 + tomato2, "#ea382d", "#189978"],
+      [tin2 + path3("M4 11H8V15H4ZM9 13H13V17H9ZM10 9H14V12H10Z"), "#80a323", "#db8e16"]
     ]]
   ]), rail = path3("M0 0H104V7H0Z", "#94a1a0") + path3("M0 0H104V2H0Z", "#fffae5") + path3("M0 6H104V8H0Z", "#443331") + path3("M9 1H24V7H9ZM70 1H85V7H70Z", "#ffcf45") + path3("M42 1H57V7H42Z", "#fff") + path3("M12 3H19V5H12ZM45 3H52V5H45ZM73 3H80V5H73Z", "#6d4930");
   function gondolaArt(id, right = !1) {
-    let stock = rows.get(id);
-    if (!stock) return "";
-    let prefix = "pm-gondola-" + id, shelves = stock.map(([pack, a, b], level) => {
-      let key = prefix + level, items = (level ? [b, b, a, a, a] : [a, a, a, b, b]).map((color, i) => `<use href="#${key}" x="${5 + i * 19}" color="${color}"/>`).join("");
-      return `<g transform="translate(0 ${13 + 32 * level})"><defs><g id="${key}">${pack}</g></defs>${items}` + path3("M4 0H100V24H4Z", `url(#${prefix}-light)`) + `<g transform="translate(0 24)">${rail}</g></g>`;
+    let stock2 = rows.get(id);
+    if (!stock2) return "";
+    let prefix = "pm-gondola-" + id, shelves = stock2.map(([pack, a, b2], level) => {
+      let key2 = prefix + level, items = (level ? [b2, b2, a, a, a] : [a, a, a, b2, b2]).map((color, i) => `<use href="#${key2}" x="${5 + i * 19}" color="${color}"/>`).join("");
+      return `<g transform="translate(0 ${13 + 32 * level})"><defs><g id="${key2}">${pack}</g></defs>${items}` + path3("M4 0H100V24H4Z", `url(#${prefix}-light)`) + `<g transform="translate(0 24)">${rail}</g></g>`;
     }).join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" class="gondola-art" aria-hidden="true" focusable="false" width="100%" height="100%" viewBox="0 0 120 80" preserveAspectRatio="none"><defs><linearGradient id="${prefix}-light" x2="0" y2="1"><stop stop-color="#36112055"/><stop offset=".23" stop-color="#fff5c820"/><stop offset=".73" stop-color="#fff5c800"/><stop offset="1" stop-color="#35102766"/></linearGradient></defs><g transform="${right ? "translate(120 0) scale(-1 1)" : "translate(0 0)"}">` + path3("M0 9L16 0H120V68L102 80H2V77H0Z", "#3b302b") + path3("M0 9L16 0H120L104 9Z", "#efbd7c") + path3("M5 8L16 2H113L103 8Z", "#ffd997") + path3("M104 9L120 0V64L104 77Z", "#9b5b36") + path3("M107 13L117 7V62L107 70Z", "#703c2c") + path3("M104 37L120 26V32L104 44ZM104 69L120 57V63L104 76Z", "#bd8157") + path3("M0 9H104V14H0ZM0 14H4V74H0ZM100 14H104V74H100Z", "#ce873f") + path3("M0 9H104V11H0ZM1 13H3V72H1ZM101 13H103V72H101Z", "#ffe6ad") + shelves + "</g></svg>";
   }
 
   // frontend/src/market-architecture.js
-  var path4 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, line = (d, stroke3, w = 1) => `<path d="${d}" fill="none" stroke="${stroke3}" stroke-width="${w}"/>`, box3 = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`, oval3 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, pair = (art2) => art2 + `<g transform="translate(400 0) scale(-1 1)">${art2}</g>`, round = (n) => Math.round(n * 10) / 10;
+  var path4 = (d, fill) => `<path d="${d}" fill="${fill}"/>`, line = (d, stroke3, w = 1) => `<path d="${d}" fill="none" stroke="${stroke3}" stroke-width="${w}"/>`, box4 = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`, oval3 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, pair = (art2) => art2 + `<g transform="translate(400 0) scale(-1 1)">${art2}</g>`, round = (n) => Math.round(n * 10) / 10;
   function tiles() {
     let joints = "", highlights = "", previous = 45;
     for (let row2 = 1; row2 <= 13; row2++) {
-      let depth = Math.min(360, 45 / (1 - row2 * 0.068)), a = round(240 + previous), b = round(240 + depth), x = (n, d) => round(200 + (n - 0.5) * 0.39 * d);
+      let depth = Math.min(360, 45 / (1 - row2 * 0.068)), a = round(240 + previous), b2 = round(240 + depth), x = (n, d) => round(200 + (n - 0.5) * 0.39 * d);
       joints += `M0 ${a}H400`;
       for (let n = -11; n <= 12; n++)
-        (n + row2) % 2 !== 0 || x(n + 1, previous) < 0 || x(n, previous) > 400 || (highlights += `M${x(n, previous)} ${a}H${x(n + 1, previous)}L${x(n + 1, depth)} ${b}H${x(n, depth)}Z`);
+        (n + row2) % 2 !== 0 || x(n + 1, previous) < 0 || x(n, previous) > 400 || (highlights += `M${x(n, previous)} ${a}H${x(n + 1, previous)}L${x(n + 1, depth)} ${b2}H${x(n, depth)}Z`);
       previous = depth;
     }
     for (let n = -11.5; n <= 11.5; n++)
@@ -1777,15 +3621,15 @@
   }
   var ceramic = tiles();
   function interior() {
-    let prefix = "pm-room-", paint = (key) => `url(#${prefix}${key})`, use = (key, x, y, scale = 1) => `<use href="#${prefix}${key}" transform="translate(${x} ${y}) scale(${scale})"/>`, gradient = (name, colors, direction = "vertical") => {
+    let prefix = "pm-room-", paint = (key2) => `url(#${prefix}${key2})`, use = (key2, x, y, scale = 1) => `<use href="#${prefix}${key2}" transform="translate(${x} ${y}) scale(${scale})"/>`, gradient = (name, colors, direction = "vertical") => {
       let tag = direction === "radial" ? "radialGradient" : "linearGradient";
       return `<${tag} id="${prefix}${name}" ${direction === "vertical" ? 'x2="0" y2="1"' : ""}>` + colors.map((color, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${color}"/>`).join("") + `</${tag}>`;
     }, beam = "var(--pm-beam, #606863)", rim = "var(--pm-rim, #d5d4bd)", black = "var(--pm-black, #293c3d)", lights = `
     <g id="${prefix}lamp">
       ${oval3(0, 9, 54, 51, paint("aura"))}
       ${path4("M-16 0L-37 74H37L16 0Z", paint("cone"))}
-      ${box3(-4, -26, 8, 12, paint("enamel"))}
-      ${box3(-4, -23, 8, 2, "#c18b43")}
+      ${box4(-4, -26, 8, 12, paint("enamel"))}
+      ${box4(-4, -23, 8, 2, "#c18b43")}
       ${path4("M-20 1Q-20-4-15-6Q-10-10-8-17Q-5-20 7-18Q10-10 15-6Q20-4 20 1Z", paint("enamel"))}
       ${path4("M-16-5Q-10-8-8-16L-4-17Q-5-11-8-7Z", "#d2f3dd48")}
       ${oval3(0, 1, 21, 4.7, "#132c2c")}
@@ -1801,7 +3645,7 @@
     <g id="${prefix}pot">
       ${line("M-12 0L0-39L12 0", black, 1.4)}
       ${path4("M-15 0H15L11 17Q0 21-11 17Z", paint("enamel"))}
-      ${box3(-15, 0, 30, 2, "#bb914e")}
+      ${box4(-15, 0, 30, 2, "#bb914e")}
       ${use("sprig", -9, -6, 0.82)}${use("sprig", 10, -5, 0.61)}${use("sprig", 1, -8, 0.47)}
       ${path4("M0-2Q-8-19-19-14Q-15-5 0-2M-2-2Q4-20 17-14Q11-4-2-2M-1-2Q-11-14-1-23Q9-13-1-2", "#498534")}
       ${path4("M-1-2Q-11-14-1-23ZM-2-2Q4-20 17-14ZM0-2Q-8-19-19-14Z", "#9ac748")}
@@ -1827,10 +3671,10 @@
     ].join(""), rails = pair(
       path4("M60 0H76L143 128H135Z", black) + path4("M62 0H72L141 128H136Z", rim) + path4("M105 0H118L162 128H156Z", beam) + path4("M9 0H13L113 128H111Z", black) + path4("M151 0H156L180 128H177Z", black)
     ), crossing = [[18, 8], [62, 6], [91, 4], [113, 3]].map(
-      ([y, h]) => box3(0, y, 400, h, beam) + box3(0, y, 400, h / 4, rim) + box3(0, y + h, 400, h * 0.62, black)
+      ([y, h]) => box4(0, y, 400, h, beam) + box4(0, y, 400, h / 4, rim) + box4(0, y + h, 400, h * 0.62, black)
     ).join(""), lamps = pair(
-      path4("M107 0H131L168 121H154Z", "#fff5c225") + path4("M111 0H126L164 119H156Z", black) + path4("M114 0H124L163 119H158Z", "#ffedb9") + path4("M115 0H122L162 119H159Z", "#fffff4") + path4("M5 0H16L115 121H108Z", "#fffedbce") + line("M49 0V54M88 28V100", black, 1.5) + box3(43, 0, 12, 4, black) + box3(84, 28, 8, 3, black) + use("lamp", 88, 106, 0.63) + use("lamp", 49, 67, 1.14)
-    ), wallFace = "M0 100H400V297L360 285H40L0 297Z", walls = path4(wallFace, paint("oak")) + path4(wallFace, paint("slats")) + pair(path4("M0 100L40 128V285L0 297Z", "#47251963") + path4("M0 101L40 128V137L0 113Z", black) + path4("M0 113L40 137V139L0 116Z", "#ffefbc") + path4("M0 115L40 139V187L0 176Z", paint("cone")) + box3(38, 128, 4, 157, "#5231228f")) + box3(40, 128, 320, 9, black) + box3(40, 131, 320, 1, beam) + box3(40, 137, 320, 2, "#fffaee") + box3(40, 139, 320, 19, paint("strip")) + [65, 155, 245, 335].map((x) => oval3(x, 146, 54, 44, paint("aura"))).join("") + box3(40, 274, 320, 11, black) + pair(path4("M0 284L40 274V285L0 297Z", black)), ceiling = path4("M0 0H400V100L360 128H40L0 100Z", paint("roof")) + `<clipPath id="${prefix}ceiling"><path d="M0 0H400V100L360 128H40L0 100Z"/></clipPath><g clip-path="${paint("ceiling")}">${rails}${crossing}</g>` + lamps + pair(line("M20 68V119", black, 1.5) + use("pot", 20, 157, 1)), floor = box3(0, 285, 400, 315, paint("tile")) + oval3(200, 356, 161, 122, paint("pool")) + pair(path4("M0 285H123L43 600H0Z", paint("side")) + path4("M177 300H184L101 600H52Z", paint("reflection")) + path4("M164 308H171L104 481H79Z", paint("reflection")) + path4("M190 312H193L166 597H146Z", "#fffde21a") + oval3(163, 382, 21, 5, paint("pool")) + oval3(146, 448, 32, 7, paint("pool"))) + box3(0, 287, 400, 30, paint("cone")) + ceramic;
+      path4("M107 0H131L168 121H154Z", "#fff5c225") + path4("M111 0H126L164 119H156Z", black) + path4("M114 0H124L163 119H158Z", "#ffedb9") + path4("M115 0H122L162 119H159Z", "#fffff4") + path4("M5 0H16L115 121H108Z", "#fffedbce") + line("M49 0V54M88 28V100", black, 1.5) + box4(43, 0, 12, 4, black) + box4(84, 28, 8, 3, black) + use("lamp", 88, 106, 0.63) + use("lamp", 49, 67, 1.14)
+    ), wallFace = "M0 100H400V297L360 285H40L0 297Z", walls = path4(wallFace, paint("oak")) + path4(wallFace, paint("slats")) + pair(path4("M0 100L40 128V285L0 297Z", "#47251963") + path4("M0 101L40 128V137L0 113Z", black) + path4("M0 113L40 137V139L0 116Z", "#ffefbc") + path4("M0 115L40 139V187L0 176Z", paint("cone")) + box4(38, 128, 4, 157, "#5231228f")) + box4(40, 128, 320, 9, black) + box4(40, 131, 320, 1, beam) + box4(40, 137, 320, 2, "#fffaee") + box4(40, 139, 320, 19, paint("strip")) + [65, 155, 245, 335].map((x) => oval3(x, 146, 54, 44, paint("aura"))).join("") + box4(40, 274, 320, 11, black) + pair(path4("M0 284L40 274V285L0 297Z", black)), ceiling = path4("M0 0H400V100L360 128H40L0 100Z", paint("roof")) + `<clipPath id="${prefix}ceiling"><path d="M0 0H400V100L360 128H40L0 100Z"/></clipPath><g clip-path="${paint("ceiling")}">${rails}${crossing}</g>` + lamps + pair(line("M20 68V119", black, 1.5) + use("pot", 20, 157, 1)), floor = box4(0, 285, 400, 315, paint("tile")) + oval3(200, 356, 161, 122, paint("pool")) + pair(path4("M0 285H123L43 600H0Z", paint("side")) + path4("M177 300H184L101 600H52Z", paint("reflection")) + path4("M164 308H171L104 481H79Z", paint("reflection")) + path4("M190 312H193L166 597H146Z", "#fffde21a") + oval3(163, 382, 21, 5, paint("pool")) + oval3(146, 448, 32, 7, paint("pool"))) + box4(0, 287, 400, 30, paint("cone")) + ceramic;
     return `<svg class="interior" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"
       viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <defs>${defs}</defs>${floor}${walls}${ceiling}
@@ -1838,26 +3682,26 @@
   }
 
   // frontend/src/market-art.js
-  var path5 = (d, fill, stroke3 = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, line2 = (d, stroke3, w = 2) => path5(d, "none", stroke3, w), oval4 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r2, color) => oval4(x, y, r2, r2, color), box4 = (x, y, w, h, r2, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${color}"/>`, group2 = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white2 = "#fffdf1", cream2 = "#ffefc0", pine = "#12523f", leaf = "#389748", lime = "#90cb38", gold = "#ffbe24", orange = "#ef7916", red = "#ee3c31", cherry = "#b81f3b", blue = "#2077ac", navy = "#18466b", leaves = group2("rotate(-10)", [
+  var path5 = (d, fill, stroke3 = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, line2 = (d, stroke3, w = 2) => path5(d, "none", stroke3, w), oval4 = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r2, color) => oval4(x, y, r2, r2, color), box5 = (x, y, w, h, r2, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${color}"/>`, group2 = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white4 = "#fffdf1", cream3 = "#ffefc0", pine2 = "#12523f", leaf = "#389748", lime2 = "#90cb38", gold3 = "#ffbe24", orange = "#ef7916", red2 = "#ee3c31", cherry = "#b81f3b", blue3 = "#2077ac", navy2 = "#18466b", leaves2 = group2("rotate(-10)", [
     path5("M0 0Q-16 2-17-12Q-2-13 0 0", leaf),
-    path5("M0 0Q1-17 18-13Q15 1 0 0", lime),
-    line2("M-11-8L0 0 12-10", pine, 1.4)
-  ].join("")), tomato2 = [
+    path5("M0 0Q1-17 18-13Q15 1 0 0", lime2),
+    line2("M-11-8L0 0 12-10", pine2, 1.4)
+  ].join("")), tomato3 = [
     oval4(0, 0, 14, 12, cherry),
-    oval4(-2, -2, 12, 10, red),
-    path5("M0-12L8-15 5-11 11-8 3-9 0-5-2-9-10-8-5-12-7-15Z", pine),
+    oval4(-2, -2, 12, 10, red2),
+    path5("M0-12L8-15 5-11 11-8 3-9 0-5-2-9-10-8-5-12-7-15Z", pine2),
     line2("M-10-2Q-10-4-8-5", "#ffb28e", 2.5)
   ].join(""), citrus = [
     dot(0, 0, 14, orange),
-    dot(0, -1, 13, gold),
-    dot(0, -1, 11, white2),
+    dot(0, -1, 13, gold3),
+    dot(0, -1, 11, white4),
     dot(0, -1, 9.5, "#ffb31e"),
-    line2("M-10-1H10M0-11V9M-7-8L7 6M-7 6L7-8", white2, 1.5),
-    dot(0, -1, 2.5, white2)
-  ].join(""), egg = [
+    line2("M-10-1H10M0-11V9M-7-8L7 6M-7 6L7-8", white4, 1.5),
+    dot(0, -1, 2.5, white4)
+  ].join(""), egg2 = [
     path5("M0-13C-10-13-17 12 0 12C17 12 10-13 0-13", "#d78140"),
     oval4(-2, -2, 8, 11, "#f4b672"),
-    oval4(-5, -5, 2, 3.5, cream2)
+    oval4(-5, -5, 2, 3.5, cream3)
   ].join(""), art = {
     fruit: [
       // Pear, apple and a little bunch of blueberries.
@@ -1877,31 +3721,31 @@
       ))
     ],
     veg: [
-      path5("M30 51L14 27 27 28 31 35 31 16 41 18 39 35 49 24 53 28 39 52Z", lime, leaf),
+      path5("M30 51L14 27 27 28 31 35 31 16 41 18 39 35 49 24 53 28 39 52Z", lime2, leaf),
       line2("M30 48L35 53 42 46", leaf, 3),
       ...[[20, 24, 12], [27, 16, 11], [36, 19, 15], [50, 21, 11], [31, 27, 10]].map(([x, y, r2]) => oval4(x, y + 2, r2, r2, "#136c43") + dot(x - 2, y - 2, r2 - 2, leaf) + oval4(x - 5, y - 6, 3, 2, "#83c43a")),
       group2("translate(68 29) rotate(47)", [
         path5("M-4 0Q-26-19-8-15L-6-10Q-9-30 2-23L3-11Q11-23 15-15L5 0Z", "#188246"),
-        path5("M-4 0Q-15-12-10-12L-3-7Q-5-22 0-18L1-6Q8-17 9-11L3 0Z", lime),
+        path5("M-4 0Q-15-12-10-12L-3-7Q-5-22 0-18L1-6Q8-17 9-11L3 0Z", lime2),
         path5("M-11 3C-11-5 11-5 11 3Q10 19 2 39Q0 42-2 39Q-11 17-11 3", orange, "#c35b16"),
         path5("M-10 4Q-7-2 5 0Q5 16 0 36Z", "#ffa927"),
         line2("M-8 9H-2M3 16H8M-5 23H0", "#c55a15")
       ].join("")),
-      group2("translate(25 46)", tomato2)
+      group2("translate(25 46)", tomato3)
     ],
     bread: [
       group2("translate(55 29) rotate(47)", [
-        box4(-10, -32, 21, 65, 11, "#aa4e1b"),
-        box4(-10, -33, 17, 63, 9, "#f5a134"),
-        ...[-21, -8, 5, 18].map((y) => group2(`translate(0 ${y})`, path5("M-9 4Q-4-6 7-5Q3 3-9 4", cream2)))
+        box5(-10, -32, 21, 65, 11, "#aa4e1b"),
+        box5(-10, -33, 17, 63, 9, "#f5a134"),
+        ...[-21, -8, 5, 18].map((y) => group2(`translate(0 ${y})`, path5("M-9 4Q-4-6 7-5Q3 3-9 4", cream3)))
       ].join("")),
       path5("M9 42Q11 19 35 21Q54 19 65 36L64 48Q57 57 30 58Q9 57 9 42Z", "#aa4e1b", "#8e431d"),
       path5("M10 41Q14 19 34 21Q53 19 65 36Q59 50 32 50Q10 50 10 41", "#ea8f21"),
       path5("M12 37Q22 14 47 24Q22 26 12 37", "#ffbd47"),
-      ...[21, 32, 43].map((x) => group2(`translate(${x} 23)`, path5("M-2 2Q10 1 10 17Q4 7-2 2", cream2))),
+      ...[21, 32, 43].map((x) => group2(`translate(${x} 23)`, path5("M-2 2Q10 1 10 17Q4 7-2 2", cream3))),
       group2("translate(68 44) rotate(-8)", [
         path5("M-12-7C-17-18 17-20 15-5L13 12Q0 16-14 11Z", "#ab5119", "#8a4319"),
-        path5("M-9-5C-16-14 13-16 12-6L10 9Q0 12-11 9Z", cream2),
+        path5("M-9-5C-16-14 13-16 12-6L10 9Q0 12-11 9Z", cream3),
         dot(-6, -5, 2, "#e6b365"),
         dot(5, 4, 2.4, "#e6b365"),
         dot(4, -5, 1.6, "#e6b365"),
@@ -1909,30 +3753,30 @@
       ].join(""))
     ],
     dairy: [
-      path5("M15 18L24 9V4H51V9L60 18V51L44 56H15Z", "#d6f1ff", blue),
+      path5("M15 18L24 9V4H51V9L60 18V51L44 56H15Z", "#d6f1ff", blue3),
       path5("M44 18L51 9 60 18V51L44 56Z", "#79bfe1"),
-      box4(24, 4, 27, 6, 1, blue),
+      box5(24, 4, 27, 6, 1, blue3),
       path5("M15 18L24 10H51L44 18Z", "#80d4f4"),
       path5("M15 23H44V47H15Z", "#228bc7"),
       path5("M44 23L60 22V43L44 47Z", "#185a9a"),
-      path5("M29 26C26 32 22 34 22 38A7 7 0 0 0 36 38Q36 34 29 26Z", white2),
-      line2("M18 20V50", white2, 2),
-      group2("translate(65 39) rotate(-15)", egg),
+      path5("M29 26C26 32 22 34 22 38A7 7 0 0 0 36 38Q36 34 29 26Z", white4),
+      line2("M18 20V50", white4, 2),
+      group2("translate(65 39) rotate(-15)", egg2),
       path5("M37 33H60L58 53Q48 60 39 54Z", "#e3f7ff", "#589cbf"),
-      path5("M39 39H59L57 53Q48 58 41 53Z", white2),
+      path5("M39 39H59L57 53Q48 58 41 53Z", white4),
       oval4(49, 39, 10, 2.5, "#ffecb4"),
-      line2("M42 37L43 50", white2),
-      group2("translate(75 47) rotate(22)", egg)
+      line2("M42 37L43 50", white4),
+      group2("translate(75 47) rotate(22)", egg2)
     ],
     cheese: [
-      group2("translate(29 26) rotate(-20)", leaves),
+      group2("translate(29 26) rotate(-20)", leaves2),
       path5("M14 30L53 9Q77 9 84 23V45L14 55Z", "#d5690e", "#b75912"),
       path5("M14 30L83 23V41Q78 42 79 46L14 52Z", "#ffb71c"),
       path5("M14 30L53 9Q63 9 65 12Q64 16 70 16L74 15Q79 17 84 23Z", "#ffe569", "#dda01b"),
       ...[[26, 37, 3, 3], [46, 42, 6, 5], [63, 31, 4, 4], [73, 39, 3, 3], [53, 18, 6, 3], [34, 24, 4, 2]].map(([x, y, w, h]) => oval4(x, y + 1, w, h, "#ffef9d") + oval4(x, y, w, h, "#dc7710") + oval4(x + 1, y + 1, w - 1, h - 1, "#eb9116")),
-      line2("M16 31L80 24", cream2, 1.5),
+      line2("M16 31L80 24", cream3, 1.5),
       ...[[59, 49], [72, 48], [80, 54], [66, 55]].map(([x, y]) => dot(x, y, 6, "#74336d") + dot(x - 1, y - 2, 4, "#9b498c") + dot(x - 2, y - 3, 1.4, "#f7abdb")),
-      group2("translate(77 45) scale(.6)", leaves)
+      group2("translate(77 45) scale(.6)", leaves2)
     ],
     meat: [
       path5("M10 42C7 17 39 2 61 10C76 15 71 24 81 33C95 50 72 59 50 55C31 51 15 64 10 42Z", "#9d2941", "#89213b"),
@@ -1942,19 +3786,19 @@
       line2("M24 24Q29 28 30 39M31 19Q37 22 40 33M43 14Q45 21 50 27M52 39Q62 39 62 44", "#ff9984", 2.5),
       oval4(32, 32, 7, 6, "#ffcfbd"),
       oval4(32, 32, 4, 3.8, "#a8433d"),
-      group2("translate(56 54) rotate(-21)", line2("M-15 0H30", pine, 2.2) + [-7, 1, 9, 17].map((x) => group2(`translate(${x} 0)`, path5("M0 0L10-8 7 0 12 7Z", leaf))).join(""))
+      group2("translate(56 54) rotate(-21)", line2("M-15 0H30", pine2, 2.2) + [-7, 1, 9, 17].map((x) => group2(`translate(${x} 0)`, path5("M0 0L10-8 7 0 12 7Z", leaf))).join(""))
     ],
     fish: [
-      path5("M23 27L6 15Q12 31 6 46L24 37M36 17L45 6Q54 7 59 17M37 44L51 54 56 41", "#238eb6", navy),
-      path5("M20 31C40 6 72 10 86 31C76 51 35 56 20 31Z", "#51c6ce", navy, 2),
-      path5("M21 31C44 26 67 16 85 31Q59-2 21 31Z", blue),
+      path5("M23 27L6 15Q12 31 6 46L24 37M36 17L45 6Q54 7 59 17M37 44L51 54 56 41", "#238eb6", navy2),
+      path5("M20 31C40 6 72 10 86 31C76 51 35 56 20 31Z", "#51c6ce", navy2, 2),
+      path5("M21 31C44 26 67 16 85 31Q59-2 21 31Z", blue3),
       path5("M23 33Q48 44 85 31C77 49 36 54 23 33Z", "#e1faf0"),
       line2("M65 18Q53 30 66 43M32 24L38 32M41 20L47 28M51 17L55 24", "#246b8c", 2.5),
-      path5("M53 32L39 35Q48 45 53 32Z", blue),
-      dot(72, 27, 5, white2),
-      dot(73, 27, 3, navy),
-      dot(74, 26, 1, white2),
-      line2("M77 34Q79 36 83 34", navy, 1.6),
+      path5("M53 32L39 35Q48 45 53 32Z", blue3),
+      dot(72, 27, 5, white4),
+      dot(73, 27, 3, navy2),
+      dot(74, 26, 1, white4),
+      line2("M77 34Q79 36 83 34", navy2, 1.6),
       group2("translate(68 48) rotate(20)", citrus)
     ],
     frozen: [
@@ -1962,58 +3806,58 @@
         path5("M-14-10L-5-15H15V8L7 14H-14Z", "#83d9ec", "#448ec8"),
         path5("M-14-10L-5-15H15L7-10Z", "#e7ffff"),
         path5("M7-10L15-15V8L7 14Z", "#428fc9"),
-        line2("M-10 4V-6H-2M-3 6L2 1", white2, 2.5)
+        line2("M-10 4V-6H-2M-3 6L2 1", white4, 2.5)
       ].join(""))),
-      group2("translate(43 24)", [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", blue, 4.5))).join("") + [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", white2, 1.9))).join("") + dot(0, 0, 5, white2)),
-      path5("M13 11L16 17 22 19 16 21 13 27 11 21 5 19 11 17ZM81 4L83 10 89 12 83 14 81 20 79 14 73 12 79 10", blue)
+      group2("translate(43 24)", [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", blue3, 4.5))).join("") + [0, 60, 120, 180, 240, 300].map((a) => group2(`rotate(${a})`, line2("M0 0V-21M-6-17L0-11 6-17", white4, 1.9))).join("") + dot(0, 0, 5, white4)),
+      path5("M13 11L16 17 22 19 16 21 13 27 11 21 5 19 11 17ZM81 4L83 10 89 12 83 14 81 20 79 14 73 12 79 10", blue3)
     ],
     pasta: [
       group2("translate(30 34) rotate(-10)", [
         ...Array.from({ length: 10 }, (_, i) => line2(`M${i * 1.8 - 8} 19L${i * 3 - 14} ${-27 + i % 3 * 3}`, i % 2 ? "#e79215" : "#ffc83a", 3)),
-        path5("M-13-5H13L11 21H-11Z", blue, navy),
-        line2("M-10-2H10M-9 17H9", cream2, 2),
-        oval4(0, 7, 8, 6, white2),
+        path5("M-13-5H13L11 21H-11Z", blue3, navy2),
+        line2("M-10-2H10M-9 17H9", cream3, 2),
+        oval4(0, 7, 8, 6, white4),
         line2("M-4 9Q0 3 4 6", orange, 3)
       ].join("")),
-      box4(47, 20, 30, 35, 6, cherry),
-      path5("M48 27Q48 23 54 23H69V53H53Q48 52 48 48Z", red),
-      box4(47, 30, 30, 17, 1, cream2),
-      box4(48, 15, 28, 8, 2, pine),
+      box5(47, 20, 30, 35, 6, cherry),
+      path5("M48 27Q48 23 54 23H69V53H53Q48 52 48 48Z", red2),
+      box5(47, 30, 30, 17, 1, cream3),
+      box5(48, 15, 28, 8, 2, pine2),
       line2("M51 17H70", "#509b64"),
-      group2("translate(62 40) scale(.5)", tomato2),
-      group2("translate(76 46) rotate(25) scale(.8)", leaves),
-      group2("translate(74 50) scale(.8)", tomato2)
+      group2("translate(62 40) scale(.5)", tomato3),
+      group2("translate(76 46) rotate(25) scale(.8)", leaves2),
+      group2("translate(74 50) scale(.8)", tomato3)
     ],
     cans: [
-      ...[[30, 32, 1, red, cherry], [64, 39, 0.84, "#53aa61", pine]].map(([x, y, s, color, dark], i) => group2(`translate(${x} ${y}) scale(${s})`, [
+      ...[[30, 32, 1, red2, cherry], [64, 39, 0.84, "#53aa61", pine2]].map(([x, y, s, color, dark2], i) => group2(`translate(${x} ${y}) scale(${s})`, [
         oval4(0, 20, 19, 6, "#557276"),
-        box4(-19, -20, 38, 41, 2, "#88a4a8"),
+        box5(-19, -20, 38, 41, 2, "#88a4a8"),
         oval4(0, 18, 19, 6, "#c9dddd"),
-        path5("M-19-15Q0-8 19-15V17Q0 24-19 17Z", dark),
+        path5("M-19-15Q0-8 19-15V17Q0 24-19 17Z", dark2),
         path5("M-19-15Q-7-10 10-13V19Q-7 22-19 17Z", color),
         oval4(0, -20, 19, 6, "#def0f2"),
         oval4(0, -20, 15, 4, "#779296"),
         oval4(0, -19, 13, 3, "#b7d0d1"),
         line2("M-3-19L5-20", "#486968", 2.5),
         line2("M-15-10V13", "#fff9", 2),
-        oval4(0, 3, 12, 12, cream2),
-        i ? dot(-3, 0, 4, leaf) + dot(5, 2, 4, lime) + dot(-1, 9, 4, leaf) : group2("translate(0 5) scale(.71)", tomato2)
+        oval4(0, 3, 12, 12, cream3),
+        i ? dot(-3, 0, 4, leaf) + dot(5, 2, 4, lime2) + dot(-1, 9, 4, leaf) : group2("translate(0 5) scale(.71)", tomato3)
       ].join(""))),
-      group2("translate(48 55) scale(.64)", leaves)
+      group2("translate(48 55) scale(.64)", leaves2)
     ],
     breakfast: [
       group2("translate(65 29) rotate(13)", [
         path5("M-17 19V-4C-32-31 31-31 17-4V19Q0 23-17 19", "#bd5d19", "#944523"),
-        path5("M-13 15V-6C-24-24 23-24 13-6V15Z", cream2),
-        box4(-9, -7, 18, 17, 4, "#f99e37"),
-        path5("M-6 2Q-4-10 7-5Q12 6 1 7Q-8 9-6 2", red)
+        path5("M-13 15V-6C-24-24 23-24 13-6V15Z", cream3),
+        box5(-9, -7, 18, 17, 4, "#f99e37"),
+        path5("M-6 2Q-4-10 7-5Q12 6 1 7Q-8 9-6 2", red2)
       ].join("")),
       oval4(36, 52, 31, 6, "#20787d"),
       oval4(36, 50, 31, 5, "#8edbd7"),
       line2("M50 29C74 18 70 48 49 43", "#187b87", 6),
       path5("M12 24Q11 55 33 54Q55 55 55 24Z", "#147981"),
       path5("M12 24Q12 51 31 51Q45 50 46 27Z", "#30b1ae"),
-      oval4(33.5, 24, 21.5, 7, white2),
+      oval4(33.5, 24, 21.5, 7, white4),
       oval4(34, 25, 18, 5, "#653323"),
       oval4(34, 26, 15, 3.8, "#975239"),
       line2("M18 33L21 40", "#8ce4dd", 3),
@@ -2022,95 +3866,95 @@
     ],
     baking: [
       path5("M13 16L10 6H49L45 16Q53 28 51 53L8 54Q5 29 13 16Z", "#d2a463", "#aa692c"),
-      path5("M14 16L12 8H41L37 16Q45 37 42 51H10Q7 30 14 16Z", cream2),
-      line2("M13 14H44", red, 4),
+      path5("M14 16L12 8H41L37 16Q45 37 42 51H10Q7 30 14 16Z", cream3),
+      line2("M13 14H44", red2, 4),
       path5("M10 24H43V46H9Z", "#cf5238"),
-      line2("M25 42V28M25 35L19 30M25 40L31 35M25 31L29 27", cream2, 3),
+      line2("M25 42V28M25 35L19 30M25 40L31 35M25 31L29 27", cream3, 3),
       group2("translate(65 30) rotate(36)", [
         line2("M0 5Q-25-24 0-25Q25-24 0 5M0 5Q-11-25 0-25Q11-25 0 5V-25", "#496e84", 2.2),
-        box4(-4, 3, 8, 28, 4, pine),
-        box4(-4, 4, 8, 6, 1, "#73bfaa")
+        box5(-4, 3, 8, 28, 4, pine2),
+        box5(-4, 4, 8, 6, 1, "#73bfaa")
       ].join("")),
-      group2("translate(47 46) rotate(25)", egg),
-      path5("M56 45Q64 25 76 41Q80 41 86 48Z", white2, "#dbad6c"),
-      path5("M54 45H89Q85 59 71 59Q57 59 54 45Z", blue),
+      group2("translate(47 46) rotate(25)", egg2),
+      path5("M56 45Q64 25 76 41Q80 41 86 48Z", white4, "#dbad6c"),
+      path5("M54 45H89Q85 59 71 59Q57 59 54 45Z", blue3),
       line2("M56 48H87", "#81d8f8", 2.5)
     ],
     sweets: [
       line2("M67 21L59 55", "#986552", 5),
-      line2("M67 21L59 55", white2, 3),
+      line2("M67 21L59 55", white4, 3),
       dot(68, 20, 17, cherry),
       dot(68, 19, 16, "#fc5b90"),
-      line2("M68 19Q72 14 74 20C76 31 55 29 58 16C60 3 83 5 82 22", white2, 3.6),
+      line2("M68 19Q72 14 74 20C76 31 55 29 58 16C60 3 83 5 82 22", white4, 3.6),
       group2("translate(31 32) rotate(-19)", [
-        box4(-17, -27, 34, 52, 3, "#542c25"),
-        ...[-24, -12, 0].flatMap((y) => [-14, 1].map((x) => box4(x, y, 13, 10, 1.5, "#99532f") + line2(`M${x + 2} ${y + 7}v-5h8`, "#d58b58"))),
-        path5("M-18-6L-7-2 0-4 9 1 18-3V21H-18Z", white2),
+        box5(-17, -27, 34, 52, 3, "#542c25"),
+        ...[-24, -12, 0].flatMap((y) => [-14, 1].map((x) => box5(x, y, 13, 10, 1.5, "#99532f") + line2(`M${x + 2} ${y + 7}v-5h8`, "#d58b58"))),
+        path5("M-18-6L-7-2 0-4 9 1 18-3V21H-18Z", white4),
         path5("M-19-1L19 6V25H-19Z", "#d42c66"),
         path5("M-19-1L10 5V25H-19Z", "#fa4274"),
-        line2("M-14 17L-8 10-2 17 4 11", cream2, 3)
+        line2("M-14 17L-8 10-2 17 4 11", cream3, 3)
       ].join("")),
-      group2("translate(69 49) rotate(14)", path5("M-4 0L-18-7V7ZM4 0L18-7V7Z", "#683ca3") + dot(0, 0, 10, "#9166d5") + line2("M-6-4L1-7M-6 3L6-2M0 8L6 5", white2, 3))
+      group2("translate(69 49) rotate(14)", path5("M-4 0L-18-7V7ZM4 0L18-7V7Z", "#683ca3") + dot(0, 0, 10, "#9166d5") + line2("M-6-4L1-7M-6 3L6-2M0 8L6 5", white4, 3))
     ],
     snacks: [
       group2("translate(39 31) rotate(-9)", [
         path5("M-23-25H23Q18-8 23 3L20 21 24 27H-23L-19 20Q-27 4-20-18Z", "#bd2836", "#a02323"),
-        path5("M-21-22H16Q11 1 15 22H-18Q-26 7-19-15Z", red),
+        path5("M-21-22H16Q11 1 15 22H-18Q-26 7-19-15Z", red2),
         line2("M-20-21H20M-19 21H19", "#ff9965", 2.6),
-        path5("M-22-9Q3-2 21-14L22 4Q1 14-22 8Z", gold),
-        path5("M-11-3Q1-13 12-4Q8 10-11 5Z", cream2),
+        path5("M-22-9Q3-2 21-14L22 4Q1 14-22 8Z", gold3),
+        path5("M-11-3Q1-13 12-4Q8 10-11 5Z", cream3),
         line2("M-7 1L4-3", orange, 2.4)
       ].join("")),
       ...[[68, 32, 19], [70, 41, -14], [56, 49, 22]].map(([x, y, a]) => group2(
         `translate(${x} ${y}) rotate(${a})`,
-        path5("M-14 2Q-5-13 12-6Q19 2 5 8Q-3 10-14 2Z", gold, "#dc7716") + path5("M-14 2Q1 3 12-6Q-2-13-14 2Z", "#ffe693") + line2("M-8 3Q0 7 9 1", "#f3991e")
+        path5("M-14 2Q-5-13 12-6Q19 2 5 8Q-3 10-14 2Z", gold3, "#dc7716") + path5("M-14 2Q1 3 12-6Q-2-13-14 2Z", "#ffe693") + line2("M-8 3Q0 7 9 1", "#f3991e")
       ))
     ],
     drinks: [
-      path5("M20 7H34V18Q43 23 43 31V52Q42 59 14 55L12 51V31Q12 23 20 18Z", pine),
+      path5("M20 7H34V18Q43 23 43 31V52Q42 59 14 55L12 51V31Q12 23 20 18Z", pine2),
       path5("M22 9H30V20Q36 24 36 32V55H16V28L22 20Z", "#289568"),
-      box4(18, 4, 18, 7, 2, navy),
-      box4(12, 30, 31, 17, 1, cream2),
+      box5(18, 4, 18, 7, 2, navy2),
+      box5(12, 30, 31, 17, 1, cream3),
       path5("M12 39Q19 34 27 39T43 39V47H12Z", "#56b8d2"),
       line2("M23 14L23 21 18 26", "#a2e8b3", 3),
-      box4(46, 17, 29, 39, 6, "#c6640c"),
-      box4(46, 19, 22, 36, 5, "#ff9123"),
+      box5(46, 17, 29, 39, 6, "#c6640c"),
+      box5(46, 19, 22, 36, 5, "#ff9123"),
       oval4(60, 17, 14, 4, "#7899a6"),
       oval4(60, 16, 14, 3, "#e6f4f3"),
       oval4(61, 16, 6, 1.5, "#678796"),
-      line2("M52 24V45", cream2, 2),
-      path5("M46 42Q63 43 75 28V37Q61 52 46 49Z", white2),
+      line2("M52 24V45", cream3, 2),
+      path5("M46 42Q63 43 75 28V37Q61 52 46 49Z", white4),
       group2("translate(74 46) rotate(-18)", citrus),
       path5("M75 33Q78 20 90 23Q87 34 75 33", leaf)
     ],
     household: [
       path5("M23 11H39V17Q49 22 51 33V52Q51 57 45 57H15Q9 57 10 50L13 28Q14 19 23 17Z", "#135f90"),
       path5("M23 15H35L32 23Q26 36 37 55H15Q11 55 13 45L15 25Z", "#1b9dbe"),
-      box4(20, 5, 21, 10, 3, "#ff7b32"),
+      box5(20, 5, 21, 10, 3, "#ff7b32"),
       line2("M24 7H36", "#ffc076"),
       path5("M39 23Q45 23 45 37Q39 42 36 35Q33 28 39 23Z", "#baf0f3"),
-      oval4(25, 38, 10, 12, white2),
+      oval4(25, 38, 10, 12, white4),
       path5("M25 30Q12 46 25 46Q38 46 25 30", "#64cc93"),
       group2("translate(66 34) rotate(10)", [
-        line2("M6-19L13-10", navy, 3),
-        path5("M-8-25H14L21-21V-17H7L5-13H-7Z", navy),
-        box4(16, -26, 6, 9, 1, orange),
-        box4(-7, -16, 13, 7, 1, "#e38722"),
-        path5("M-8-10H7Q18 2 16 19Q16 23 10 23H-11Q-16 23-14 15L-6 0Z", "#13a496", pine),
+        line2("M6-19L13-10", navy2, 3),
+        path5("M-8-25H14L21-21V-17H7L5-13H-7Z", navy2),
+        box5(16, -26, 6, 9, 1, orange),
+        box5(-7, -16, 13, 7, 1, "#e38722"),
+        path5("M-8-10H7Q18 2 16 19Q16 23 10 23H-11Q-16 23-14 15L-6 0Z", "#13a496", pine2),
         path5("M-8-8H6Q11-2 9 7H-10Z", "#9ae8e2"),
-        path5("M-10 5Q4 6 15 0V12L-14 18Z", white2)
+        path5("M-10 5Q4 6 15 0V12L-14 18Z", white4)
       ].join("")),
-      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r2]) => dot(x, y, r2, "#70c8d6") + dot(x, y, r2 - 1, "#c2f0f3") + dot(x - r2 * 0.4, y - r2 * 0.4, r2 * 0.34, white2))
+      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r2]) => dot(x, y, r2, "#70c8d6") + dot(x, y, r2 - 1, "#c2f0f3") + dot(x - r2 * 0.4, y - r2 * 0.4, r2 * 0.34, white4))
     ],
     pets: [
       group2("translate(35 31) rotate(-7)", [
         path5("M-19-24H18L16-16Q23 3 20 22L17 25H-17Q-24 12-17-16Z", "#8e438c", "#663071"),
         path5("M-17-16H11Q18 6 12 23H-16Q-22 12-17-16Z", "#bd65a2"),
-        line2("M-17-20H16", cream2, 3),
-        ...[[-12, -3], [-5, -9], [4, -9], [11, -3]].map(([x, y]) => oval4(x, y, 3.3, 4.4, cream2)),
-        path5("M-10 9C-10 6-4-2 0-2S10 6 10 9Q10 15 0 12Q-10 15-10 9", cream2)
+        line2("M-17-20H16", cream3, 3),
+        ...[[-12, -3], [-5, -9], [4, -9], [11, -3]].map(([x, y]) => oval4(x, y, 3.3, 4.4, cream3)),
+        path5("M-10 9C-10 6-4-2 0-2S10 6 10 9Q10 15 0 12Q-10 15-10 9", cream3)
       ].join("")),
-      group2("translate(64 20) rotate(-28)", path5("M-11-4C-17-16-27-6-21 0C-27 8-14 14-11 4H11C18 15 27 6 21 0C27-8 16-14 11-4Z", white2, "#c68b43", 2)),
+      group2("translate(64 20) rotate(-28)", path5("M-11-4C-17-16-27-6-21 0C-27 8-14 14-11 4H11C18 15 27 6 21 0C27-8 16-14 11-4Z", white4, "#c68b43", 2)),
       oval4(63, 41, 20, 6, "#733e21"),
       ...[[49, 39], [55, 36], [62, 38], [69, 35], [75, 39], [58, 41], [67, 41]].map(([x, y]) => dot(x, y, 4.3, "#985325") + dot(x - 1, y - 1, 2.8, "#d58941")),
       path5("M43 40Q62 47 83 40L89 55Q64 61 37 55Z", "#b22726"),
@@ -2122,21 +3966,6 @@
     let shapes = art[id];
     return Array.isArray(shapes) ? `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 96 64" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="48" cy="56" rx="38" ry="5" fill="#163928" opacity=".17"/>${shapes.join("")}</svg>` : "";
   }
-
-  // frontend/src/market-icons.js
-  var paths = {
-    cube: '<path d="M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
-    map: '<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/>',
-    shop: '<path fill="#fff5d8" stroke="none" d="M4 10h16v11H4z"/><path fill="#16644e" stroke="none" d="M7 14h5v7H7zm7 0h4v4h-4z"/><path stroke="none" fill="#ffb745" d="M4 3h16l3 6a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 12 9a2.75 2.75 0 0 1-5.5 0A2.75 2.75 0 0 1 1 9z"/><path stroke="none" fill="#fff5d8" d="M8 3h4v6a2.75 2.75 0 0 1-5.5 0zm8 0h4l3 6a2.75 2.75 0 0 1-5.5 0z"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>',
-    truck: '<path d="M2 5h12v12H9m-5 0H2V9m12-1h4l4 5v4h-1m-5 0h-2m4-8v4h4"/><circle cx="6.5" cy="17.5" r="2.2"/><circle cx="18.5" cy="17.5" r="2.2"/>',
-    cart: '<path d="M2 4h3l3 11h11l3-8H6m2 8-1 2h12"/><circle cx="9" cy="20" r=".8"/><circle cx="18" cy="20" r=".8"/>',
-    route: '<circle cx="5" cy="18" r="2.6"/><circle cx="19" cy="6" r="2.6"/><path d="M7.6 18H17a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h9.4"/>',
-    next: '<path d="m9 5 7 7-7 7"/>',
-    recipes: '<path d="M6 14a4.5 4.5 0 1 1 1.5-8.8 5 5 0 0 1 9 0A4.5 4.5 0 1 1 18 14v7H6zm0 3h12m-7 0-1-5m3 5 1-5"/>',
-    wishes: '<path fill="#f46281" d="M12 21 3.8 13C-2 6.6 6 0 12 6.2 18 0 26 6.6 20.2 13Z"/><path stroke="#fff" d="M5.5 9c0-1.1.8-2 2-2"/>',
-    promo: '<path fill="#fff6d8" stroke="none" d="m2 12 10-10h8q2 0 2 2v8L12 22q-1 1-2 0l-8-8q-1-1 0-2"/><circle cx="17.5" cy="6.5" r="1.7" fill="#ce4229" stroke="none"/><path stroke="#ce4229" d="m10.5 9.5.5 7M8 13h.1m5.4 0h.1"/>'
-  }, marketIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[name]}</svg>`;
 
   // frontend/src/market-tour.js
   var AISLES = [
@@ -2156,7 +3985,7 @@
     }), items.push({ id: "checkout", box: [21, 89.5, 58, 9.5] }), { items: items.filter(({ id }) => !hidden.includes(id)) };
   }
   function tourRoom(view, cells, t2, direction, elapsed) {
-    let turn = (step, key) => `<button type="button" class="turn" data-turn="${step}" aria-label="${t2(key)}">${marketIcon("next")}</button>`;
+    let turn = (step, key2) => `<button type="button" class="turn" data-turn="${step}" aria-label="${t2(key2)}">${marketIcon("next")}</button>`;
     return `<div class="tour" style="--direction:${direction};--delay:${elapsed < 850 ? -elapsed : 0}ms">
     <div class="room">${interior()}
       <div class="hanging" aria-live="polite"><small>${t2("aisle", { n: view + 1 })} / ${AISLES.length}</small>${t2(AISLES[view][0])}</div>
@@ -2351,7 +4180,12 @@
   .dept.kiosk .emo { flex:0 1 35%; max-width:34px; height:76%; }
   .dept:focus-visible, .checkout:focus-visible, .routebtn:focus-visible, .viewbtn:focus-visible, .turn:focus-visible {
     outline:3px solid #1672c4; outline-offset:1px; z-index:6; }
-  @media (hover:hover) { .floor .dept:hover { transform:translateY(-3px); } }
+  /* Lifting the hit box makes a stationary pointer leave and re-enter its
+     lower edge repeatedly, e.g. after the checkout dialog closes. */
+  @media (hover:hover) {
+    .floor .dept .emo { pointer-events:none; transition:translate .16s ease; }
+    .floor .dept:hover .emo { translate:0 -3px; }
+  }
   .dept:active, .dept.go { transform:translateY(2px); }
   .plan.intro .dept, .plan.intro .checkout { animation:rise .35s ease-out backwards; animation-delay:calc(var(--i) * 15ms); }
   @keyframes rise { from { opacity:0; transform:translateY(-5px); } }
@@ -2648,13 +4482,14 @@
       this._config?.start_in_3d !== start && (this._tour = start ? 0 : null), super.setConfig(config), !changed && this._view === "market" && !this._walking && !this._routing && this._showMarket(), changed && this._box && this._hass && (this._sheetOpen() && this.closeSheet(), this._route = null, this._showMarket());
     }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}${FLOOR_CSS}${TOUR_CSS}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">
           <button class="pill back" id="back" hidden></button>
           <button class="pill" id="next" hidden></button>
           <span class="brand">${marketIcon("shop")}</span>
           <span class="title" id="title"></span>
+          <button type="button" class="home-btn" id="home">${icon("shelf")}<span></span><b data-plan-count hidden></b></button>
           <form class="search" id="form">${marketIcon("search")}<input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
         <div class="slot" id="slot" hidden>${marketIcon("truck")}<span></span></div>
@@ -2665,53 +4500,51 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e2) => {
-        let img = e2.target;
+      this._box = $("box"), this._lists = {}, setupStock(this, (el) => this._lists[el.dataset.list]?.[+el.dataset.i]), $("home").onclick = () => showStores(this), this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e3) => {
+        let img = e3.target;
         img && img.tagName === "IMG" && img.dataset.full && img.src !== img.dataset.full && (noSmallPictures(), img.src = img.dataset.full);
-      }, !0), typeof MutationObserver < "u" && new MutationObserver(() => this._watchRows()).observe($("body"), { childList: !0, subtree: !0 }), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e2) => {
-        e2.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e2.stopPropagation(), this._back());
-      }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e2) => {
-        e2.preventDefault();
+      }, !0), typeof MutationObserver < "u" && new MutationObserver(() => this._watchRows()).observe($("body"), { childList: !0, subtree: !0 }), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e3) => {
+        e3.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e3.stopPropagation(), this._back());
+      }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e3) => {
+        e3.preventDefault();
         let q = $("q").value.trim();
         q && ($("q").blur(), this._showSearch(q));
       }), $("cart").addEventListener("click", () => this.showCart());
       let swipe = null;
-      $("body").addEventListener("pointerdown", (e2) => {
-        swipe = e2.isPrimary && e2.pointerType === "touch" && e2.target.closest(".tour") ? e2 : null;
+      $("body").addEventListener("pointerdown", (e3) => {
+        swipe = e3.isPrimary && e3.pointerType === "touch" && e3.target.closest(".tour") ? e3 : null;
       }), $("body").addEventListener("pointercancel", () => {
         swipe = null;
-      }), $("body").addEventListener("pointerup", (e2) => {
+      }), $("body").addEventListener("pointerup", (e3) => {
         let start = swipe;
-        if (swipe = null, !start || e2.pointerId !== start.pointerId || this._tour == null || !start.target.isConnected) return;
-        let dx = e2.clientX - start.clientX;
-        Math.abs(dx) > Math.max(50, Math.abs(e2.clientY - start.clientY) * 1.5) && this._turn(dx > 0 ? -1 : 1);
-      }), $("body").addEventListener("click", (e2) => {
-        if (e2.target.closest(".viewbtn")) return this._turn(0);
-        let turn = e2.target.closest("[data-turn]");
+        if (swipe = null, !start || e3.pointerId !== start.pointerId || this._tour == null || !start.target.isConnected) return;
+        let dx = e3.clientX - start.clientX;
+        Math.abs(dx) > Math.max(50, Math.abs(e3.clientY - start.clientY) * 1.5) && this._turn(dx > 0 ? -1 : 1);
+      }), $("body").addEventListener("click", (e3) => {
+        if (e3.target.closest(".viewbtn")) return this._turn(0);
+        let turn = e3.target.closest("[data-turn]");
         if (turn) return this._turn(Number(turn.dataset.turn));
-        let d = e2.target.closest("[data-dept]");
+        let d = e3.target.closest("[data-dept]");
         if (d) return this._walkTo(d);
-        if (e2.target.closest(".checkout")) return this.showCart();
-        if (e2.target.closest(".routebtn")) return this._routeStart();
-        let k = e2.target.closest("[data-kiosk]");
+        if (e3.target.closest(".checkout")) return this.showCart();
+        if (e3.target.closest(".routebtn")) return this._routeStart();
+        let k = e3.target.closest("[data-kiosk]");
         if (k) return k.dataset.kiosk === "recipes" ? this._showRecipes() : this._showWishes();
-        let j = e2.target.closest("[data-jump]");
+        let j = e3.target.closest("[data-jump]");
         if (j) return this._showDept(j.dataset.jump);
-        let sec = e2.target.closest("[data-sec]");
+        let sec = e3.target.closest("[data-sec]");
         if (sec && this._all) return this._allSection(+sec.dataset.sec);
-        if (e2.target.closest("[data-offers]")) return this._showOffers();
-        let f = e2.target.closest("[data-fav]");
+        if (e3.target.closest("[data-offers]")) return this._showOffers();
+        let f = e3.target.closest("[data-fav]");
         if (f) return this._toggleFav(f);
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
-        visual: (p2) => ({ image: p2.image }),
+        visual: (p3) => ({ image: p3.image }),
         targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
-        onTap: (p2, el) => {
-          flyTo(this._box, el, $("cart"), p2.image), this._take(p2, el).catch(() => {
-          });
-        },
-        onDrop: (p2, el) => this._take(p2, el).catch(() => {
+        onTap: (p3, el) => this._take(p3, el, !0).catch(() => {
+        }),
+        onDrop: (p3, el) => this._take(p3, el).catch(() => {
         })
       }), window.ResizeObserver && new ResizeObserver(() => {
         this._pin?.();
@@ -2722,7 +4555,7 @@
     _render() {
       if (!this._box || !this._hass) return;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      if (this._box.style.height = this._config.height, this._box.classList.toggle("viewport", /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height)), this._pin?.(), $("q").placeholder = this.t("market_search"), $("q").setAttribute("aria-label", $("q").placeholder), this._backLabel(this._nav[this._nav.length - 2]?.title || this.t("back")), this._missing) {
+      if (this._box.style.height = this._config.height, this._box.classList.toggle("viewport", /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height)), this._pin?.(), $("q").placeholder = this.t("market_search"), $("home").querySelector("span").textContent = this.t("pantry"), $("home").setAttribute("aria-label", this.t("stock_open")), $("home").title = this.t("stock_open"), $("q").setAttribute("aria-label", $("q").placeholder), this._backLabel(this._nav[this._nav.length - 2]?.title || this.t("back")), this._missing) {
         $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
         return;
       }
@@ -2731,12 +4564,23 @@
     _stateChanged(prev, state) {
       this._prepareCatalog();
       let $ = (id) => this.shadowRoot.getElementById(id), cart = state.cart || {};
-      $("cart").querySelector(".n").textContent = cart.count ?? "\u2013", $("cart").querySelector(".sum").textContent = this.money(cart.total), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e2) => {
-        e2 && (e2.classList.remove("bounce"), e2.offsetWidth, e2.classList.add("bounce"));
+      $("cart").querySelector(".n").textContent = cart.count ?? "\u2013", $("cart").querySelector(".sum").textContent = this.money(cart.total), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e3) => {
+        e3 && (e3.classList.remove("bounce"), e3.offsetWidth, e3.classList.add("bounce"));
       });
-      let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
-      if (this._view === "market" && listsChanged && !this._walking && !this._routing) this._showMarket();
-      else if (this._view === "market" && prev?.cart !== state.cart) {
+      let stockChanged = !prev || prev.pantry !== state.pantry || prev.stock_targets !== state.stock_targets || Array.isArray(state.stock_targets) && prev.cart !== state.cart, stopsChanged = !1;
+      if (stockChanged) {
+        let stops = routeNeeds(state).map((item) => item.name), n = stops.length;
+        stopsChanged = n !== this._stopNames?.length || stops.some((name, i) => name !== this._stopNames[i]), this._stopNames = stops;
+        let badge = $("home").querySelector("[data-plan-count]");
+        badge.hidden = !n || !state.stock_targets?.length, badge.textContent = n;
+        let label = this.t("stock_open") + (badge.hidden ? "" : " \xB7 " + this.t("plan_count", { n }));
+        $("home").title = label, $("home").setAttribute("aria-label", label);
+      }
+      let listsChanged = !prev || stopsChanged || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
+      if (this._view === "market" && listsChanged && !this._walking && !this._routing) {
+        let checkoutFocused = this.shadowRoot.activeElement?.matches(".checkout");
+        this._showMarket(), checkoutFocused && this.shadowRoot.querySelector(".checkout")?.focus({ preventScroll: !0 });
+      } else if (this._view === "market" && prev?.cart !== state.cart) {
         let till = this.shadowRoot.querySelector(".checkout");
         till && (till.innerHTML = this._checkoutContent(cart, this._slot()));
       }
@@ -2750,56 +4594,58 @@
       }), window.addEventListener("scroll", this._pin, { capture: !0, passive: !0 }), window.addEventListener("resize", this._pin, { passive: !0 }), window.visualViewport?.addEventListener("resize", this._pin), window.visualViewport?.addEventListener("scroll", this._pin), this._pin();
     }
     _pinNow() {
-      let box5 = this._box;
-      if (!box5 || !this.isConnected) return;
-      let r2 = box5.getBoundingClientRect();
+      let box6 = this._box;
+      if (!box6 || !this.isConnected) return;
+      let r2 = box6.getBoundingClientRect();
       if (!r2.width) return;
       let vv = window.visualViewport, top = vv?.offsetTop || 0, bottom = top + (vv?.height || window.innerHeight);
-      if (box5.classList.contains("viewport") && (vv?.scale ?? 1) <= 1) {
+      if (box6.classList.contains("viewport") && (vv?.scale ?? 1) <= 1) {
         let room = Math.floor(bottom - Math.max(r2.top, top));
         if (room !== this._panelRoom) {
-          this._panelRoom = room, box5.style.setProperty("--market-room", `${room}px`), this._pin();
+          this._panelRoom = room, box6.style.setProperty("--market-room", `${room}px`), this._pin();
           return;
         }
       }
       let lift = Math.max(0, Math.min(Math.round(r2.bottom - bottom), r2.height - 150));
-      lift !== this._lift && (this._lift = lift, box5.style.setProperty("--lift", `${lift}px`));
+      lift !== this._lift && (this._lift = lift, box6.style.setProperty("--lift", `${lift}px`));
     }
     disconnectedCallback() {
       super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1, window.removeEventListener("scroll", this._pin, { capture: !0 }), window.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("scroll", this._pin), this._pinRaf && (cancelAnimationFrame(this._pinRaf), this._pinRaf = 0);
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
-    _take(p2, el) {
-      return this._config.wish_mode ? (el && el.classList.add("busy"), this.run(
-        this._hub.call("wish/add", { name: p2.name, product_id: p2.uid || String(p2.id || "").startsWith("name:") ? null : p2.id, image: p2.image || null, price: p2.promo_price ?? p2.price ?? null }),
-        this.t("wished", { name: p2.name })
-      ).finally(() => {
-        el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
-      })) : p2.uid ? (el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p2.uid }), this.t("added", { name: p2.name })).finally(() => {
-        el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
-      })) : this.addToCart(p2, el);
+    async _take(p3, el, tapped = !1) {
+      if (this._config.wish_mode)
+        return el && el.classList.add("busy"), this.run(
+          this._hub.call("wish/add", { name: p3.name, product_id: p3.uid || String(p3.id || "").startsWith("name:") ? null : p3.id, image: p3.image || null, price: p3.promo_price ?? p3.price ?? null }),
+          this.t("wished", { name: p3.name })
+        ).finally(() => {
+          el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
+        });
+      if (!(p3.uid && !await this.confirmExtra(p3)))
+        return p3.uid ? (tapped && flyTo(this._box, el, this.shadowRoot.getElementById("cart"), p3.image), el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p3.uid }), this.t("added", { name: p3.name })).finally(() => {
+          el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
+        })) : this.addToCart(p3, el, tapped ? () => flyTo(this._box, el, this.shadowRoot.getElementById("cart"), p3.image) : null);
     }
     /** Pantry items that run low or are used up, per department. */
     _needs() {
       let need = {};
-      return (this._state?.pantry || []).forEach((p2) => {
-        if (p2.status !== "low" && p2.status !== "empty") return;
-        let d = departmentOf(p2.name, this._hidden);
-        d && (need[d] = need[d] || []).push(p2);
+      return routeNeeds(this._state).forEach((p3) => {
+        let d = departmentOf(p3.name, this._hidden);
+        d && (need[d] = need[d] || []).push(p3);
       }), need;
     }
     /** Weekly budget: a number in the card options or the state of a helper (e.g. input_number). */
     _budget() {
-      let b = this._config.budget;
-      return b == null || b === "" ? 0 : typeof b == "number" ? b : /^[\d.,]+$/.test(String(b)) ? parseFloat(String(b).replace(",", ".")) || 0 : parseFloat(this._hass.states?.[b]?.state) || 0;
+      let b2 = this._config.budget;
+      return b2 == null || b2 === "" ? 0 : typeof b2 == "number" ? b2 : /^[\d.,]+$/.test(String(b2)) ? parseFloat(String(b2).replace(",", ".")) || 0 : parseFloat(this._hass.states?.[b2]?.state) || 0;
     }
     /** Delivery slot of the Picnic integration: found by its sensors, whatever they are called. */
     _slot() {
-      let hass = this._hass, reg = hass.entities || {}, state = (key, option) => {
-        let id = option && this._config[option] || Object.keys(reg).find((e2) => reg[e2].platform === "picnic" && reg[e2].translation_key === key);
+      let hass = this._hass, reg = hass.entities || {}, state = (key2, option) => {
+        let id = option && this._config[option] || Object.keys(reg).find((e3) => reg[e3].platform === "picnic" && reg[e3].translation_key === key2);
         return id ? hass.states?.[id]?.state : void 0;
-      }, date = (key, option) => {
-        let v = state(key, option), d = v ? new Date(v) : null;
+      }, date = (key2, option) => {
+        let v = state(key2, option), d = v ? new Date(v) : null;
         return d && !Number.isNaN(d.getTime()) ? d : null;
       }, now = Date.now(), fmt = (d) => new Intl.DateTimeFormat(hass.locale?.language || hass.language || "en", { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d), deadline = date("selected_slot_max_order_time", "deadline_entity"), start = date("selected_slot_start", "slot_entity"), minimum = parseFloat(state("selected_slot_min_order_value")) || 0;
       if (deadline && deadline.getTime() > now) {
@@ -2815,7 +4661,7 @@
     }
     sheet(html, onReady) {
       let trigger = this.shadowRoot.activeElement;
-      trigger?.matches(".checkout, .cartbtn") && (this._returnFocus = trigger), super.sheet(html, onReady), this._histSync(), this._returnFocus && this.shadowRoot.querySelector(".sheet-x")?.focus({ preventScroll: !0 });
+      trigger?.matches(".checkout, .cartbtn, #home, [data-stock], [data-at-home]") && (this._returnFocus = trigger), super.sheet(html, onReady), this._histSync(), this._returnFocus && this.shadowRoot.querySelector(".sheet-x")?.focus({ preventScroll: !0 });
     }
     _showWishes() {
       this.sheet('<div id="wishes"></div>'), this._sheetKind = "wishes", this._drawWishes();
@@ -2832,8 +4678,8 @@
         <button class="no" data-no="${esc(w.uid)}" aria-label="${esc(this.t("wish_decline"))}">\u2715</button></div>`).join("") || `<p class="muted">${esc(this.t("wishes_empty"))}</p>`}</div>
       <form class="inline" id="w-form"><label class="field">${esc(this.t("wish_new"))}<input id="w-name" autocomplete="off" enterkeyhint="send"></label>
         <button class="btn primary">\u{1F49D} ${esc(this.t("wish_send"))}</button></form>
-      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">\u{1F6D2} ${esc(this.t("wish_all"))}</button></div>` : ""}`, root.querySelector("#w-name").value = typed, root.querySelector("#w-form").onsubmit = (e2) => {
-        e2.preventDefault();
+      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">\u{1F6D2} ${esc(this.t("wish_all"))}</button></div>` : ""}`, root.querySelector("#w-name").value = typed, root.querySelector("#w-form").onsubmit = (e3) => {
+        e3.preventDefault();
         let input = root.querySelector("#w-name"), name = input.value.trim();
         if (!name) {
           input.focus();
@@ -2841,21 +4687,22 @@
         }
         input.value = "", this.run(this._hub.call("wish/add", { name }), this.t("wished", { name })).catch(() => {
         });
-      }, root.querySelectorAll("[data-yes]").forEach((b) => {
-        b.onclick = () => {
-          b.disabled = !0, this.run(this._hub.call("wish/accept", { uid: b.dataset.yes })).then((r2) => this.toast(this.t("added", { name: r2.name }))).catch(() => {
-            b.disabled = !1;
-          });
+      }, root.querySelectorAll("[data-yes]").forEach((b2) => {
+        b2.onclick = async () => {
+          let wish = wishes.find((w) => w.uid === b2.dataset.yes);
+          !wish || !await this.confirmExtra(wish) || !b2.isConnected || (b2.disabled = !0, this.run(this._hub.call("wish/accept", { uid: wish.uid })).then((r2) => this.toast(this.t("added", { name: r2.name }))).catch(() => {
+            b2.disabled = !1;
+          }));
         };
-      }), root.querySelectorAll("[data-no]").forEach((b) => {
-        b.onclick = () => this.run(this._hub.call("wish/remove", { uid: b.dataset.no })).catch(() => {
+      }), root.querySelectorAll("[data-no]").forEach((b2) => {
+        b2.onclick = () => this.run(this._hub.call("wish/remove", { uid: b2.dataset.no })).catch(() => {
         });
       });
       let all = root.querySelector("#w-all");
       all && (all.onclick = async () => {
         all.disabled = !0;
         for (let w of wishes) {
-          if (this._config.wish_mode) break;
+          if (!root.isConnected || this._config.wish_mode || !await this.confirmExtra(w)) break;
           try {
             await this._hub.call("wish/accept", { uid: w.uid });
           } catch (err) {
@@ -2863,6 +4710,7 @@
             break;
           }
         }
+        all.disabled = !1;
       });
     }
     _showRecipes() {
@@ -2903,13 +4751,13 @@
             }
           };
         };
-        root.querySelector("#r-form").onsubmit = (e2) => {
-          e2.preventDefault();
+        root.querySelector("#r-form").onsubmit = (e3) => {
+          e3.preventDefault();
           let dish = input.value.trim();
           dish ? (input.blur(), plan(dish, +root.querySelector("#r-persons").value)) : input.focus();
-        }, root.querySelectorAll("[data-dish]").forEach((b) => {
-          b.onclick = () => {
-            input.value = b.dataset.dish, root.querySelector("#r-persons").value = b.dataset.persons, plan(b.dataset.dish, +b.dataset.persons);
+        }, root.querySelectorAll("[data-dish]").forEach((b2) => {
+          b2.onclick = () => {
+            input.value = b2.dataset.dish, root.querySelector("#r-persons").value = b2.dataset.persons, plan(b2.dataset.dish, +b2.dataset.persons);
           };
         }), recent.length || setTimeout(() => input.focus(), 50);
       });
@@ -2980,42 +4828,42 @@
       }), Object.entries(this._needs()).forEach(([d, items]) => {
         need[d] = items.length;
       });
-      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box: box5, look }, i) => {
+      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box: box6, look }, i) => {
         if (id === "promo") {
           let nO = (st.offers || []).length, nS = (st.staples || []).length;
-          return `<button class="dept promo" style="${place(box5, i)}" data-dept="promo">
+          return `<button class="dept promo" style="${place(box6, i)}" data-dept="promo">
           <span class="emo">${marketIcon("promo")}</span><span class="nm">${esc(this.t("for_you"))}</span>
           <span class="mini">${nO ? `<b class="b-red">${esc(this.t("offers_n", { n: nO }))}</b>` : ""}${nS ? `<b class="b-light">\u2605 ${nS}</b>` : ""}</span></button>`;
         }
         if (id === "checkout")
-          return `<button type="button" class="checkout" style="${place(box5, i)}" title="${esc(this.t("checkout"))}">
+          return `<button type="button" class="checkout" style="${place(box6, i)}" title="${esc(this.t("checkout"))}">
           ${this._checkoutContent(st.cart, slot)}</button>`;
         if (id === "recipes" || id === "wishes") {
           if (id === "recipes" && (!st.can_scan || this._config.wish_mode)) return "";
           let n = id === "wishes" ? (st.wishes || []).length : 0;
-          return `<button class="dept kiosk ${id}" style="${place(box5, i)}" data-kiosk="${id}" aria-label="${esc(this.t(id))}" title="${esc(this.t(id))}">
+          return `<button class="dept kiosk ${id}" style="${place(box6, i)}" data-kiosk="${id}" aria-label="${esc(this.t(id))}" title="${esc(this.t(id))}">
           <span class="emo">${marketIcon(id)}</span><span class="nm">${esc(this.t(id))}</span>
           <span class="mini">${n ? `<b class="b-red">${n}</b>` : ""}</span></button>`;
         }
-        let d = this._dept(id), label = esc(this._label(d)), short = !this._config.departments?.[id]?.label && d.short?.[lang(this._hass)], name = short ? `<span class="full-name">${label}</span><span class="short-name">${esc(short)}</span>` : label, custom = this._config.departments?.[id]?.emoji, art2 = custom ? esc(d.emoji) : counterArt(id) || displayArt(id) || gondolaArt(id, box5[0] >= 50), poster = look === "rear" && !custom ? marketArt(id) : "", badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`, info = [label, need[id] && this.t("missing_n", { n: need[id] }), offers[id] && this.t("offers_n", { n: offers[id] })].filter(Boolean).join(", "), stop = stopsNow.indexOf(id), stopCls = stop < 0 ? "" : stop < route.i ? " stop-done" : stop === route.i ? " stop-next" : "", stopNo = stop < 0 ? "" : `<span class="stopno">${stop < route.i ? "\u2713" : stop + 1}</span>`;
+        let d = this._dept(id), label = esc(this._label(d)), short = !this._config.departments?.[id]?.label && d.short?.[lang(this._hass)], name = short ? `<span class="full-name">${label}</span><span class="short-name">${esc(short)}</span>` : label, custom = this._config.departments?.[id]?.emoji, art2 = custom ? esc(d.emoji) : counterArt(id) || displayArt(id) || gondolaArt(id, box6[0] >= 50), poster = look === "rear" && !custom ? marketArt(id) : "", badges = `${need[id] ? `<b class="b-need">${esc(this.t("missing_n", { n: need[id] }))}</b>` : ""}${staples[id] ? `<b class="b-light">\u2605 ${staples[id]}</b>` : ""}${offers[id] ? `<b class="b-red">% ${offers[id]}</b>` : ""}`, info = [label, need[id] && this.t("missing_n", { n: need[id] }), offers[id] && this.t("offers_n", { n: offers[id] })].filter(Boolean).join(", "), stop = stopsNow.indexOf(id), stopCls = stop < 0 ? "" : stop < route.i ? " stop-done" : stop === route.i ? " stop-next" : "", stopNo = stop < 0 ? "" : `<span class="stopno">${stop < route.i ? "\u2713" : stop + 1}</span>`;
         return `<button class="dept ${d.kind} ${look}${offers[id] ? " offer" : ""}${this._flash === id ? " flash" : ""}${stopCls}" data-dept="${id}"
-        style="${place(box5, i)}" title="${label}" aria-label="${info}">
+        style="${place(box6, i)}" title="${label}" aria-label="${info}">
         <span class="emo" aria-hidden="true">${art2}</span><span class="nm">${poster}${name}</span><span class="mini">${badges}</span>${stopNo}${live && extras[d.kind] || ""}</button>`;
       }).join(""), stops = route ? [] : this._routeStops(), now = performance.now();
       (this._arrival == null || direction === 0) && (this._arrival = now), (direction || !tour || !live) && (this._arrival = -1 / 0);
       let elapsed = direction ? 0 : now - this._arrival, animation = live ? tour && elapsed < 850 ? " entering" : !tour && !this._seen ? " intro" : "" : "";
       this._seen = !0, this._flash = null;
-      let scene = tour ? tourRoom(this._tour, cells, (key, vars) => this.t(key, vars), direction || 0, elapsed) : this._overview(plan, cells, live, route), viewButton = route ? "" : `<button type="button" class="viewbtn">${marketIcon(tour ? "map" : "cube")}${esc(this.t(tour ? "map" : "explore"))}</button>`, routeButton = stops.length ? `<button class="routebtn">${marketIcon("route")}${esc(this.t("route_start", { n: stops.length }))}${marketIcon("next")}</button>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`;
+      let scene = tour ? tourRoom(this._tour, cells, (key2, vars) => this.t(key2, vars), direction || 0, elapsed) : this._overview(plan, cells, live, route), viewButton = route ? "" : `<button type="button" class="viewbtn">${marketIcon(tour ? "map" : "cube")}${esc(this.t(tour ? "map" : "explore"))}</button>`, routeButton = stops.length ? `<button class="routebtn">${marketIcon("route")}${esc(this.t("route_start", { n: stops.length }))}${marketIcon("next")}</button>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`;
       $("body").innerHTML = `<div class="plan${animation}${live ? " live" : ""}">${scene}<div class="ver">v${VERSION}</div></div>
       <div class="routebar">${viewButton}${routeButton}</div>`, this._drawSlot(slot);
     }
     _overview(plan, cells, live, route) {
-      let signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2193" : "\u2191"}</span></span>`).join(""), me = this._me || plan.start, a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p2, q, c2, hair, t2, d]) => `<span class="walker" style="--x1:${p2[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c2};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path6 = "";
+      let signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key2, [x, w]]) => `<span class="door ${key2}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key2))} ${key2 === "exit" ? "\u2193" : "\u2191"}</span></span>`).join(""), me = this._me || plan.start, a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p3, q, c2, hair, t2, d]) => `<span class="walker" style="--x1:${p3[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c2};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path6 = "";
       if (route) {
-        let at2 = (id) => {
+        let at3 = (id) => {
           let it = plan.items.find((x) => x.id === id);
           return it ? [it.box[0] + it.box[2] / 2, id === "checkout" ? it.box[1] - 3 : Math.min(97, it.box[1] + it.box[3] + 2.5)] : null;
-        }, stopsAt = [me, ...route.stops.slice(route.i).map(at2), at2("checkout")].filter(Boolean), pts = [stopsAt[0]];
+        }, stopsAt = [me, ...route.stops.slice(route.i).map(at3), at3("checkout")].filter(Boolean), pts = [stopsAt[0]];
         stopsAt.slice(1).forEach((q) => {
           let from = pts[pts.length - 1];
           if (Math.abs(from[1] - q[1]) > 3) {
@@ -3030,7 +4878,7 @@
     }
     _checkoutContent(cart, slot) {
       let budget = this._budget(), total = Number(cart?.total) || 0, minimum = slot?.minimum || 0, bar = budget > 0 ? `<span class="bar${total >= budget ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, Math.round(total / budget * 100)))}%"></i></span>
-      <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "", ware = this._live && !this._narrow && this._tour == null ? `<span class="ware">${(cart?.lines || []).filter((l2) => l2.image).slice(0, 3).map((l2, k) => `<img style="--k:${k}" src="${esc(l2.image)}" alt="">`).join("")}</span>` : "";
+      <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "", ware = this._live && !this._narrow && this._tour == null ? `<span class="ware">${(cart?.lines || []).filter((l3) => l3.image).slice(0, 3).map((l3, k) => `<img style="--k:${k}" src="${esc(l3.image)}" alt="">`).join("")}</span>` : "";
       return `${this._tour == null || this._route ? "" : basket((cart?.lines || []).map((item) => departmentOf(item.name, this._hidden)))}<span class="till"></span>${ware}
       <span class="total"><span class="digits">${marketIcon("cart")}<b class="n">${esc(cart?.count ?? "\u2013")}</b>
       <small class="sum">${esc(this.money(cart?.total))}</small></span>${bar}</span>${marketIcon("next")}`;
@@ -3073,7 +4921,7 @@
       let d = this._dept(id);
       if (!d) return;
       this._trail("open", { v: VERSION, dept: id, sections: null, total: null, n: 0 });
-      let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p2) => ({ uid: p2.uid, id: p2.product_id || `name:${p2.name}`, name: p2.name, image: p2.image, unit: p2.location || "" }));
+      let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p3) => ({ uid: p3.uid, id: p3.product_id || `name:${p3.name}`, name: p3.name, image: p3.image, unit: p3.shortfall ? this.t("plan_missing_n", { n: p3.shortfall }) : p3.location || "" }));
       missing.length && boards.push({ label: this.t("missing_here"), items: missing });
       let mine = new Set((this._favIds || {})[id] || []), favs = (this._state?.staples || []).filter((s) => s.pinned && (staples.includes(s) || mine.has(s.product_id)));
       favs.length && boards.push({ label: this.t("favourites_here"), items: favs, staple: !0, wrap: !0 });
@@ -3082,7 +4930,7 @@
         label: s.label[lang(this._hass)] || s.label.en || s.label,
         terms: Array.isArray(s.terms) ? s.terms : s.terms[country] || s.terms.de
       }));
-      let top = boards.filter((b) => b.items), shelves = boards.filter((b) => !b.items);
+      let top = boards.filter((b2) => b2.items), shelves = boards.filter((b2) => !b2.items);
       this._showAisle(
         `${d.emoji} ${this._label(d)}`,
         { kind: "dept", id },
@@ -3109,7 +4957,7 @@
         let d = this._dept(id), n = aisleOf(id, this._narrow), dept = `${d.emoji} ${this._label(d)}`;
         jump = `<button class="jump" data-jump="${id}">${esc(n ? this.t("lies_in_aisle", { n, dept }) : this.t("lies_in", { dept }))}</button>`, this._flash = id;
       }
-      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, { kind: "search", id: q }, [{ label: this.t("results_for", { q }), terms: [q], limit: 40, wrap: !0 }], "shelf", jump);
+      this._showAisle(`\u{1F50D} \u201E${q}\u201C`, { kind: "search", id: q }, [{ label: this.t("results_for", { q }), terms: [q], limit: 40, wrap: !0 }], "shelf", homeSearch(this, q) + jump);
     }
     // Shelves of a department as the catalogue needs them: search terms of the Picnic country.
     _shelves(d) {
@@ -3154,7 +5002,7 @@
       if (!quiet || !st) {
         let boards = top.concat(shelves);
         this._boards = boards, $("allbody").innerHTML = `${st ? `<div class="allwait small">${esc(this.t("all_loading"))}<i><b id="allprog"></b></i></div>` : ""}
-        ${shelves.map((b, k) => `<section class="board" data-board="${top.length + k}">${this._boardHtml(b, top.length + k)}</section>`).join("")}`, shelves.forEach((b, k) => this._fill(b, top.length + k, token));
+        ${shelves.map((b2, k) => `<section class="board" data-board="${top.length + k}">${this._boardHtml(b2, top.length + k)}</section>`).join("")}`, shelves.forEach((b2, k) => this._fill(b2, top.length + k, token));
       }
       if (!st) return;
       let pr = st.progress || { done: 0, total: 1 }, bar = $("allprog");
@@ -3184,8 +5032,8 @@
       if (!sections.length) {
         let start = !quiet && !st.built && !st.failed && !st.building;
         if (start && this._prepareCatalog(!0), !start && !st.building) {
-          let key = st.failed ? "offers_incomplete" : st.built ? "offers_none" : "picnic_silent";
-          $("allbody").innerHTML = `<div class="empty" role="status">${esc(this.t(key))}</div>`;
+          let key2 = st.failed ? "offers_incomplete" : st.built ? "offers_none" : "picnic_silent";
+          $("allbody").innerHTML = `<div class="empty" role="status">${esc(this.t(key2))}</div>`;
           return;
         }
         let bar = $("allprog");
@@ -3204,19 +5052,19 @@
     }
     // The heart on a tile: remember this product for the next shopping trip.
     _toggleFav(btn) {
-      let el = btn.closest(".p"), p2 = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
-      if (!p2) return;
+      let el = btn.closest(".p"), p3 = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
+      if (!p3) return;
       let on = !btn.classList.contains("on");
       btn.classList.toggle("on", on), btn.classList.add("pop"), btn.setAttribute("aria-pressed", String(on));
-      let generic = String(p2.id || "").startsWith("name:");
+      let generic = String(p3.id || "").startsWith("name:");
       return this.run(this._hub.call("pin", {
-        name: p2.name,
-        product_id: generic ? p2.product_id || null : p2.id,
-        image: p2.image || null,
-        price: p2.promo_price ?? p2.price ?? null,
-        unit: p2.unit || null,
+        name: p3.name,
+        product_id: generic ? p3.product_id || null : p3.id,
+        image: p3.image || null,
+        price: p3.promo_price ?? p3.price ?? null,
+        unit: p3.unit || null,
         pinned: on
-      }), this.t(on ? "favourite_added" : "favourite_removed", { name: p2.name })).catch(() => btn.classList.toggle("on", !on));
+      }), this.t(on ? "favourite_added" : "favourite_removed", { name: p3.name })).catch(() => btn.classList.toggle("on", !on));
     }
     // One step back, from wherever you are: a sheet closes, a view returns to the one you came from.
     _back() {
@@ -3246,16 +5094,16 @@
       }
       this._hist && (this._hist = !1, this._back(), this._histSync());
     }
-    _showAisle(title, nav, boards, kind2, extra = "", after = "") {
+    _showAisle(title, nav, boards, kind, extra = "", after = "") {
       this._view = "aisle", this._arrival = -1 / 0;
       let top = this._nav[this._nav.length - 1];
       (!top || top.kind !== nav.kind || top.id !== nav.id) && this._nav.push({ ...nav, title }), this._nav.length > 12 && this._nav.shift(), this._histSync(), this._all = null;
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
       this._box.classList.add("in-aisle"), $("back").hidden = !1, $("back2").hidden = !1;
       let from = this._nav[this._nav.length - 2];
-      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind2}"><div class="hint">${esc(this.t(this._config.wish_mode ? "wish_hint" : "shelf_hint"))}</div>${extra}
-      ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}${after}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
-        b.items || this._fill(b, i, token);
+      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t(this._config.wish_mode ? "wish_hint" : "shelf_hint"))}</div>${extra}
+      ${boards.map((b2, i) => `<section class="board" data-board="${i}">${this._boardHtml(b2, i)}</section>`).join("")}${after}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b2, i) => {
+        b2.items || this._fill(b2, i, token);
       });
     }
   };
@@ -3263,479 +5111,237 @@
     for (let name of Object.getOwnPropertyNames(part.prototype))
       name !== "constructor" && Object.defineProperty(PicnicMarketCard.prototype, name, Object.getOwnPropertyDescriptor(part.prototype, name));
 
-  // frontend/src/pantry-styles.js
-  var PANTRY_CSS = `
-  .box { container-type:inline-size; min-height:420px; --floor:#f7f6ef; --ink:#153d32; --trim:#16614f;
-    --face:#fff; --chip:#e4ece4; --rim:#cbd9ce; --glass:#c3dfec; --steel:#edf4f5; --depth:#97b4c3; }
-  .box.dark { --floor:#102724; --ink:#ecf8f2; --trim:#154d41; --face:#1c3833; --chip:#274540; --rim:#3b5f55;
-    --glass:#254453; --steel:#486578; --depth:#132f3d; }
-  .box svg { display:block; width:21px; height:21px; flex:none; }
-  .box button { touch-action:manipulation; }
-  .box button:focus-visible, .box input:focus-visible, .box select:focus-visible { outline:3px solid #228ed5; outline-offset:1px; }
-  .box .head, .box.dark .head { background:var(--trim); color:#fff; padding:8px 14px; border:none; gap:9px; }
-  .head > svg { width:27px; height:27px; }
-  .head .title { font-size:clamp(17px,2.4cqw,22px); letter-spacing:-.025em; }
-  .iconbtn { border:none; border-radius:14px; width:42px; height:42px; display:grid; place-items:center;
-    padding:0; color:white; background:#ffffff22; cursor:pointer; }
-  .iconbtn#add { color:#174332; background:#ffce61; }
-  .iconbtn#add svg { stroke-width:2.5; width:24px; height:24px; }
-  .filters { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; padding:10px 12px 0; }
-  .filters:empty { display:none; }
-  .filters > div { display:flex; flex-wrap:wrap; gap:5px; max-width:100%; }
-  .filters .chip { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:35px; max-width:100%;
-    font-size:13px; font-weight:650; border:none; border-radius:12px; color:var(--ink); background:var(--chip);
-    padding:6px 11px; overflow-wrap:anywhere; }
-  .filters .chip svg { width:16px; height:16px; }
-  .filters .chip.on { color:#fff; background:#15624d; }
-  .filters .alert { color:#754100; background:#ffecbc; }
-  .filters .due { color:#943627; background:#ffe3d7; }
-  .filters .alert.on { color:#fff; background:#944a04; }
-  .filters .due.on { color:#fff; background:#a23426; }
-  .box.dark .filters .chip.on { box-shadow:inset 0 0 0 1px #ffffff90; }
-  .body { min-height:0; overflow-x:hidden; scrollbar-width:thin; }
-  .rooms { display:grid; gap:18px; padding:12px; grid-template-columns:minmax(0,1fr); }
-  .cab { --metal:linear-gradient(115deg,#ffffff75,transparent 36%,#ffffff15 60%,#00000012),var(--steel);
-    position:relative; border-radius:21px; padding:0 10px 11px; background:var(--metal); border:1px solid var(--depth);
-    box-shadow:inset 0 2px 0 #ffffff80,inset 0 -3px 0 #264b5a24,0 6px 12px #112e3a18; }
-  .cab-title { display:flex; align-items:center; gap:7px; color:#194354; margin:0; padding:9px 5px;
-    font-size:16px; line-height:1.16; font-weight:750; letter-spacing:-.015em; }
-  .cab-title span { flex:1; min-width:0; overflow-wrap:anywhere; }
-  .cab-title small { font-size:12px; font-weight:650; letter-spacing:0; padding:4px 9px;
-    border-radius:12px; background:#ffffffa8; font-variant-numeric:tabular-nums; }
-  .dark .cab-title { color:#f1fbff; }
-  .dark .cab-title small { background:#17363d91; }
-  .inside { position:relative; display:flex; align-items:stretch; gap:8px; }
-  .inside > div { position:relative; min-width:0; flex:1; border-radius:12px; overflow:hidden;
-    padding:9px 5px 6px; display:flex; flex-direction:column; gap:4px;
-    background:linear-gradient(90deg,#30576b1c,transparent 9%,transparent 91%,#30576b1c),
-      radial-gradient(ellipse at 50% 0%, #ffffffed, transparent 56%),var(--glass);
-    box-shadow:inset 0 3px 7px #28465740,0 1px 0 #ffffff95; }
-  .inside .doorcol:not(:only-child) { flex:0 0 28%; }
-  .dark .inside > div { background:radial-gradient(ellipse at 50% 0%,#6aaacc4f,transparent 55%),var(--glass); }
-  .fridge .inside > div::before, .freezer .inside > div::before { content:''; position:absolute; top:3px; left:25%; right:25%;
-    height:4px; background:#fff; border-radius:4px; box-shadow:0 0 5px 2px #f4ffffbb,0 3px 16px 3px #8ce2ffbb; }
-  .comp { position:relative; flex:1; min-height:70px; padding:4px 4px 9px; display:flex; flex-direction:column;
-    border-radius:6px; background:linear-gradient(180deg,#f6fcff33,transparent 40%,#8bc5de18 95%,#47769044);
-    box-shadow:0 5px 7px -5px #255974aa; }
-  .comp::after { content:''; position:absolute; pointer-events:none; bottom:0; left:0; right:0; height:6px;
-    background:linear-gradient(180deg,#fff 0 18%,#c2e8f780 20% 62%,#7bb2cbb0 68% 80%,#ddefff);
-    border-radius:4px; box-shadow:0 2px 3px #23546535; }
-  .doorcol .comp, .comp.crisper, .freezer .comp { border:1px solid #ffffff99; border-radius:11px;
-    box-shadow:inset 0 -12px 18px #ffffff24,0 3px 5px #204a672b; }
-  .doorcol .comp::after, .comp.crisper::after, .freezer .comp::after { bottom:0; height:8px; border-radius:0 0 9px 9px;
-    background:linear-gradient(117deg,transparent 28%,#ffffff96 29% 42%,transparent 43%),linear-gradient(#fff,#c8effea6,#77b2ce9c); }
-  .comp.crisper { background:linear-gradient(150deg,#dcf8e988,#aadbd766); }
-  .dark .comp.crisper { background:#245348; }
-  .cab.freezer { --glass:#add5ef; --steel:#dcebf6; --depth:#8cacc2; }
-  .dark .cab.freezer { --glass:#1f425e; --steel:#396181; --depth:#173247; }
-  .freezer .comp { background:linear-gradient(120deg,#ffffff37 22%,transparent 22% 54%,#ffffff26 54% 60%,transparent 60%); }
-  .freezer .comp::before, .comp.crisper::before { content:''; position:absolute; bottom:2px; left:40%; width:20%; height:5px;
-    border-radius:8px; z-index:1; background:#f6fcff; box-shadow:0 1px 2px #28465c99; pointer-events:none; }
-  .cab.shelf { --steel:#e8c89f; --glass:#f4dfc2; --depth:#b49165; }
-  .dark .cab.shelf { --steel:#72573d; --glass:#47382c; --depth:#332921; }
-  .shelf .comp::after { background:linear-gradient(#ffe1a7,#c99055 40% 74%,#946538); }
-  .comp .label { font-size:12px; font-weight:720; letter-spacing:.005em; line-height:1.2; color:#2c5365;
-    margin:1px 0 5px; padding:1px 4px; overflow-wrap:anywhere; }
-  .shelf .label, .shelf .cab-title { color:#634326; }
-  .comp.crisper .label { color:#1e5c4c; }
-  .dark .comp .label, .dark .cab-title { color:#e4f6ff; }
-  .comp.drop-hover { transform:none !important; box-shadow:inset 0 0 0 3px #1672b9 !important; background:#76cfff5c; }
-  .items { display:grid; align-items:start; gap:8px 4px; margin-block:auto;
-    grid-template-columns:repeat(auto-fit, minmax(min(100%,clamp(58px,11cqw,95px)),1fr)); }
-  .items:empty { min-height:45px; }
-  .box .it { position:relative; cursor:grab; display:flex; flex-direction:column; align-items:center; min-width:0;
-    justify-self:center; width:100%; max-width:150px; border:none; border-radius:11px; padding:1px 0 3px; background:none; color:#142f3e; -webkit-user-select:none; user-select:none;
-    -webkit-touch-callout:none; touch-action:pan-y; transition:transform .15s, opacity .15s; }
-  .dark .it { color:#fff; }
-  .box .it:focus-visible { outline-offset:0; }
-  @media (hover:hover) { .it:hover { background:#ffffff59; } .dark .it:hover { background:#0002; } }
-  .pic { display:grid; place-items:center; width:100%; height:clamp(50px,13cqw,82px); font-size:36px; line-height:1; }
-  .pic .fallback { display:grid; place-items:center; width:100%; height:100%; }
-  .pic img + .fallback { display:none; }
-  .pic img { display:block; width:94%; height:100%; min-height:0; min-width:0; max-width:84px; object-fit:contain; border-radius:9px; pointer-events:none; }
-  .pic svg { width:100%; height:100%; max-width:88px; min-height:0; filter:drop-shadow(0 3px 2px #14394720); }
-  .it .nm, .it .date, .it .state { max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; text-align:center;
-    line-height:1.15; font-weight:650; font-size:clamp(11px,1.9cqw,13px); }
-  .it .nm { margin:2px 0; line-height:16px; text-wrap:balance; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .it .qty { position:absolute; top:0; right:max(2%, calc(50% - 46px)); min-width:20px; box-sizing:border-box; padding:3px 5px;
-    background:#164f42; border-radius:20px; box-shadow:0 1px 4px #18394526; color:white; font-size:12px; line-height:1.12; font-weight:750; }
-  .it .state, .it .date { padding:2px 6px; margin-bottom:2px; border-radius:8px; font-size:11px; font-weight:700; }
-  .it .date.later { color:#13583b; background:#dcf7de; }
-  .it .date.soon, .it.st-low .state { color:#694103; background:#ffe399; }
-  .it .date.past, .it.st-empty .state, .it.st-empty .qty { background:#b72f25; color:white; }
-  .it.st-ordered .state { background:#dbeeff; color:#154772; }
-  .it.st-empty .pic { opacity:.64; filter:grayscale(.45); }
-  .it.pressed { transform:translateY(-2px); }
-  .it.busy, .it.lifted { opacity:.45; }
-  .it.swiping { transition:none; z-index:3; }
-  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.5; }
-  .it.swiping.sw-right::before, .it.swiping.sw-left::before { opacity:1; }
-  .it.swiping.to-right::before { content:'\u22121'; background:#1360a7; left:0; }
-  .it.swiping.to-left::before { content:'\u{1F6D2}'; background:#186048; right:0; }
-  .wish .it.swiping.to-left::before { content:'\u2665'; }
-  .dock { display:flex; flex:none; justify-content:space-between; gap:8px; align-items:center; padding:9px 12px;
-    border-top:1px solid var(--rim); background:var(--face); }
-  .dock button { position:static; flex:none; display:flex; align-items:center; justify-content:center; gap:6px; box-sizing:border-box;
-    cursor:pointer; height:48px; border-radius:15px; border:none; font-size:13px; font-weight:650; padding:0 14px; box-shadow:none; }
-  .dock .bin { background:#ffebe5; color:#96332b; }
-  .dock .cartbtn { background:#09654a; color:white; flex-direction:row; width:auto; }
-  .dock .cartbtn b, .dock .cartbtn small { font-size:14px; font-weight:700; }
-  .dock .sum:not(:empty) { border-left:1px solid #ffffff69; padding-left:8px; }
-  .dock .bin.drop-hover { box-shadow:0 0 0 4px #b72a20 !important; }
-  .dock .cartbtn.drop-hover { box-shadow:0 0 0 4px #078652 !important; }
-  .dock .help { padding:0 6px; color:inherit; background:transparent; min-width:36px; }
-  .dock .help span { font-size:12px; }
-  .dock .drop-hover, .box.dragging .cartbtn { transform:scale(1.03) !important; }
-  .box .toast { bottom:76px; width:max-content; max-width:min(480px, calc(100% - 24px)); border-radius:16px; box-sizing:border-box; z-index:50; }
-  .box .toast span { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
-  .box .toast button { flex:none; }
-  .box .sheet-in { background:var(--face); color:var(--ink); box-sizing:border-box; max-width:570px; margin:auto auto 0;
-    padding:16px; max-height:96%; overflow-x:hidden; }
-  .sheet-in .detail-head { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
-  .detail-head .pic { width:62px; flex:none; height:62px; }
-  .detail-head h3 { margin:0; overflow-wrap:anywhere; }
-  .sheet-in .field { font-weight:600; min-width:0; }
-  .sheet-in .field input, .sheet-in .field select { min-width:0; box-sizing:border-box; max-width:100%; width:100%;
-    color:var(--ink); font-size:16px; font-weight:400; border-color:var(--rim); background:var(--floor); }
-  .sheet-in .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .sheet-in .stepper button, .sheet-in .btn, .sheet-in .chip { min-height:40px; background:var(--chip); border:0; color:var(--ink); }
-  .sheet-in .stepper button { width:40px; }
-  .sheet-in .btn.primary, .sheet-in .chip.on { background:#14644d; color:#fff; }
-  .sheet-in .btn.danger { background:#ffe5de; color:#962e20; }
-  .sheet-in .row { align-items:stretch; }
-  .sheet-in .row button { flex:1 1 auto; }
-  .sheet-in .sheet-x { background:var(--chip); }
-  .sheet-in .cart-name { overflow-wrap:anywhere; }
-  .sheet-in .cart-row { border-color:var(--rim); }
-  .dark .sheet-in .field input { color-scheme:dark; }
-  .sheet-in .amount { display:flex; align-items:center; justify-content:space-between; margin-block:10px; }
-  .check { display:flex; gap:8px; align-items:center; margin:12px 0; font-size:14px; }
-  .sugg { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:200px; overflow:auto; }
-  .sugg button { display:flex; align-items:center; gap:10px; border:1px solid var(--rim); background:none; border-radius:10px; padding:6px 8px; cursor:pointer; text-align:left; overflow-wrap:anywhere; }
-  .sugg button.on { border-color:#15684b; box-shadow:inset 0 0 0 2px #15684b; }
-  .sugg img { width:36px; height:36px; object-fit:contain; }
-  .sugg small { opacity:.75; display:block; }
-  .empty { color:inherit; padding:8px; text-align:center; }
-  @container (max-width:640px) {
-    .filters { padding:8px 8px 0; }
-    .filters > div { flex:1 1 100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .filters > div > :last-child:nth-child(odd) { grid-column:1 / -1; }
-    .filters .chip { padding:6px 5px; font-size:12px; }
-    .rooms { padding:9px 6px 12px; }
-    .cab { padding:0 6px 9px; border-radius:16px; }
-    .cab-title { padding:8px 3px; font-size:15px; }
-    .inside { gap:5px; }
-    .inside > div { padding:8px 3px 4px; }
-    .inside .doorcol:not(:only-child) { flex-basis:26%; }
-    .comp { padding:4px 2px 9px; }
-    .comp .label { padding:0 2px; font-size:11px; }
-    .items { gap:6px 3px; }
-    .dock { padding:8px; gap:4px; }
-    .dock button { padding:0 10px; font-size:12px; }
-    .dock .help span { display:none; }
-    .it .nm { line-height:14px; letter-spacing:-.02em; }
-    .it .qty { right:max(2%, calc(50% - 32px)); }
-    .it .date, .it .state { font-size:10px; padding:2px 4px; }
-  }
-  @container (max-width:410px) {
-    .box .head { padding:6px 9px; gap:6px; }
-    .box .sheet-in { padding:12px; }
-    .cart-row { display:grid; grid-template-columns:40px 1fr auto; gap:5px; }
-    .cart-row img, .cart-row .cart-ph { grid-row:1 / 3; }
-    .cart-name { grid-column:2 / -1; }
-    .cart-list { clear:both; }
-    .cart-price { justify-self:end; }
-    .it .qty { font-size:11px; padding:2px 4px; min-width:17px; }
-  }
-  @container (max-width:335px) {
-    .dock .bin span { display:none; }
-    .items { grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr)); }
-    .filters .chip svg { display:none; }
-    .sheet-in .chip { font-size:13px; padding:6px 10px; }
-  }
-  @media (prefers-reduced-motion:reduce) { .box .it, .box .cartbtn, .box .toast { transition:none; animation:none; } }
-`;
-
-  // frontend/src/pantry-art.js
-  var p = (d, fill, stroke3 = "none", w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${stroke3}" stroke-width="${w}"/>`, l = (d, color, width = 2) => p(d, "none", color, width), e = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, c = (x, y, r2, color) => e(x, y, r2, r2, color), r = (x, y, w, h, rad, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="${color}"/>`, g = (transform, art2) => `<g transform="${transform}">${art2}</g>`, at = (x, y, angle, scale, art2) => g(`translate(${x} ${y}) rotate(${angle}) scale(${scale})`, art2), white3 = "#fffefa", cream3 = "#fff4cc", gold2 = "#ffbf23";
-  var scarlet = "#ec392e", wine = "#a21b32", pine2 = "#145339", green = "#259449", lime2 = "#8bc844", blue2 = "#287ecc", navy2 = "#144c81", ice = "#c9e6f4", leaves2 = p("M0 0Q-10 1-12-9Q-3-10 0 0", green) + p("M0 0Q1-12 13-9Q10 1 0 0", lime2) + l("M-8-6L0 0 9-7", pine2, 1), tomato3 = e(0, 0, 14, 13, wine) + e(-1, -1, 13, 12, scarlet) + e(-4, -2, 9, 10, "#ff5533") + p("M0-10L7-13 5-9 11-7 3-7 0-3-2-7-10-6-5-10-6-13Z", pine2) + l("M-10-1Q-9-5-6-5", "#ffc3a0", 2.4), egg2 = p("M0-12C-8-12-16 12 0 12S8-12 0-12", "#ce7735", "#a96133") + e(-1.5, -1, 7.5, 10.5, "#f3b974") + e(-4, -5, 2, 3.5, cream3), salami = c(0, 0, 12.5, "#7c1d21") + c(0, 0, 11.5, "#ffd3ab") + c(0, 0, 10, "#cf4540") + [[-5, -4, 2], [4, -6, 1.4], [2, 2, 2.4], [-5, 4, 1.6], [6, 5, 1.3], [0, -3, 1]].map(([x, y, a]) => c(x, y, a, cream3)).join(""), bean = e(0, 0, 8.5, 5.8, "#41211c") + e(-1, -1, 7.5, 4.7, "#8e4d2a") + l("M-7 0Q-1-3 1 0T7 0", "#e4a866", 1.7), cap = (color, shine, w = 19) => r(32 - w / 2, 4, w, 8, 2, color) + e(32, 4.6, w / 2, 1.6, shine) + l("M27 7V10M30 7V10M33 7V10", shine, 1.3), sauce = (mustard) => {
-    let dark = mustard ? "#ba6011" : "#9d1c2b", base = mustard ? gold2 : "#e73227", trim = mustard ? navy2 : pine2;
-    return [
-      p("M25 14H39V19Q39 21 45 26Q49 30 48 36L47 53Q47 59 32 59T17 53L16 36Q15 30 19 26Q25 21 25 19Z", dark, dark),
-      p("M25 15H35Q35 21 40 27Q44 32 41 53Q40 58 26 57Q18 57 18 52L17 34Q17 29 22 25Q27 21 25 15", base),
-      l("M27 20Q27 24 22 27L20 31", mustard ? "#ffeb8f" : "#ff9678", 2.6),
-      p("M24 12Q24 9 27 9L29 3H35L37 9Q41 9 40 12V16H24Z", trim),
-      l("M26 11H37M30 5L30 8", mustard ? "#68b8d7" : "#6dc989", 1.6),
-      p("M18 33L24 32Q32 26 40 32L46 33L44 46Q32 57 20 46Z", white3, trim, 1.8),
-      mustard ? p("M23 39L32 32 41 39 32 48Z", gold2) + l("M27 41L32 35 37 41", navy2, 2.8) : at(32, 40, 0, 0.59, tomato3),
-      l("M22 53L25 54", mustard ? "#fff092" : "#ff8065", 2.6)
-    ].join("");
-  }, tub = (top, side, badge, picture2) => [
-    p("M8 20H56L53 49Q52 55 31 56T11 49Z", side, "#6a8fa1"),
-    p("M9 23L45 22 43 53Q13 56 12 48Z", white3),
-    p("M10 31Q25 40 54 32L53 47Q35 56 11 47Z", badge),
-    p("M47 24H55L53 48 45 51Z", "#08355226"),
-    e(32, 23, 26, 8, side),
-    r(6, 17, 52, 6, 2, side),
-    e(32, 17, 26, 8, top),
-    e(32, 17, 22, 6, white3),
-    e(32, 17, 18, 4, top),
-    l("M14 17Q18 14 26 14", white3, 1.6),
-    e(30, 40, 12, 10, white3),
-    picture2
-  ].join(""), products = [
-    [/ketchup|catsup/, sauce(!1)],
-    [/senf|mustard/, sauce(!0)],
-    [/frischk(?:ä|ae)se|cream cheese|quark|cottage cheese/, at(0, 10, 0, 1, g("scale(1 .82)", tub("#7fc877", "#348464", green, at(30, 43, 0, 0.75, leaves2))))],
-    [/gouda|emmental|cheddar|k(?:ä|ae)se|cheese/, [
-      p("M5 31L36 12Q50 11 59 24V47Q57 54 5 56Z", "#c96514", "#9c5013"),
-      p("M5 30L58 23V45Q45 50 5 52Z", gold2),
-      p("M5 30L36 11Q43 10 46 14Q46 18 52 16Q57 19 59 23Z", "#ffe470", "#de8b14"),
-      ...[[14, 36, 3, 3], [29, 43, 5, 4], [42, 32, 4, 4], [52, 40, 3, 3], [37, 19, 5, 3], [23, 25, 3, 1.5]].map(([x, y, w, h]) => e(x, y + 1, w, h, "#ffef9d") + e(x, y, w, h, "#d76f13") + e(x + 0.8, y + 1, w - 0.9, h - 0.9, "#ed9217")),
-      l("M7 31L56 24", cream3, 1.7)
-    ].join("")],
-    [/salami|pepperoni|wurst|sausage/, [
-      p("M17 33L8 16 15 15 13 8 24 17Z", wine),
-      l("M11 17L21 10", cream3, 3),
-      p("M9 30Q4 14 23 10Q38 16 50 29L36 48Q24 44 9 30Z", "#852430", "#621b22"),
-      p("M8 25Q7 15 23 10Q36 15 50 29L43 39Q27 33 8 25Z", "#c13835"),
-      l("M12 20Q14 15 21 14M15 28Q23 19 32 16M23 32Q32 23 37 21", "#ed8e66", 2.5),
-      at(42, 38, 12, 1.22, salami),
-      at(27, 46, 15, 1, salami),
-      at(46, 49, 10, 0.88, salami)
-    ].join("")],
-    [/jogh?urt|yogh?urt|skyr/, [
-      p("M11 16H53L47 52Q46 58 31 58T17 52Z", "#c5cce4", "#736397"),
-      p("M12 16H42L38 55Q19 57 18 51Z", white3),
-      p("M14 26Q33 34 51 24L48 46Q33 54 17 45Z", "#ce3374"),
-      p("M43 28L51 24 48 46 39 50Z", "#932263"),
-      e(32, 17, 23, 7, "#86356e"),
-      e(32, 14, 24, 7, "#fa78a0"),
-      e(32, 14, 19, 5, "#fff0f2"),
-      p("M48 13L60 17 52 21 44 17Z", "#ea5289"),
-      e(31, 37, 11, 11, white3),
-      p("M31 34C17 24 26 46 31 46S45 24 31 34", scarlet),
-      at(31, 34, 6, 0.58, leaves2),
-      l("M28 37V38M32 40V41M34 36V37", cream3, 1.4)
-    ].join("")],
-    [/butter(?!milch|milk)/, [
-      p("M3 32L22 19 59 24 61 48 42 57 4 52Z", "#b28b42", "#99722c"),
-      p("M4 33L22 20 59 24 42 36Z", "#fff2bc"),
-      p("M4 33L42 36V55L4 51Z", "#ffcb40"),
-      p("M42 36L59 24 60 47 42 55Z", "#e7a639"),
-      l("M5 33L42 36 58 24", white3, 2),
-      p("M7 36L38 39V52L7 48Z", blue2),
-      p("M43 39L57 29 58 43 43 51Z", navy2),
-      l("M12 42L18 45 24 42 32 46", cream3, 3),
-      p("M19 22L24 19 32 20 17 33 10 33Z", white3),
-      p("M23 24L35 15 53 17 43 26 43 32 23 30Z", "#ffd653", "#d79d1d"),
-      p("M23 24L35 15 53 17 43 26Z", "#fff29c"),
-      p("M43 26L53 17V23L43 32Z", "#eeb02a")
-    ].join("")],
-    [/paprika|bell pepper|capsicum|sweet pepper/, [
-      p("M26 22Q29 11 22 8Q28 3 31 7Q36 10 34 21Z", green, pine2, 2),
-      p("M17 20Q22 12 31 19Q41 12 47 21Q59 23 53 45Q48 60 39 55Q33 63 24 55Q11 56 9 38Q7 21 17 20Z", wine, "#8b1724"),
-      p("M19 50Q11 48 10 35Q10 19 21 21Q17 37 23 49Z", "#ed3025"),
-      p("M37 20Q46 14 51 24Q56 38 44 50Q40 52 39 41Z", "#dc2c32"),
-      p("M20 31Q20 19 31 20Q42 21 39 40Q38 58 30 56Q20 57 20 31Z", "#fe462d"),
-      l("M24 31Q25 25 29 25M15 33L16 28M44 23L47 26", "#ffa088", 3),
-      p("M30 16L17 16 26 21 24 26 32 21 40 23 37 19 45 16Z", pine2)
-    ].join("")],
-    [/gurke|cucumber|gherkin/, [
-      g("rotate(36 32 32)", [
-        r(18, 2, 24, 57, 12, pine2),
-        r(18, 3, 19, 55, 10, green),
-        r(20, 6, 9, 46, 5, "#65b943"),
-        l("M24 11L24 38", "#b7df71", 2.8),
-        l("M34 9V48", "#12673d", 2.5),
-        ...[11, 22, 33, 44].map((y) => c(29, y, 1.6, pine2) + c(21, y + 5, 1.3, "#3a9538"))
-      ].join("")),
-      ...[[9, 44], [22, 49], [35, 52]].map(([x, y]) => at(
-        x + 8,
-        y,
-        17,
-        0.8,
-        e(0, 2, 14, 10, pine2) + e(0, -2, 14, 10, green) + e(0, -2, 12, 8.5, "#cef384") + e(0, -2, 7, 5, "#f5f6b6") + l("M-4-3L-2-2M3-5L2-3M1 0V2", "#8fbc50")
-      ))
-    ].join("")],
-    [/tomat/, at(39, 26, 14, 1.42, tomato3) + at(21, 40, -14, 1.25, tomato3) + at(44, 45, 19, 1, tomato3) + l("M18 26Q31 26 38 11Q33 7 28 8M38 11Q43 9 49 12", pine2, 3.4)],
-    [/schokolad|chocolate|schoko/, g("rotate(-10 32 32)", [
-      r(15, 5, 35, 52, 3, "#512622"),
-      ...[8, 19, 30].flatMap((y) => [18, 33].map((x) => r(x, y, 13, 9, 1.5, "#945036") + l(`M${x + 2} ${y + 6}v-4h8`, "#d58b58"))),
-      p("M14 26L23 30 31 28 42 33 51 29V53H14Z", ice, "#7798b1"),
-      p("M13 30L51 37V58H13Z", "#702064"),
-      p("M13 30L44 36V58H13Z", "#a13281"),
-      l("M16 35L41 40M17 54H41", "#ffc251", 1.5),
-      l("M20 48L26 42 31 48 36 44", cream3, 3)
-    ].join(""))],
-    [/milch|milk|haferdrink|oat drink/, [
-      p("M23 9H41V18Q41 20 46 25Q50 28 50 34V54Q50 60 32 60T14 54V34Q14 28 18 25Q23 20 23 18Z", "#bdd9eb", "#6e9eb9"),
-      p("M24 10H36V18Q36 22 41 28V56Q18 59 16 53V33Q16 29 21 25Q24 21 24 18Z", white3),
-      cap(navy2, "#54b1ff", 22),
-      p("M15 29Q32 33 49 29V50Q32 55 15 50Z", blue2),
-      p("M41 30L49 29V50L41 52Z", navy2),
-      l("M19 33V48", "#66c8ff", 2.6),
-      p("M31 33Q24 41 24 44A7 6 0 0 0 38 44Q38 41 31 33Z", white3),
-      l("M27 43Q27 46 30 46", "#89ceec"),
-      l("M20 54L26 55", white3, 2.7)
-    ].join("")],
-    [/eier|\bei\b|\beggs?\b/, [
-      p("M4 31L16 17 59 21 61 42 50 56 7 52Z", "#5d887b", "#356858"),
-      ...[[20, 21, 0], [34, 21, 7], [49, 23, 7], [13, 33, -7], [28, 34, -8], [43, 35, 0]].map(([x, y, a]) => at(x, y, a, 0.92, egg2)),
-      p("M3 34L14 38 20 34 28 40 35 36 43 41 51 38 61 28 59 43 50 56 7 52Z", "#93cabe", "#507f73"),
-      p("M51 38L61 28 59 43 50 56Z", "#4d8177"),
-      l("M10 39L13 48M24 42L26 51M40 43L41 52", "#65a598", 4),
-      l("M12 39L14 46M26 42L27 48M42 44L43 49", "#c6f2da", 1.7)
-    ].join("")],
-    [/pizza/, [
-      e(32, 34, 28, 25, "#a74d16"),
-      e(32, 30, 28, 25, "#f2a640"),
-      e(32, 30, 24, 21, "#c93219"),
-      e(32, 30, 22, 19, "#ffcf59"),
-      ...[[17, 27], [27, 18], [42, 22], [44, 37], [28, 42], [30, 30]].map(([x, y]) => c(x, y, 5.2, "#b72a21") + c(x - 1, y - 1, 4, scarlet) + c(x - 2, y - 2, 1.3, "#ff9b59")),
-      ...[[20, 35], [35, 14], [51, 29], [34, 39]].map(([x, y]) => at(x, y, -14, 0.38, leaves2)),
-      l("M10 19Q17 10 27 9M46 12L50 15", "#ffe591", 3)
-    ].join("")],
-    [/\beis\b|speiseeis|eiscreme|eiskrem|vanilleeis|schokoeis|ice[ -]?cream|gelato/, [
-      p("M14 30L32 60 50 30Z", "#da8530", "#a8521a"),
-      p("M14 30L32 60 39 30Z", "#ffba55"),
-      l("M19 38L29 32M23 45L40 34M28 52L40 44M24 33L41 44M20 38L37 50M27 50L34 55", "#ad6725", 1.8),
-      c(44, 23, 11, "#62301e"),
-      c(43, 21, 10, "#95502a"),
-      c(20, 25, 11, "#d78927"),
-      c(19, 23, 10, cream3),
-      p("M11 30Q17 35 23 30Q31 36 38 30Q43 34 52 28Q51 38 43 35Q41 44 38 35Q34 38 29 36Q21 39 20 34Q14 36 11 30Z", "#f16389"),
-      c(31, 17, 13, "#ed5f8c"),
-      c(29, 15, 11, "#ff98ba"),
-      l("M22 14L26 10M31 19L34 17M15 22L17 19", white3, 2.4),
-      l("M37 9L35 11M29 24L26 22M45 19L48 21", cream3, 2.5)
-    ].join("")],
-    [/lachs|salmon/, [
-      p("M5 38L26 12Q42 8 58 26L56 40Q43 51 24 57L7 48Z", "#194b5b", "#103943"),
-      p("M6 38L25 13Q41 9 58 25L55 36Q45 48 24 53L8 45Z", "#e3543e"),
-      p("M6 38L24 12Q40 7 58 25Q47 31 25 46Z", "#ff8861", "#bd4532"),
-      l("M19 20Q25 16 31 20L44 33M15 26Q22 23 28 27L37 37M10 33Q17 31 24 34L31 41M29 12L42 18 51 29M9 39L25 48 52 31", "#ffdbc0", 2.2),
-      l("M31 53Q37 44 51 42M43 47L44 38M42 47H54M36 50L36 42M36 50L48 53", pine2, 2.4)
-    ].join("")],
-    [/spaghetti|spagetti|nudeln|pasta/, g("rotate(8 32 32)", [
-      p("M18 5H46L44 58H20Z", "#bf6414", "#9a4f15"),
-      ...Array.from({ length: 9 }, (_, i) => l(`M${20 + i * 3} 6L${22 + i * 2.5} 57`, i % 2 ? "#ee991c" : "#ffce4d", 2.8)),
-      r(17, 4, 30, 6, 1, pine2),
-      r(19, 53, 26, 6, 1, pine2),
-      p("M18 23L45 22 44 43 19 44Z", "#ac261a"),
-      p("M19 23L39 22 38 43 20 44Z", scarlet),
-      e(31, 33, 10, 8, cream3),
-      at(31, 36, 0, 0.62, leaves2),
-      l("M22 13V20M23 46V50", cream3, 2)
-    ].join(""))],
-    [/(?:\b|langkorn|vollkorn|jasmin|natur|wild|sushi)reis\b|\brice\b|basmati|risotto/, [
-      p("M13 5H51L49 13Q58 27 52 51L55 58H9L12 51Q6 27 15 13Z", "#1b5083", navy2),
-      p("M15 8H43L41 13Q49 27 42 51L43 56H11L14 50Q10 22 17 14Z", blue2),
-      p("M14 16Q32 21 51 16L54 43Q38 51 11 45Z", ice),
-      p("M15 16Q29 19 43 17L45 44Q31 48 12 44Z", white3),
-      ...[[20, 34], [26, 30], [33, 27], [38, 33], [44, 31]].map(([x, y]) => at(x, y, -24, 1, e(0, 0, 3.8, 6, "#ffe5a7"))),
-      p("M16 33H48Q46 45 32 45T16 33Z", navy2),
-      l("M18 35H46", "#519dab"),
-      l("M16 9H43M18 52H41", "#7bcefa", 2.3),
-      at(38, 28, 12, 0.54, leaves2)
-    ].join("")],
-    [/kaffee|coffee|espresso/, [
-      p("M11 9L38 4 48 9 51 53 42 58 7 56Z", "#46281c", "#331e19"),
-      p("M11 9L38 6 42 57 8 55Z", "#90502d"),
-      p("M11 14L39 12 41 47 8 47Z", "#602d22"),
-      p("M38 5L48 10 47 23 39 16Z", "#c5844c"),
-      l("M14 11L36 9M12 52H38", "#f5bd6f"),
-      e(25, 30, 12, 13, cream3),
-      at(25, 30, -48, 1.06, bean),
-      at(46, 45, 24, 0.94, bean),
-      at(53, 54, -38, 1, bean),
-      at(36, 54, -16, 0.96, bean)
-    ].join("")]
-  ];
-  function pantryArt(name) {
-    let key = String(name ?? "").normalize("NFC").toLowerCase(), match = products.find(([pattern]) => pattern.test(key));
-    return match ? `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="56.5" rx="23" ry="4.5" fill="#133c35" opacity=".17"/>${match[1]}</svg>` : "";
-  }
-
-  // frontend/src/pantry-view.js
-  var DAY = 864e5;
-  function today(hass) {
-    let local = /* @__PURE__ */ new Date(), zone = hass?.config?.time_zone;
-    if (zone)
-      try {
-        let parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(local), n = (type) => Number(parts.find((p2) => p2.type === type).value);
-        return Date.UTC(n("year"), n("month") - 1, n("day")) / DAY;
-      } catch {
+  // frontend/src/pantry-photo.js
+  var IMAGE = /^image\/(?:jpe?g|png|webp|heic|heif|avif)$/i;
+  async function cameraStill(hass, entityId, signal) {
+    if (typeof entityId != "string" || entityId.length > 255 || !/^camera\.[a-z0-9]+(?:_[a-z0-9]+)*$/.test(entityId)) throw new TypeError();
+    let controller = new AbortController(), cancel = () => controller.abort();
+    if (signal?.aborted) throw new DOMException("", "AbortError");
+    signal?.addEventListener("abort", cancel, { once: !0 });
+    let timer = setTimeout(cancel, 15e3);
+    try {
+      let response = await hass.fetchWithAuth(`/api/camera_proxy/${entityId}`, {
+        cache: "no-store",
+        redirect: "error",
+        signal: controller.signal
+      }), type = response.headers.get("content-type")?.split(";")[0].trim();
+      if (!response.ok || response.redirected || !IMAGE.test(type) || !response.body) throw new TypeError();
+      if (Number(response.headers.get("content-length")) > 20971520) throw new RangeError();
+      let reader = response.body.getReader(), chunks = [], size = 0;
+      for (; ; ) {
+        let { done, value } = await reader.read();
+        if (controller.signal.aborted) throw new DOMException("", "AbortError");
+        if (done) break;
+        if (size += value.byteLength, size > 20971520) throw new RangeError();
+        chunks.push(value);
       }
-    return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) / DAY;
+      if (!size) throw new TypeError();
+      return new Blob(chunks, { type });
+    } catch (error) {
+      throw cancel(), error;
+    } finally {
+      clearTimeout(timer), signal?.removeEventListener("abort", cancel);
+    }
   }
-  function expiry(item, day) {
-    if (!item.best_before || item.status === "empty" || item.qty === 0) return null;
-    let date = Date.parse(item.best_before + "T00:00:00Z");
-    if (!Number.isFinite(date)) return null;
-    let left = date / DAY - day;
-    return { date, left, kind: left < 0 ? "past" : left <= 3 ? "soon" : "later" };
+  function quality(canvas) {
+    if (Math.min(canvas.width, canvas.height) < 320) return "small";
+    let sample = document.createElement("canvas"), scale = 256 / Math.max(canvas.width, canvas.height), w = sample.width = Math.round(canvas.width * scale), h = sample.height = Math.round(canvas.height * scale), ctx = sample.getContext("2d");
+    ctx.drawImage(canvas, 0, 0, w, h);
+    let pixels = ctx.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h), sum = 0, edges = 0;
+    for (let i = 0; i < gray.length; i++) {
+      let k = i * 4;
+      gray[i] = 54 * pixels[k] + 183 * pixels[k + 1] + 19 * pixels[k + 2] >> 8, sum += gray[i];
+    }
+    let mean = sum / gray.length;
+    if (mean < 32) return "dark";
+    if (mean > 235) return "bright";
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      let i = y * w + x;
+      edges += Math.abs(4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - w] - gray[i + w]);
+    }
+    return edges / ((w - 2) * (h - 2)) < 2.5 ? "blurry" : null;
   }
-  var icons = {
-    fridge: '<rect x="5" y="2" width="14" height="19" rx="3"/><path d="M5 10h14M8 6v1m0 6v3m-1 5v1m10-1v1"/>',
-    freezer: '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m12 0-1 4 4 1M3 14l4 1-1 4m12 0-1-4 4-1"/>',
-    shelf: '<rect x="3" y="3" width="18" height="17" rx="2"/><path d="M12 3v17M9 10v3m6-3v3M5 21v1m14-1v1"/>',
-    add: '<path d="M5 12h14M12 5v14"/>',
-    camera: '<path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/>',
-    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v2m0 3v.1"/>',
-    bin: '<path d="M3 6h18M9 5V3h6v2M5 6l1 14h12l1-14m-9 4v6m4-6v6"/>',
-    low: '<path d="M3 19h3v2H3zm7-7h3v9h-3zm7-8h3v17h-3z"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/>'
-  }, icon = (id) => icons[id] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">${icons[id]}</svg>` : marketIcon(id), door = (c2) => /(tür|door|deur|porte)/i.test(c2), crisper = (c2) => /(gemüse|vegetable|groente|légume|zero|crisper)/i.test(c2);
-  function kind(loc) {
-    return /(gefrier|tiefkühl|freezer|vriez|congél)/i.test(loc.name) ? "freezer" : /(kühl|fridge|koelkast|frigo|réfrig)/i.test(loc.name) || loc.compartments.some((c2) => door(c2) || crisper(c2)) ? "fridge" : "shelf";
+  async function preparePhoto(file) {
+    if (!(file instanceof Blob) || !file.size || !IMAGE.test(file.type)) throw new TypeError();
+    if (file.size > 20971520) throw new RangeError();
+    let image2 = new Image(), canvas = document.createElement("canvas"), url = URL.createObjectURL(file);
+    try {
+      await new Promise((resolve, reject) => {
+        image2.onload = resolve, image2.onerror = () => reject(new TypeError()), image2.src = url;
+      });
+      let w = image2.naturalWidth, h = image2.naturalHeight;
+      if (!w || !h || w * h > 52e6 || Math.max(w, h) > 16384) throw new RangeError();
+      let scale = Math.min(1, 1600 / Math.max(w, h)), width = canvas.width = Math.max(1, Math.round(w * scale)), height = canvas.height = Math.max(1, Math.round(h * scale));
+      canvas.getContext("2d").drawImage(image2, 0, 0, width, height);
+      let warning = quality(canvas), blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.87));
+      if (!blob?.size || blob.type !== "image/jpeg" || blob.size > 8 * 1024 * 1024) throw new TypeError();
+      return { blob, width, height, warning };
+    } finally {
+      image2.removeAttribute("src"), URL.revokeObjectURL(url), canvas.width = canvas.height = 0;
+    }
   }
-  function picture(card, item) {
-    let art2 = pantryArt(item.name) || esc(emojiFor(item.name)), src = item.image && card._img(item.image);
-    return src ? `<img src="${esc(src)}" alt="" loading="lazy" draggable="false"><span class="fallback">${art2}</span>` : art2;
+
+  // frontend/src/pantry-scan.js
+  function configuredCamera(config) {
+    let id = config?.camera_entity;
+    return typeof id == "string" && /^camera\.[a-z0-9]+(?:_[a-z0-9]+)*$/.test(id) && id.length <= 255 ? id : "";
   }
-  function itemButton(card, item, best, format) {
-    let qty = item.qty ?? 1, status = item.status || "ok", dateText = best && (best.left === 0 ? card.t("due_today") : best.left === 1 ? card.t("due_tomorrow") : format.format(best.date)), label = [item.name, qty, card.t("status_" + status), best && card.t("best_before") + " " + item.best_before].filter(Boolean).join(", ");
-    return `<button type="button" class="it st-${esc(status)}" data-drag data-uid="${esc(item.uid)}" title="${esc(item.name)}" aria-label="${esc(label)}">
-    <span class="pic">${picture(card, item)}</span>
-    ${qty !== 1 ? `<span class="qty">${esc(qty)}</span>` : ""}
-    <span class="nm">${esc(item.name)}</span>
-    ${status !== "ok" ? `<span class="state">${esc(card.t("status_" + status))}</span>` : ""}
-    ${best ? `<span class="date ${best.kind}" title="${esc(item.best_before)}">${best.left < 0 ? "! " : ""}${esc(dateText)}</span>` : ""}
-  </button>`;
+  function scanSheet(card, loc, compartment = "") {
+    let t2 = (key2, vars) => esc(card.t(key2, vars)), camera = configuredCamera(card._config), canScan = card._state.can_scan, allShelves = card.t("scan_all_shelves");
+    if (!camera && !canScan) return;
+    let cameraName = card._hass.states?.[camera]?.attributes?.friendly_name || camera, source = `<div class="sources">
+    ${camera ? `<button class="btn" id="s-camera">${icon("camera")}<span>${t2("scan_still")}<small>${esc(cameraName)}</small></span></button>` : ""}
+    <button class="btn" id="s-phone">${icon("phone")}${t2("scan_phone")}</button>
+    <input type="file" id="s-file" accept="image/*" capture="environment" hidden>
+    <button class="btn" id="s-select">${icon("gallery")}${t2("scan_gallery")}</button>
+    <input type="file" id="s-library" accept="image/*" hidden>
+  </div>`;
+    card.sheet(`<h3>${t2("scan_title")}</h3>
+    <div class="scan-panel">
+      <div id="s-form">
+        ${canScan ? card._placeFields(loc, compartment, allShelves) : ""}
+        ${source}
+        <label id="s-option" class="check" hidden><input type="checkbox" id="s-replace">${t2("scan_replace")}</label>
+      </div>
+      <figure id="s-picture" hidden>
+        <img id="s-preview" alt="${t2("scan_preview")}"><figcaption></figcaption>
+      </figure>
+      <p id="s-status" role="status" hidden></p>
+      <p id="s-hint">${t2(canScan ? "scan_hint" : "scan_no_ai")}</p>
+      <button class="btn primary" id="s-analyse" hidden>${t2("scan_analyse")}</button>
+      <div id="s-review" hidden></div>
+      <button class="btn" id="s-reset" hidden>${t2("scan_again")}</button>
+    </div>`, (root) => {
+      let $ = (id) => root.querySelector("#" + id), place = canScan ? card._wirePlace(root, allShelves) : () => ({}), scope = card._scope, controller = new AbortController(), active = () => root.isConnected && scope === card._scope && !controller.signal.aborted, url = "", photo = null, busy = !1, release = () => {
+        url && URL.revokeObjectURL(url), url = "", photo = null, $("s-preview").removeAttribute("src"), $("s-picture").hidden = !0;
+      };
+      card._cancelScan = () => {
+        controller.abort(), release();
+      };
+      let status = (key2, warn = !1) => {
+        $("s-status").hidden = !key2, $("s-status").classList.toggle("warn", warn), $("s-status").textContent = key2 ? card.t(key2) : "";
+      };
+      function lock(value) {
+        busy = value, root.setAttribute("aria-busy", String(value)), root.querySelectorAll(".scan-panel button, .scan-panel select, #s-form input").forEach((el) => {
+          el.disabled = value;
+        });
+      }
+      function syncPlace() {
+        $("s-replace").checked = !1, $("s-option").hidden = !canScan || !photo || !place().compartment, $("s-analyse").hidden = !canScan || !photo || !place().location;
+      }
+      $("f-loc")?.addEventListener("change", syncPlace), $("f-comp")?.addEventListener("change", syncPlace);
+      async function acquire(file) {
+        if (!(busy || !active())) {
+          lock(!0), release(), syncPlace(), status("scan_reading");
+          try {
+            let input = file || await cameraStill(card._hass, camera, controller.signal);
+            if (!active()) return;
+            let prepared2 = await preparePhoto(input);
+            if (!active()) return;
+            photo = prepared2, url = URL.createObjectURL(photo.blob), $("s-preview").src = url, $("s-picture").hidden = !1, $("s-picture").querySelector("figcaption").textContent = `${photo.width} \xD7 ${photo.height} \xB7 ${file ? card.t("photo") : cameraName}`, status(photo.warning ? "scan_" + photo.warning : null, !!photo.warning), syncPlace();
+          } catch (error) {
+            active() && status(error instanceof RangeError ? "scan_size" : file ? "scan_bad_file" : "scan_offline", !0);
+          } finally {
+            active() && lock(!1);
+          }
+        }
+      }
+      camera && ($("s-camera").onclick = () => acquire());
+      for (let [button, input] of [["s-phone", "s-file"], ["s-select", "s-library"]])
+        $(button).onclick = () => $(input).click(), $(input).onchange = (e3) => {
+          let file = e3.target.files?.[0];
+          e3.target.value = "", file && acquire(file);
+        };
+      $("s-reset").onclick = () => {
+        busy || (release(), $("s-form").hidden = $("s-hint").hidden = !1, $("s-reset").hidden = $("s-review").hidden = !0, $("s-review").replaceChildren(), status(null), syncPlace(), root.scrollTop = 0, ($("s-camera") || $("s-phone")).focus({ preventScroll: !0 }));
+      }, $("s-analyse").onclick = async () => {
+        if (busy || !photo || !canScan || !active() || !place().location) return;
+        let where = place(), replace = !!where.compartment && $("s-replace").checked;
+        lock(!0), status("scanning");
+        try {
+          let res = await card._hass.fetchWithAuth("/api/picnic_market/photo", {
+            method: "POST",
+            body: photo.blob,
+            signal: controller.signal,
+            redirect: "error"
+          });
+          if (!res.ok) throw new Error();
+          let { media_content_id, media_content_type } = await res.json();
+          if (!active()) return;
+          let review = await card._hub.call("pantry/scan_preview", { media_content_id, media_content_type, ...where, replace });
+          if (!active()) return;
+          if (!review?.found?.length || !review.token || !Array.isArray(review.marked_empty)) throw new Error();
+          showReview(review, where, replace);
+        } catch {
+          active() && status("scan_failed", !0);
+        } finally {
+          active() && lock(!1);
+        }
+      };
+      function showReview({ token, found, marked_empty: gone }, where, replace) {
+        status(null), $("s-form").hidden = $("s-hint").hidden = $("s-analyse").hidden = !0;
+        let rows2 = found.map((entry, i) => `<label class="suggestion">
+        ${replace ? "" : `<input type="checkbox" data-pick="${i}" checked>`}
+        ${pantryArt(entry.name)}<span>${esc(entry.name)}${entry.low ? `<small>${t2("status_low")}</small>` : ""}</span>
+        <b>\xD7 ${esc(entry.qty)}</b></label>`).join(""), review = $("s-review");
+        review.innerHTML = `<h4>${esc([where.location, where.compartment || allShelves].filter(Boolean).join(" \xB7 "))}</h4>
+        <p>${t2(replace ? "scan_full" : "scan_pick")}</p>${rows2}
+        ${gone.length ? `<p class="warn">${t2("scan_empty_list")} <strong>${esc(gone.join(", "))}</strong></p>` : ""}
+        <button class="btn primary" id="s-apply">${t2("scan_apply")}</button>`, review.hidden = $("s-reset").hidden = !1, root.scrollTop = 0;
+        let selected = () => [...review.querySelectorAll("[data-pick]:checked")].map((e3) => Number(e3.dataset.pick)), apply = $("s-apply");
+        review.onchange = () => {
+          apply.disabled = !replace && !selected().length;
+        }, apply.onclick = async () => {
+          if (!active() || busy || !replace && !selected().length) return;
+          let data = replace ? { token } : { token, selected: selected() };
+          lock(!0), review.querySelectorAll("input").forEach((e3) => {
+            e3.disabled = !0;
+          });
+          try {
+            let result = await card._hub.call("pantry/scan_apply", data);
+            if (!active()) return;
+            card.closeSheet(), card.toast(card.t("scan_done", { n: result.found.length }));
+          } catch {
+            if (!active()) return;
+            lock(!1), apply.disabled = !0, status("scan_conflict", !0), root.scrollTop = 0;
+          }
+        };
+      }
+    });
   }
-  function drawPantry(card) {
-    let $ = (id) => card.shadowRoot.getElementById(id), st = card._state, locations = card._locations();
-    card._room && !locations.some((l2) => l2.name === card._room) && (card._room = null);
-    let shown = locations.filter((l2) => !card._room || l2.name === card._room), first = st.locations?.[0]?.name || "", place = (i) => i.location || first, names = new Set(shown.map((l2) => l2.name)), items = (st.pantry || []).filter((i) => names.has(place(i))), low = (i) => i.status === "low" || i.status === "empty";
-    card._today = today(card._hass);
-    let dates = new Map(items.map((i) => [i.uid, expiry(i, card._today)])), due = (i) => dates.get(i.uid)?.left <= 3, lowCount = items.filter(low).length, dueCount = items.filter(due).length;
-    lowCount || (card._lowOnly = !1), dueCount || (card._dueOnly = !1);
-    let visible = (i) => card._lowOnly ? low(i) : card._dueOnly ? due(i) : !0, chip = (attr, text, on, type = "") => `<button class="chip ${type}${on ? " on" : ""}" aria-pressed="${on}" ${attr}>${text}</button>`, tabs = locations.length > 1 ? [
-      chip('data-room=""', esc(card.t("all")), !card._room),
-      ...locations.map((l2) => chip(`data-room="${esc(l2.name)}"`, esc(l2.name), card._room === l2.name))
-    ] : [], alerts = [];
-    lowCount && alerts.push(chip('data-low="1"', icon("low") + esc(card.t("low_n", { n: lowCount })), card._lowOnly, "alert")), dueCount && alerts.push(chip('data-due="1"', icon("calendar") + esc(card.t("due_n", { n: dueCount })), card._dueOnly, "due")), $("filters").innerHTML = [tabs, alerts].filter((group3) => group3.length).map((group3) => `<div>${group3.join("")}</div>`).join("");
-    let format = new Intl.DateTimeFormat(lang(card._hass), { day: "numeric", month: "short", timeZone: "UTC" }), html = shown.map((loc) => {
-      let here = items.filter((i) => place(i) === loc.name && visible(i));
-      if ((card._lowOnly || card._dueOnly) && !here.length) return "";
-      let known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
-        let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name);
-        return !list.length && (card._lowOnly || card._dueOnly || unsorted && known.size) ? "" : `<section class="comp${unsorted ? " unsorted" : ""}${crisper(name) ? " crisper" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(name)}">
-        <h4 class="label">${esc(unsorted ? card.t("unsorted") : name)}</h4><div class="items">${list.map((i) => itemButton(card, i, dates.get(i.uid), format)).join("")}</div></section>`;
-      }, main = loc.compartments.filter((c2) => !door(c2)).map((c2) => comp(c2)).join("") + comp("", !0), side = loc.compartments.filter(door).map((c2) => comp(c2)).join(""), type = kind(loc);
-      return `<section class="cab ${type}" data-name="${esc(loc.name)}">
-      <h3 class="cab-title">${icon(type)}<span>${esc(loc.name || card.t("pantry"))}</span><small>${esc(card.t("stock_n", { n: here.length }))}</small></h3>
-      <div class="inside">${main ? `<div class="main">${main}</div>` : ""}${side ? `<div class="doorcol">${side}</div>` : ""}</div>
-      ${here.length ? "" : `<div class="empty">${esc(card.t("pantry_empty"))}</div>`}</section>`;
-    }).join(""), top = $("body").scrollTop;
-    $("body").innerHTML = `<div class="rooms">${html || `<div class="empty">${esc(card.t("no_places"))}</div>`}</div>`, $("body").scrollTop = top;
-  }
+  var SCAN_CSS = `
+  .scan-panel { clear:both; display:grid; gap:9px; grid-template-columns:minmax(0,1fr); font-size:14px; }
+  .scan-panel .field { margin:2px 0 10px; }
+  .scan-panel p, .scan-panel h4, .scan-panel figure { margin:0; }
+  .scan-panel p { line-height:1.4; font-size:13px; overflow-wrap:anywhere; }
+  .scan-panel .sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .scan-panel .sources .btn, .scan-panel .btn { display:flex; align-items:center; justify-content:center;
+    width:100%; min-height:44px; padding:9px 5px; gap:7px; font-size:14px; }
+  .scan-panel #s-camera { grid-column:1/-1; background:var(--trim); color:#fff; }
+  .scan-panel #s-camera small { display:block; font-size:11px; font-weight:500; overflow-wrap:anywhere; }
+  .scan-panel #s-camera span { min-width:0; }
+  .scan-panel .btn.primary { color:#143f36; background:#ffce61; }
+  .scan-panel .btn:disabled { opacity:.58; cursor:default; }
+  .scan-panel .check { margin:10px 0 0; align-items:center; font-size:13px; }
+  .scan-panel input[type=checkbox] { width:21px; height:21px; flex:none; accent-color:#16644b; }
+  #s-picture { position:relative; border-radius:12px; background:#102422; overflow:hidden; }
+  #s-preview { display:block; width:100%; height:clamp(124px,22dvh,215px); object-fit:contain; }
+  #s-picture figcaption { color:white; text-align:center; font-size:11px; padding:4px; background:#103d34; overflow-wrap:anywhere; }
+  .scan-panel .warn { background:#ffedc5; color:#743600; padding:9px 11px; border-radius:10px; }
+  #s-review { display:grid; gap:7px; overflow-wrap:anywhere; }
+  #s-review .suggestion { display:flex; gap:9px; align-items:center; min-height:46px; padding-inline:7px;
+    background:var(--floor); border:1px solid var(--rim); border-radius:10px; }
+  #s-review .suggestion svg { width:37px; height:37px; }
+  .suggestion span { flex:1; min-width:0; font-weight:620; }
+  .suggestion b { white-space:nowrap; }
+  .suggestion small { display:block; }
+  @container (max-width:350px) { .scan-panel .sources .btn { gap:3px; font-size:12px; } }
+`;
 
   // frontend/src/pantry-card.js
   var PicnicPantryCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", location: "", locations: [], height: "", wish_mode: !1 };
+      return { title: "", location: "", locations: [], height: "", camera_entity: "", animations: !0, wish_mode: !1 };
     }
     static getConfigElement() {
       return document.createElement("picnic-pantry-card-editor");
@@ -3751,22 +5357,31 @@
     }
     setConfig(config) {
       let changed = this._box && (config?.entry_id || "") !== (this._config.entry_id || "");
-      (changed || this._box && !!config?.wish_mode != !!this._config.wish_mode) && (this._scope = Symbol(), this._drag.cancel(), this.closeSheet(), this.shadowRoot.getElementById("toast").hidden = !0), changed && (this._hub?.detach(this), this._hub = this._state = this._room = null, this._lowOnly = this._dueOnly = this._missing = !1, this.shadowRoot.getElementById("filters").replaceChildren(), this.shadowRoot.getElementById("body").replaceChildren(), this.shadowRoot.getElementById("scan").hidden = !0, this.shadowRoot.querySelector("#cart .n").textContent = "\u2013", this.shadowRoot.querySelector("#cart .sum").textContent = ""), super.setConfig(config), changed && (this.hass = this._hass);
+      (changed || this._box && (!!config?.wish_mode != !!this._config.wish_mode || configuredCamera(config) !== configuredCamera(this._config) || this._cancelScan)) && (this._scope = Symbol(), this._drag.cancel(), this.closeSheet(), this.shadowRoot.getElementById("toast").hidden = !0), changed && (this._hub?.detach(this), this._hub = this._state = this._room = null, this._lowOnly = this._dueOnly = this._missing = !1, this.shadowRoot.getElementById("filters").replaceChildren(), this.shadowRoot.getElementById("body").replaceChildren(), this.shadowRoot.getElementById("scan").hidden = !0, this.shadowRoot.querySelector("#cart .n").textContent = "\u2013", this.shadowRoot.querySelector("#cart .sum").textContent = ""), super.setConfig(config), changed && (this.hass = this._hass);
     }
     connectedCallback() {
-      super.connectedCallback();
+      super.connectedCallback(), this._resize = this._resize || (() => {
+        this._resizeFrame || (this._resizeFrame = requestAnimationFrame(() => {
+          if (this._resizeFrame = 0, !this._box?.classList.contains("panel") || !this.isConnected) return;
+          let vv = window.visualViewport;
+          if (vv?.scale > 1) return;
+          let top = Math.max(0, this._box.getBoundingClientRect().top - (vv?.offsetTop || 0)), height = vv?.height || innerHeight, room = !this._config.height && top > height * 0.45 ? height : height - top;
+          this._box.style.setProperty("--room", Math.floor(room) + "px");
+        }));
+      }), window.ResizeObserver && (this._panelObserver = new ResizeObserver(this._resize), this._panelObserver.observe(this), this.parentElement && this._panelObserver.observe(this.parentElement, { box: "border-box" })), this._resize(), window.addEventListener("resize", this._resize, { passive: !0 }), window.visualViewport?.addEventListener("resize", this._resize), window.visualViewport?.addEventListener("scroll", this._resize);
       let updateDay = () => {
         this._state && this._today !== today(this._hass) && this._draw();
       };
       updateDay(), this._dateTimer = setInterval(updateDay, 6e4);
     }
     disconnectedCallback() {
-      clearInterval(this._dateTimer), this._drag?.cancel(), super.disconnectedCallback();
+      clearInterval(this._dateTimer), this._panelObserver?.disconnect(), window.removeEventListener("resize", this._resize), window.visualViewport?.removeEventListener("resize", this._resize), window.visualViewport?.removeEventListener("scroll", this._resize), this._resizeFrame && (cancelAnimationFrame(this._resizeFrame), this._resizeFrame = 0), this._cancelScan && this.closeSheet(), this._drag?.cancel(), super.disconnectedCallback();
     }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}${INTERIOR_CSS}${SCAN_CSS}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head">${icon("fridge")}<span class="title" id="title"></span>
+          <button class="iconbtn" id="home">${icon("cube")}</button>
           <button class="iconbtn" id="scan" hidden>${icon("camera")}</button><button class="iconbtn" id="add">${icon("add")}</button></div>
         <div class="filters" id="filters"></div>
         <div class="body" id="body"></div>
@@ -3779,27 +5394,30 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._room = null, this._lowOnly = this._dueOnly = !1, this._busy = /* @__PURE__ */ new Set(), $("cart").addEventListener("click", () => this.showCart()), $("add").addEventListener("click", () => this._addSheet()), $("scan").addEventListener("click", () => this._scanSheet()), $("bin").addEventListener("click", () => this.toast(this.t("bin_hint"))), $("help").addEventListener("click", () => this.sheet(`<h3>${esc(this.t("how_to"))}</h3>
+      this._box = $("box"), this._room = null, this._lowOnly = this._dueOnly = !1, this._busy = /* @__PURE__ */ new Set(), $("home").onclick = () => showStores(this, { select: !0 }), $("cart").addEventListener("click", () => this.showCart()), $("add").addEventListener("click", () => this._addSheet()), $("scan").addEventListener("click", () => scanSheet(this, this._room || this._locations()[0]?.name || "")), $("body").addEventListener("click", (e3) => {
+        let area = e3.target.closest("[data-scan-place]")?.closest(".comp");
+        area && scanSheet(this, area.dataset.loc, area.dataset.comp);
+      }), $("bin").addEventListener("click", () => this.toast(this.t("bin_hint"))), $("help").addEventListener("click", () => this.sheet(`<h3>${esc(this.t("how_to"))}</h3>
       <p>${esc(this.t(this._config.wish_mode ? "pantry_wish_hint" : "drag_hint"))}</p>
-      <p>${esc(this.t("date_hint"))}</p>`)), $("filters").addEventListener("click", (e2) => {
-        let room = e2.target.closest("[data-room]");
+      <p>${esc(this.t("date_hint"))}</p>`)), $("filters").addEventListener("click", (e3) => {
+        let room = e3.target.closest("[data-room]");
         if (room)
           this._room = room.dataset.room || null, this._lowOnly = this._dueOnly = !1;
-        else if (e2.target.closest("[data-low]"))
+        else if (e3.target.closest("[data-low]"))
           this._lowOnly = !this._lowOnly, this._dueOnly = !1;
-        else if (e2.target.closest("[data-due]"))
+        else if (e3.target.closest("[data-due]"))
           this._dueOnly = !this._dueOnly, this._lowOnly = !1;
         else return;
         $("body").scrollTop = 0, this._draw();
-      }), this.addEventListener("keydown", (e2) => {
-        e2.key === "Escape" && !$("sheet").hidden && (e2.stopPropagation(), this.closeSheet());
-      }), this.shadowRoot.addEventListener("error", (e2) => {
-        e2.target.matches?.(".pic img") && e2.target.remove();
-      }, !0), this._box.addEventListener("pointerdown", (e2) => {
-        this._fromItem = !!e2.target.closest(".it"), this._tap = null;
-      }, !0), this._box.addEventListener("click", (e2) => {
-        let trigger = e2.target.closest(".it");
-        e2.detail && this._fromItem && (!trigger || trigger.dataset.uid !== this._tap) ? (e2.preventDefault(), e2.stopPropagation()) : trigger && !this._busy.has(trigger.dataset.uid) && this._detail(trigger.dataset.uid), this._fromItem = !1;
+      }), this.addEventListener("keydown", (e3) => {
+        e3.key === "Escape" && !$("sheet").hidden && (e3.stopPropagation(), this.closeSheet());
+      }), this.shadowRoot.addEventListener("error", (e3) => {
+        e3.target.matches?.(".pic img") && e3.target.remove();
+      }, !0), this._box.addEventListener("pointerdown", (e3) => {
+        this._fromItem = !!e3.target.closest(".it"), this._tap = null;
+      }, !0), this._box.addEventListener("click", (e3) => {
+        let trigger = e3.target.closest(".it");
+        e3.detail && this._fromItem && (!trigger || trigger.dataset.uid !== this._tap) ? (e3.preventDefault(), e3.stopPropagation()) : trigger && !this._busy.has(trigger.dataset.uid) && this._detail(trigger.dataset.uid), this._fromItem = !1;
       }, !0), this._drag = new DragController(this._box, {
         items: ".it",
         item: (el) => !this._busy.has(el.dataset.uid) && this._state?.pantry?.find((x) => x.uid === el.dataset.uid),
@@ -3824,9 +5442,9 @@
     _render() {
       if (!this._box || !this._hass) return;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box.style.height = this._config.height || "clamp(520px, 85dvh, 880px)", this._box.classList.toggle("wish", !!this._config.wish_mode), $("title").textContent = this._config.title || this.t("pantry"), $("binlabel").textContent = this.t("bin"), $("help").querySelector("span").textContent = this.t("how_to");
-      for (let [id, key] of Object.entries({ bin: "bin", help: "how_to", add: "add_item", scan: "scan_title", cart: "cart" }))
-        $(id).title = this.t(key), $(id).setAttribute("aria-label", this.t(key));
+      this._box.style.height = this._config.height || "clamp(520px, 85dvh, 880px)", this._box.classList.toggle("panel", !this._config.height || /(?:^|[^\d.])100(?:\.0+)?[dls]?vh\b/i.test(this._config.height)), this._box.classList.toggle("motion", this._config.animations !== !1), this._resize?.(), this._box.classList.toggle("wish", !!this._config.wish_mode), $("title").textContent = this._config.title || this.t("pantry"), $("binlabel").textContent = this.t("bin"), $("help").querySelector("span").textContent = this.t("how_to");
+      for (let [id, key2] of Object.entries({ bin: "bin", help: "how_to", add: "add_item", scan: "scan_title", home: "stock_map", cart: "cart" }))
+        $(id).title = this.t(key2), $(id).setAttribute("aria-label", this.t(key2));
       if (this._missing) {
         $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
         return;
@@ -3843,43 +5461,39 @@
           this._redrawAfterDrag = !0;
           return;
         }
-        this._redrawAfterDrag = !1, this.shadowRoot.getElementById("scan").hidden = !this._state.can_scan, drawPantry(this);
+        this._redrawAfterDrag = !1, this._cancelScan && !this._state.can_scan && this.shadowRoot.getElementById("f-loc") && this.closeSheet(), this.shadowRoot.getElementById("scan").hidden = !this._state.can_scan && !configuredCamera(this._config), drawPantry(this);
       }
     }
     _locations() {
-      let st = this._state || {}, known = (st.locations || []).map((l2) => ({ ...l2 }));
-      for (let it of st.pantry || [])
-        it.location && !known.some((l2) => l2.name === it.location) && known.push({ name: it.location, compartments: [] });
-      (!known.length || !st.locations?.length && st.pantry?.some((i) => !i.location)) && known.push({ name: "", compartments: [] });
-      let wanted = [...this._config.locations || [], ...this._config.location ? [this._config.location] : []];
-      return wanted.length ? known.filter((l2) => wanted.includes(l2.name)) : known;
+      let st = this._state || {}, known = allPlaces(st), wanted = [...this._config.locations || [], ...this._config.location ? [this._config.location] : []];
+      return wanted.length ? known.filter((l3) => wanted.includes(l3.name)) : known;
     }
     _img(src) {
       return src.startsWith("media:") ? signedPath(this._hass, src.slice(6), () => this._draw()) : src;
     }
     sheet(html, onReady) {
-      this._origin = this.shadowRoot.activeElement, super.sheet(html, onReady);
+      this._cancelScan && this.closeSheet(), this._origin = this.shadowRoot.activeElement, super.sheet(html, onReady);
       let panel = this.shadowRoot.querySelector(".sheet-in");
       panel.setAttribute("aria-modal", "true"), panel.setAttribute("aria-label", panel.querySelector("h3")?.textContent || this.t("pantry")), this.shadowRoot.querySelectorAll(".head,.filters,.body,.dock").forEach((el) => {
         el.inert = !0;
       }), panel.querySelector(".sheet-x").focus({ preventScroll: !0 });
     }
     closeSheet() {
-      super.closeSheet(), this.shadowRoot.querySelectorAll(".head,.filters,.body,.dock").forEach((el) => {
+      this._cancelScan?.(), this._cancelScan = null, super.closeSheet(), this.shadowRoot.querySelectorAll(".head,.filters,.body,.dock").forEach((el) => {
         el.inert = !1;
       });
       let uid = this._origin?.dataset?.uid;
       (uid ? [...this.shadowRoot.querySelectorAll(".it")].find((el) => el.dataset.uid === uid) : this._origin)?.focus({ preventScroll: !0 }), this._origin = null;
     }
     // Serialise writes for one item. A rejected edit keeps the form and all input open.
-    async _write(key, el, action) {
-      if (!this._busy.has(key)) {
-        this._busy.add(key), el.classList.add("busy"), el.setAttribute("aria-busy", "true");
+    async _write(key2, el, action) {
+      if (!this._busy.has(key2)) {
+        this._busy.add(key2), el.classList.add("busy"), el.setAttribute("aria-busy", "true");
         try {
           await action(), el.isConnected && el.classList.contains("sheet-in") && this.closeSheet();
         } catch {
         } finally {
-          this._busy.delete(key), el.classList.remove("busy"), el.removeAttribute("aria-busy");
+          this._busy.delete(key2), el.classList.remove("busy"), el.removeAttribute("aria-busy");
         }
       }
     }
@@ -3902,7 +5516,9 @@
         );
         return;
       }
-      let scope = this._scope, result = await this.run(this._hub.call("pantry/reorder", { uid: item.uid, ...consume ? { consume: !0 } : {} }));
+      let scope = this._scope;
+      if (!await this.confirmExtra(item, consume ? item.uid : null) || scope !== this._scope) return;
+      let result = await this.run(this._hub.call("pantry/reorder", { uid: item.uid, ...consume ? { consume: !0 } : {} }));
       if (scope !== this._scope) return;
       let message = this.t("added", { name: item.name });
       result.undo_token ? this._undo(message, "pantry/undo_reorder", { token: result.undo_token }) : this.toast(message);
@@ -3932,19 +5548,19 @@
         );
       });
     }
-    _placeFields(selLoc, selComp) {
+    _placeFields(selLoc, selComp, empty = "\u2013") {
       let locations = [...this._state?.locations || []];
-      selLoc && !locations.some((l2) => l2.name === selLoc) && locations.push({ name: selLoc, compartments: [] });
-      let comps = [...(locations.find((l2) => l2.name === selLoc) || locations[0])?.compartments || []];
+      selLoc && !locations.some((l3) => l3.name === selLoc) && locations.push({ name: selLoc, compartments: [] });
+      let comps = [...(locations.find((l3) => l3.name === selLoc) || locations[0])?.compartments || []];
       return selComp && !comps.includes(selComp) && comps.push(selComp), `<div class="two">
-      <label class="field">${esc(this.t("place"))}<select id="f-loc">${locations.map((l2) => `<option${l2.name === selLoc ? " selected" : ""}>${esc(l2.name)}</option>`).join("")}</select></label>
-      <label class="field">${esc(this.t("compartment"))}<select id="f-comp"><option value="">\u2013</option>${comps.map((c2) => `<option${c2 === selComp ? " selected" : ""}>${esc(c2)}</option>`).join("")}</select></label></div>`;
+      <label class="field">${esc(this.t("place"))}<select id="f-loc">${locations.map((l3) => `<option${l3.name === selLoc ? " selected" : ""}>${esc(l3.name)}</option>`).join("")}</select></label>
+      <label class="field">${esc(this.t("compartment"))}<select id="f-comp"><option value="">${esc(empty)}</option>${comps.map((c2) => `<option${c2 === selComp ? " selected" : ""}>${esc(c2)}</option>`).join("")}</select></label></div>`;
     }
-    _wirePlace(root) {
+    _wirePlace(root, empty = "\u2013") {
       let loc = root.querySelector("#f-loc"), comp = root.querySelector("#f-comp");
       return loc.addEventListener("change", () => {
-        let l2 = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
-        comp.innerHTML = `<option value="">\u2013</option>${l2.compartments.map((c2) => `<option>${esc(c2)}</option>`).join("")}`;
+        let l3 = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
+        comp.innerHTML = `<option value="">${esc(empty)}</option>${l3.compartments.map((c2) => `<option>${esc(c2)}</option>`).join("")}`;
       }), () => ({ location: loc.value || null, compartment: comp.value || null });
     }
     _dateField(day = "") {
@@ -3967,26 +5583,26 @@
         <button class="btn" id="d-order">${esc(this.t(this._config.wish_mode ? "wish_send" : "reorder"))}</button>
         <button class="btn danger" id="d-del">${esc(this.t("remove"))}</button></div>`, (root) => {
         let place = this._wirePlace(root), sync = () => {
-          root.querySelector("#d-qty").textContent = qty, root.querySelectorAll("[data-s]").forEach((b) => {
-            b.classList.toggle("on", b.dataset.s === st), b.setAttribute("aria-pressed", b.dataset.s === st);
+          root.querySelector("#d-qty").textContent = qty, root.querySelectorAll("[data-s]").forEach((b2) => {
+            b2.classList.toggle("on", b2.dataset.s === st), b2.setAttribute("aria-pressed", b2.dataset.s === st);
           });
         };
-        sync(), root.addEventListener("click", (e2) => {
-          let q = e2.target.closest("[data-q]"), s = e2.target.closest("[data-s]");
-          if (q && (qty = Math.min(999, Math.max(0, qty + Number(q.dataset.q))), qty === 0 ? st = "empty" : (st === "empty" || st === "ordered" && q.dataset.q === "1") && (st = "ok"), sync()), s && (st = s.dataset.s, st === "empty" ? qty = 0 : !qty && st !== "ordered" && (qty = 1), sync()), e2.target.closest("#d-save, #d-del, #d-order")) {
+        sync(), root.addEventListener("click", (e3) => {
+          let q = e3.target.closest("[data-q]"), s = e3.target.closest("[data-s]");
+          if (q && (qty = Math.min(999, Math.max(0, qty + Number(q.dataset.q))), qty === 0 ? st = "empty" : (st === "empty" || st === "ordered" && q.dataset.q === "1") && (st = "ok"), sync()), s && (st = s.dataset.s, st === "empty" ? qty = 0 : !qty && st !== "ordered" && (qty = 1), sync()), e3.target.closest("#d-save, #d-del, #d-order")) {
             let latest = this._state?.pantry?.find((x) => x.uid === uid);
             if (!latest || ["qty", "status", "compartment", "location", "best_before", "product_id", "name"].some((k) => latest[k] !== item[k])) {
               this.toast(this.t("pantry_changed"), { error: !0 });
               return;
             }
           }
-          if (e2.target.closest("#d-save")) {
+          if (e3.target.closest("#d-save")) {
             let field = root.querySelector("#f-date");
             if (!field.reportValidity()) return;
             let values = { uid, qty, status: st, best_before: field.value || null, ...place() };
             this._write(uid, root, () => this.run(this._hub.call("pantry/update", values)));
           }
-          e2.target.closest("#d-order") && this._write(uid, root, () => this._order(item)), e2.target.closest("#d-del") && this._write(uid, root, () => this._remove(item));
+          e3.target.closest("#d-order") && this._write(uid, root, () => this._order(item)), e3.target.closest("#d-del") && this._write(uid, root, () => this._remove(item));
         });
       });
     }
@@ -4004,11 +5620,11 @@
           sugg.innerHTML = "", !(term.length < 3) && (timer = setTimeout(async () => {
             if (!root.isConnected) return;
             let hits = await this._hub.search(term, 6).catch(() => []);
-            !root.isConnected || input.value.trim() !== term || picked || (products2 = hits, sugg.innerHTML = products2.map((p2, i) => `<button data-p="${i}">${p2.image ? `<img src="${esc(p2.image)}" alt="">` : "\u{1F6CD}\uFE0F"}<span>${esc(p2.name)}<small>${esc(p2.unit || "")} ${esc(this.money(p2.price))}</small></span></button>`).join(""));
+            !root.isConnected || input.value.trim() !== term || picked || (products2 = hits, sugg.innerHTML = products2.map((p3, i) => `<button data-p="${i}">${p3.image ? `<img src="${esc(p3.image)}" alt="">` : "\u{1F6CD}\uFE0F"}<span>${esc(p3.name)}<small>${esc(p3.unit || "")} ${esc(this.money(p3.price))}</small></span></button>`).join(""));
           }, 450));
-        }), root.addEventListener("click", (e2) => {
-          let p2 = e2.target.closest("[data-p]"), q = e2.target.closest("[data-q]");
-          if (p2 && (picked = products2[+p2.dataset.p], input.value = picked.name, sugg.innerHTML = ""), q && (qty = Math.min(999, Math.max(1, qty + Number(q.dataset.q))), root.querySelector("#a-qty").textContent = qty), e2.target.closest("#a-save")) {
+        }), root.addEventListener("click", (e3) => {
+          let p3 = e3.target.closest("[data-p]"), q = e3.target.closest("[data-q]");
+          if (p3 && (picked = products2[+p3.dataset.p], input.value = picked.name, sugg.innerHTML = ""), q && (qty = Math.min(999, Math.max(1, qty + Number(q.dataset.q))), root.querySelector("#a-qty").textContent = qty), e3.target.closest("#a-save")) {
             let name = input.value.trim();
             if (!name && !picked) {
               input.focus();
@@ -4019,49 +5635,8 @@
             let values = picked ? { name: picked.name, product_id: picked.id, image: picked.image } : { name };
             this._write("add", root, () => this.run(this._hub.call("pantry/add", { ...values, qty, best_before: date.value || null, ...place() })));
           }
-        }), input.addEventListener("keydown", (e2) => {
-          e2.key === "Enter" && !e2.isComposing && root.querySelector("#a-save").click();
-        });
-      });
-    }
-    _scanSheet() {
-      let loc = this._room || this._locations()[0]?.name || "";
-      this.sheet(`<h3>\u{1F4F7} ${esc(this.t("scan_title"))}</h3><p class="muted">${esc(this.t("scan_hint"))}</p>
-      ${this._placeFields(loc, "")}
-      <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t("scan_replace"))}</label>
-      <div class="row"><label class="btn primary">\u{1F4F7} ${esc(this.t("photo"))}<input type="file" id="s-file" accept="image/*" capture="environment" hidden></label></div>`, (root) => {
-        let place = this._wirePlace(root);
-        root.querySelector("#s-file").addEventListener("change", async (e2) => {
-          let file = e2.target.files && e2.target.files[0];
-          if (!file) return;
-          let scope = this._scope, where = place(), replace = root.querySelector("#s-replace").checked;
-          this.closeSheet(), this.toast(this.t("scanning"));
-          try {
-            let body = await shrinkPhoto(file);
-            if (scope !== this._scope) return;
-            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body });
-            if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
-            let photo = await resp.json();
-            if (scope !== this._scope) return;
-            let result = await this._hass.callWS({
-              type: "call_service",
-              domain: "picnic_market",
-              service: "pantry_scan",
-              return_response: !0,
-              service_data: {
-                ...this._config.entry_id ? { config_entry_id: this._config.entry_id } : {},
-                photo: { media_content_id: photo.media_content_id, media_content_type: photo.media_content_type },
-                replace,
-                ...where.location ? { location: where.location } : {},
-                ...where.compartment ? { compartment: where.compartment } : {}
-              }
-            });
-            if (scope !== this._scope) return;
-            this.toast(this.t("scan_done", { n: (result?.response?.found || []).length }));
-          } catch (err) {
-            if (scope !== this._scope) return;
-            this.toast(this.t("failed", { error: err?.message || err }), { error: !0 });
-          }
+        }), input.addEventListener("keydown", (e3) => {
+          e3.key === "Enter" && !e3.isComposing && root.querySelector("#a-save").click();
         });
       });
     }
@@ -4069,7 +5644,17 @@
 
   // frontend/src/search-card.js
   var CSS2 = `
-  .box { min-height:320px; }
+  .box { min-height:320px; container-type:inline-size; }
+  .cart-name { overflow-wrap:anywhere; }
+  .cart-list { clear:both; }
+  @container (max-width:440px) {
+    .sheet-in { padding-inline:12px; }
+    .cart-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:5px 8px; }
+    .cart-row img, .cart-row .cart-ph { grid-row:1 / 3; }
+    .cart-name { grid-column:2 / -1; }
+    .cart-price { justify-self:end; }
+    .stepper { gap:3px; }
+  }
   .tabs { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
   .tab { border:none; border-radius:999px; padding:7px 14px; cursor:pointer; background:rgba(0,0,0,.07); font-weight:600; }
   .tab.on { background:var(--primary-color,#03a9f4); color:#fff; }
@@ -4094,7 +5679,7 @@
       return { columns: "full", rows: "auto", min_rows: 4 };
     }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS2}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS2}${STOCK_CSS}</style>
       <ha-card><div class="box" id="box">
         <div class="head"><span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form></div>
@@ -4105,26 +5690,26 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._tab = null, this._results = null, $("form").addEventListener("submit", (e2) => {
-        e2.preventDefault(), this._search($("q").value.trim()), $("q").blur();
+      this._box = $("box"), setupStock(this, (el) => this._list()[+el.dataset.i]), this.addEventListener("keydown", (event) => {
+        event.key === "Escape" && !$("sheet").hidden && (event.stopPropagation(), this.closeSheet());
+      }), this._tab = null, this._results = null, $("form").addEventListener("submit", (e3) => {
+        e3.preventDefault(), this._search($("q").value.trim()), $("q").blur();
       }), $("q").addEventListener("search", () => {
         $("q").value || (this._results = null, this._term = "", this._draw());
-      }), $("cart").addEventListener("click", () => this.showCart()), $("tabs").addEventListener("click", (e2) => {
-        let b = e2.target.closest("[data-tab]");
-        b && (this._tab = b.dataset.tab, this._draw());
-      }), $("body").addEventListener("click", (e2) => {
-        let x = e2.target.closest("[data-hide]");
-        x && (e2.stopPropagation(), this._hide(this._list()[+x.dataset.hide]));
+      }), $("cart").addEventListener("click", () => this.showCart()), $("tabs").addEventListener("click", (e3) => {
+        let b2 = e3.target.closest("[data-tab]");
+        b2 && (this._tab = b2.dataset.tab, this._draw());
+      }), $("body").addEventListener("click", (e3) => {
+        let x = e3.target.closest("[data-hide]");
+        x && (e3.stopPropagation(), this._hide(this._list()[+x.dataset.hide]));
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => this._list()[+el.dataset.i],
-        visual: (p2) => ({ image: p2.image }),
+        visual: (p3) => ({ image: p3.image }),
         targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
-        onTap: (p2, el) => {
-          flyTo(this._box, el, $("cart"), p2.image), this.addToCart(p2, el).catch(() => {
-          });
-        },
-        onDrop: (p2, el) => this.addToCart(p2, el).catch(() => {
+        onTap: (p3, el) => this.addToCart(p3, el, () => flyTo(this._box, el, $("cart"), p3.image)).catch(() => {
+        }),
+        onDrop: (p3, el) => this.addToCart(p3, el).catch(() => {
         })
       });
     }
@@ -4139,10 +5724,10 @@
     }
     _stateChanged(prev, state) {
       let cart = state.cart || {};
-      if (this.shadowRoot.querySelectorAll(".n").forEach((e2) => {
-        e2.textContent = cart.count ?? "\u2013";
-      }), this.shadowRoot.querySelectorAll(".sum").forEach((e2) => {
-        e2.textContent = this.money(cart.total);
+      if (this.shadowRoot.querySelectorAll(".n").forEach((e3) => {
+        e3.textContent = cart.count ?? "\u2013";
+      }), this.shadowRoot.querySelectorAll(".sum").forEach((e3) => {
+        e3.textContent = this.money(cart.total);
       }), prev && prev.cart?.count !== cart.count) {
         let c2 = this.shadowRoot.getElementById("cart");
         c2.classList.remove("bounce"), c2.offsetWidth, c2.classList.add("bounce");
@@ -4167,11 +5752,11 @@
       }
       this._term === term && this._draw();
     }
-    async _hide(p2) {
-      if (!p2) return;
-      let id = p2.id;
+    async _hide(p3) {
+      if (!p3) return;
+      let id = p3.id;
       await this.run(this._hub.call("exclude", { product_id: id, excluded: !0 })).catch(() => {
-      }), this.toast(this.t("hidden", { name: p2.name }), {
+      }), this.toast(this.t("hidden", { name: p3.name }), {
         action: () => this._hub.call("exclude", { product_id: id, excluded: !1 }),
         actionLabel: this.t("undo")
       });
@@ -4188,9 +5773,9 @@
       else if (!list.length) html = `<div class="empty">${esc(this.t(this._tab === "offers" ? "no_offers" : this._tab === "staples" ? "no_staples" : "shelf_empty"))}</div>`;
       else {
         let removable = this._tab !== "search", staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
-        html = `<div class="grid">${list.map((p2, i) => tileHtml({ p: p2, i, list: this._tab, money: money2, removable, staple: staples.has(p2.id), hideLabel: this.t("hide") })).join("")}</div>`;
+        html = `<div class="grid">${list.map((p3, i) => tileHtml({ p: p3, i, list: this._tab, money: money2, stock: stockBadge(this, p3), removable, staple: staples.has(p3.id), hideLabel: this.t("hide") })).join("")}</div>`;
       }
-      this._tab === "offers" && st.offers_failed && (html = `<div class="notice" role="status">${esc(this.t("personal_offers_stale"))}</div>${html}`), $("body").innerHTML = html;
+      this._tab === "offers" && st.offers_failed && (html = `<div class="notice" role="status">${esc(this.t("personal_offers_stale"))}</div>${html}`), this._tab === "search" && this._term && (html = homeSearch(this, this._term) + html), $("body").innerHTML = html;
     }
   };
 

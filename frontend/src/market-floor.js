@@ -85,7 +85,12 @@ export const FLOOR_CSS = `
   .dept.kiosk .emo { flex:0 1 35%; max-width:34px; height:76%; }
   .dept:focus-visible, .checkout:focus-visible, .routebtn:focus-visible, .viewbtn:focus-visible, .turn:focus-visible {
     outline:3px solid #1672c4; outline-offset:1px; z-index:6; }
-  @media (hover:hover) { .floor .dept:hover { transform:translateY(-3px); } }
+  /* Lifting the hit box makes a stationary pointer leave and re-enter its
+     lower edge repeatedly, e.g. after the checkout dialog closes. */
+  @media (hover:hover) {
+    .floor .dept .emo { pointer-events:none; transition:translate .16s ease; }
+    .floor .dept:hover .emo { translate:0 -3px; }
+  }
   .dept:active, .dept.go { transform:translateY(2px); }
   .plan.intro .dept, .plan.intro .checkout { animation:rise .35s ease-out backwards; animation-delay:calc(var(--i) * 15ms); }
   @keyframes rise { from { opacity:0; transform:translateY(-5px); } }

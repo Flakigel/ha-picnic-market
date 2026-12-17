@@ -32,7 +32,10 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
 - 📦 **Ganzes Sortiment** – Der Markt lädt Abteilungen im Hintergrund, speichert sie auf dem Gerät und aktualisiert sie nachts. Bei einem Ausfall bleiben vorhandene Preise mit einem Hinweis sichtbar. Schlägt das erste Laden fehl, öffne die Abteilung nach fünf Minuten erneut.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
-- 🧊 **Vorratskarte** – Kühlschrank mit beleuchteten Glasböden, Tür und Gemüsefach, dazu Gefrierschrank und Vorratsschrank. Tippe auf einen Artikel, um Menge, Status, Fach oder Mindesthaltbarkeitsdatum zu ändern.
+- 🏠 **Vorrat beim Einkaufen** – Tippe im Markt auf **Vorrat**. Du kannst alle Orte in 3D durchsehen und nach Artikel, Ort oder Fach suchen. In den Produktregalen, der Suche und dem Warenkorb zeigt „3 zu Hause“ die erfasste Menge an. Tippe auf die Menge für die Aufteilung nach Fach und Mindesthaltbarkeitsdatum. Vom Regal und der Suche aus öffnet ein Tipp auf das Fach den passenden Schrank und hebt den Artikel hervor. Beim Nachsehen bleibt alles unverändert.
+- 🛒 **Vorrat → Einkaufsliste** – Suche einen Artikel aus dem Vorrat, dem Warenkorb oder den Grundnahrungsmitteln und lege einen Mindestbestand für den Haushalt fest. Die Liste zieht die Mengen aller Lagerorte und im Warenkorb ab. Bei 8 gewünschten Packungen, 6 zu Hause und 1 im Wagen fehlt noch 1. Tippe auf die gelbe Taste, um die Fehlmenge in den Wagen zu legen (höchstens 50 pro Schritt). Bei unklarer Zuordnung oder unbekanntem Warenkorb prüfst du den Artikel selbst. Ist das Ziel bereits erreicht, fragt der Markt vor dem Hinzufügen nach. Für eure Artikel ist kein Mindestbestand voreingestellt. Knapp oder leer gemeldete Artikel ohne Mindestbestand bleiben separat sichtbar. Die Liste löst keine Bestellung aus.
+- **So wird gezählt** – Gleiche Picnic-Artikelnummern werden über alle Orte und Chargen addiert. Leere Einträge zählen null, der Warenkorb zählt separat. „≈“ markiert einen reinen Namensvergleich. Prüfe dann Sorte und Packungsgröße. Ohne passenden Eintrag bleibt die Menge offen. Ist dieselbe Artikelnummer an anderer Stelle ausreichend vorhanden oder bereits bestellt, entfällt der zusätzliche Einkaufsstopp. Die Warnung am einzelnen Fach bleibt sichtbar.
+- 🧊 **Vorratskarte** – Kühlschrank mit beleuchteten Glasböden, Tür und Gemüsefach, dazu ein zweiter Kühlschrank, Gefrierschrank, Vorratsschrank, offene Regale, Gewürze und Obst. Der Würfel öffnet die Ortsauswahl der Karte und beachtet die Einstellung `locations`. Tippe auf einen Artikel, um Menge, Status, Fach oder Mindesthaltbarkeitsdatum zu ändern.
 - 📷 **Foto-Inventur** – Wähle den Ort und möglichst das genaue Fach. Die eingestellte KI kann Produkte übersehen. Lass das Leermarkieren bei Teilaufnahmen ausgeschaltet. Bei leeren, ungültigen oder mehrdeutigen Ergebnissen bleibt der Bestand unverändert.
 - ★ **Stammartikel** aus euren Lieferungen und Käufen – oder von Hand angeheftet.
 - % **Passende Angebote** – z. B. jeden Samstagmorgen per Automation prüfen und aufs Handy schicken.
@@ -80,6 +83,22 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 - **Wunschmodus** (`wish_mode: true`) leitet Nachbestellungen auf die Wunschliste um. Bestand und Wagen bleiben bei dieser Aktion unverändert.
 - **MHD prüfen** zeigt Artikel ab drei Tagen vor dem eingetragenen Datum in Gelb und nach dem Datum in Rot. Unterschiedliche Daten desselben Produkts werden getrennt geführt. Das Datum löst keine Bestellung aus.
 - **Knapp oder leer** und **MHD prüfen** beziehen sich auf den gewählten Ort. Tippe erneut auf den Filter, um wieder alle Artikel zu sehen.
+
+### Foto-Inventur
+
+```yaml
+type: custom:picnic-pantry-card
+camera_entity: camera.kuehlschrank   # optional, eigene Kamera auswählen
+animations: true                     # false schaltet die Türanimation ab
+```
+
+Tippe auf das Kamerasymbol für die Bildauswahl oder direkt auf ein Fach für dessen Inventur. Ein einzelnes Kamerabild lässt sich auch ohne KI ansehen. Alternativ ein Foto aufnehmen oder aus der Galerie wählen. Belichtungs- und Schärfehinweise entstehen auf dem Gerät. Kontrolliere das Bild, den Ort und das Fach. **Alle Fächer** gleicht mit dem gesamten gewählten Ort ab.
+
+Erst **Foto analysieren** speichert eine JPEG-Kopie im lokalen Medienverzeichnis von Home Assistant und übergibt sie der eingestellten bildfähigen KI. Der Anbieter kann extern sein. Auch verworfene Analysen hinterlassen die Kopie. Beim nächsten Upload werden Scans entfernt, die älter als 14 Tage sind.
+
+Prüfe die absoluten Mengen und wähle unsichere Vorschläge ab. Bestätige innerhalb von fünf Minuten. Bei zwischenzeitlichen Änderungen im gewählten Bereich ist ein neuer Scan nötig. Das Leermarkieren ist standardmäßig aus und nur bei einem bestimmten Fach verfügbar. Dabei wird die gesamte Liste einschließlich der als leer zu markierenden Artikel bestätigt. Diese Option bei Teilaufnahmen ausgeschaltet lassen. Der bestehende Dienst `picnic_market.pantry_scan` schreibt weiterhin direkt.
+
+Optional kann ein [Türkontakt ein Einzelbild speichern](docs/kamera-automation.md). Das Bild wird dabei weder analysiert noch für eine Bestandsänderung verwendet. Die [Hinweise zu Kamera, OLED und Status-LED](docs/kamera-hardware.md) beschreiben den Einbau und die Einrichtung. Die Vorlagen werden separat eingerichtet.
 
 ### Vorhandenen Vorrat übernehmen
 

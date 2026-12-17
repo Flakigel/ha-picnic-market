@@ -329,16 +329,36 @@ def parse_category(data: Any, country: str = "de") -> list[dict[str, Any]]:
     return [group for group in groups if group["products"]]
 
 
-def cart_summary(cart: Any, country: str = "de") -> dict[str, Any]:
-    """Compact view of a Picnic cart (``Cart`` model or raw dict)."""
-    plain = to_plain(cart) or {}
+def is_product_id(value: Any) -> bool:
+    """Only real Picnic selling-unit IDs can identify a target or confirm a cart line."""
+    return isinstance(value, str) and value.isascii() and RE_PRODUCT_ID.fullmatch(value) is not None
+
+
+def cart_summary(cart: Any, country: str = "de", *, require_complete: bool = False) -> dict[str, Any]:
+    """Compact cart view. Quantity-sensitive writes must verify an explicit total."""
+    raw = getattr(cart, "raw", None)
+    plain = to_plain(raw if require_complete and isinstance(raw, dict) else cart) or {}
+    if require_complete and (not isinstance(plain, dict) or not isinstance(plain.get("items"), list)):
+        raise ValueError("Missing cart lines")
     lines = []
     for line in plain.get("items", []) or []:
+        if require_complete and (not isinstance(line.get("items"), list) or not line["items"]):
+            raise ValueError("Missing products in cart line")
         for article in line.get("items", []) or []:
+            if require_complete and not is_product_id(article.get("id")):
+                raise ValueError("Unknown cart product")
             count = 1
+            seen_quantity = False
             for deco in article.get("decorators", []) or []:
-                if isinstance(deco, dict) and deco.get("type") == "QUANTITY" and deco.get("quantity"):
-                    count = int(deco["quantity"])
+                if isinstance(deco, dict) and deco.get("type") == "QUANTITY":
+                    quantity = deco.get("quantity")
+                    if require_complete and (
+                        seen_quantity or isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0
+                    ):
+                        raise ValueError("Invalid cart quantity")
+                    seen_quantity = True
+                    if quantity:
+                        count = int(quantity)
             images = [i for i in article.get("image_ids", []) or [] if isinstance(i, str)]
             lines.append(
                 {
@@ -350,6 +370,10 @@ def cart_summary(cart: Any, country: str = "de") -> dict[str, Any]:
                     "image": image_url(images[0], country) if images else None,
                 }
             )
+    if require_complete:
+        count = plain.get("total_count")
+        if isinstance(count, bool) or not isinstance(count, int) or count != sum(line["count"] for line in lines):
+            raise ValueError("Missing or inconsistent cart total")
     total = plain.get("total_price")
     return {
         "count": plain.get("total_count") if plain.get("total_count") is not None else sum(x["count"] for x in lines),

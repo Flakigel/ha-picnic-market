@@ -64,4 +64,8 @@ fi
 "$CHROME" --version
 node tests/frontend/visual.mjs
 node tests/frontend/pantry.mjs
+node tests/frontend/stock-index.mjs
+node tests/frontend/stock-room.mjs
+node tests/frontend/restock-model.mjs
+node tests/frontend/restock.mjs
 node tests/frontend/e2e.mjs

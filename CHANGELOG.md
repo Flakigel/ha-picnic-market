@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.12.0
+
+- Add optional household stock minimums and a shopping list with explicit
+  confirmation for extras. Recheck shortages against the current cart before
+  adding them. Keep uncertain matches and manual low-stock reports separate.
+
+- Show live home quantities on shelves, in search and in the cart. Open the
+  location breakdown and jump to a highlighted item from a product tile.
+  Group shopping stops by Picnic ID, respecting spares and pending orders.
+- Search all storage locations from the market. The 3D picker includes a second
+  fridge, pantry shelves, a spice rack and fruit. The editable pantry picker
+  respects the locations selected for its card.
+
+- The pantry opens with a short door animation, lit cabinets, glass shelves, drawers
+  and a wooden cupboard. Viewport-height cards leave room for the mobile dashboard.
+- Choose a phone, gallery or an optional Home Assistant camera. Review the frame
+  before sending it for recognition. Confirm the selected quantities once within
+  five minutes. Replacement lists the items that would be marked empty.
+- Discard stale suggestions if the shelf changed. Reject unsupported media storage
+  and hide recognition when the selected AI cannot process attachments.
+- The optional door blueprint saves a single local picture. Separate examples cover
+  an ESP32-S3 camera and a short OLED and WS2812 status indication. No firmware or
+  automation is installed automatically. The direct pantry_scan service is unchanged.
+
 ## 0.11.0
 
 - Enter through sliding doors and browse three illustrated aisles. Swipe or use the arrows.

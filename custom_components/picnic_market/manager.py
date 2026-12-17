@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 import json
 import logging
 import re
+import secrets
 import time
 from typing import Any
+import unicodedata
 import uuid
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import ATTR_SUPPORTED_FEATURES, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -45,12 +49,18 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
-from .parsing import cart_summary, debug_tiles, is_medicine, parse_products, short_name, similar
+from .http import is_uploaded_photo
+from .parsing import cart_summary, debug_tiles, is_medicine, is_product_id, parse_products, short_name, similar
 
 _LOGGER = logging.getLogger(__name__)
 
 CART_DATA = "cart_data"  # key used by the official Picnic coordinator
 SWIPE_UNDO_SECONDS = 30
+SCAN_REVIEW_SECONDS = 300
+MAX_SCAN_REVIEWS = 16
+# AITaskEntityFeature.GENERATE_DATA | SUPPORT_ATTACHMENTS. Importing the
+# optional ai_task integration here would also require its conversation stack.
+PHOTO_FEATURES = 1 | 2
 PANTRY_FIELDS = (
     "name",
     "product_id",
@@ -77,6 +87,35 @@ def parse_locations(text: str | None) -> list[dict[str, Any]]:
     return locations
 
 
+def _stock_name(name: str) -> str:
+    """Match the cards' NFC and whitespace handling, retaining display case."""
+    return " ".join(unicodedata.normalize("NFC", name).replace("\ufeff", " ").split())
+
+
+def _stock_conflict() -> ServiceValidationError:
+    return ServiceValidationError(translation_domain=DOMAIN, translation_key="stock_target_cart_conflict")
+
+
+@dataclass(frozen=True, slots=True)
+class _PhotoScan:
+    """Recognition and its original scope, without the photo or its URL."""
+
+    location: str
+    compartment: str | None
+    replace: bool
+    ai_entity: str
+    locations: list[dict[str, Any]]
+    before: list[dict[str, Any]]
+    found: list[dict[str, Any]]
+
+
+@dataclass(frozen=True, slots=True)
+class _ScanReview:
+    owner: str
+    expires: float
+    scan: _PhotoScan
+
+
 class PicnicMarket:
     """Everything the integration knows and does, for one Picnic account."""
 
@@ -87,8 +126,10 @@ class PicnicMarket:
         self.data: dict[str, Any] = {}
         self._lock = asyncio.Lock()
         self._cart_lock = asyncio.Lock()
+        self._pending_shortages: set[str] = set()
         self._pending_reorders: set[str] = set()
         self._pantry_undos: dict[str, dict[str, Any]] = {}
+        self._scan_reviews: dict[str, _ScanReview] = {}
         self._uncertain_swipes: dict[str, tuple[float, str, int]] = {}
         self._accepting_wishes: set[str] = set()
         self.last_search_raw: Any = None
@@ -109,6 +150,7 @@ class PicnicMarket:
             "pinned": stored.get("pinned", []),
             "purchases": stored.get("purchases", {}),
             "pantry": stored.get("pantry", []),
+            "stock_targets": stored.get("stock_targets", []),
             "wishes": stored.get("wishes", []),
             "recipes": stored.get("recipes", []),
         }
@@ -168,6 +210,7 @@ class PicnicMarket:
 
     async def async_flush(self) -> None:
         self.catalog.async_stop()
+        self._scan_reviews.clear()
         await self._store.async_save(self.data)
 
     async def _run(self, func: Callable[..., Any], *args: Any) -> Any:
@@ -317,15 +360,24 @@ class PicnicMarket:
             if wish_uid is not None:
                 # Picnic accepted the write. Even if refresh fails, don't reopen the wish.
                 self.data["wishes"] = [w for w in self.data["wishes"] if w["uid"] != wish_uid]
-            purchase = self._remember_purchase(product, count, remember_as, image)
-            for item in self.data["pantry"]:
-                if item.get("product_id") == product["id"] and item.get("status") in ("low", PANTRY_STATUS_EMPTY):
-                    item["status"] = PANTRY_STATUS_ORDERED
-            self.async_changed()
+            purchase = self._record_addition(product, count, remember_as, image)
             await self._after_cart_change(new_cart)
             cart = self.cart()
             line = next((x for x in cart["lines"] if x["id"] == product["id"]), None)
             return {"product_id": product["id"], "name": (line or {}).get("name") or purchase["name"], "cart": cart}
+
+    def _record_addition(
+        self, product: dict[str, Any], count: int, remember_as: str | None = None, image: str | None = None
+    ) -> dict[str, Any]:
+        purchase = self._remember_purchase(product, count, remember_as, image)
+        for item in self.data["pantry"]:
+            if item.get("product_id") == product["id"] and item.get("status") in (
+                PANTRY_STATUS_LOW,
+                PANTRY_STATUS_EMPTY,
+            ):
+                item["status"] = PANTRY_STATUS_ORDERED
+        self.async_changed()
+        return purchase
 
     def _remember_purchase(
         self, product: dict[str, Any], count: int, remember_as: str | None, image: str | None
@@ -558,6 +610,134 @@ class PicnicMarket:
                 self.data["offers_updated"] = dt_util.now().isoformat()
             self.async_changed()
         return {"checked": checked, "failed": len(failed), "count": len(found), "offers": found}
+
+    # ---------------------------------------------------------- stock targets
+    def set_stock_target(
+        self,
+        minimum: int,
+        *,
+        uid: str | None = None,
+        name: str | None = None,
+        product_id: str | None = None,
+        expected: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Set a household minimum without changing inventory or ordering anything.
+
+        Checking the old value and saving the change run in one event loop turn.
+        Only a uid may address an existing target. A name is never an update key.
+        """
+        for value in (minimum,) if expected is None else (minimum, expected):
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_PANTRY_QTY:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_stock_target")
+
+        targets = self.data["stock_targets"]
+        if uid is not None:
+            if name is not None or product_id is not None:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_stock_target")
+            current = next((t for t in targets if t["uid"] == uid), None)
+            if current is None or (expected is not None and current["minimum"] != expected):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="stock_target_conflict")
+            if current["minimum"] == minimum:
+                return current
+            if minimum == 0:
+                target = None
+                self.data["stock_targets"] = [t for t in targets if t is not current]
+            else:
+                target = {**current, "minimum": minimum}
+                self.data["stock_targets"] = [target if t is current else t for t in targets]
+        else:
+            if not minimum or not isinstance(name, str) or (product_id is not None and not is_product_id(product_id)):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_stock_target")
+            name = _stock_name(name)
+            if not name:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="name_missing")
+            # Different Picnic IDs can share a label. Without both IDs the
+            # exact normalised name is the only unambiguous duplicate check.
+            if expected not in (None, 0) or any(
+                t["product_id"] == product_id if t["product_id"] and product_id else t["name"].lower() == name.lower()
+                for t in targets
+            ):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="stock_target_conflict")
+            target = {"uid": uuid.uuid4().hex, "name": name, "product_id": product_id, "minimum": minimum}
+            self.data["stock_targets"] = [*targets, target]
+        self.async_changed()
+        return target
+
+    def _shortage(self, target: dict[str, Any], in_cart: int) -> int:
+        """Only exact product IDs can justify adding multiple units in one click."""
+        names = {target["name"].lower()}
+        unlinked: set[str] = set()
+        available = 0
+        for item in self.data["pantry"]:
+            pid = item.get("product_id")
+            if not is_product_id(pid):
+                unlinked.add(_stock_name(item["name"]).lower())
+                continue
+            if pid != target["product_id"]:
+                continue
+            names.add(_stock_name(item["name"]).lower())
+            self._check_pantry_not_busy(item["uid"])
+            if item.get("status") == PANTRY_STATUS_ORDERED and not in_cart:
+                raise _stock_conflict()
+            if item.get("status") != PANTRY_STATUS_EMPTY:
+                qty = item.get("qty", 1)
+                if isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
+                    raise _stock_conflict()
+                available += qty
+        if names & unlinked:
+            raise _stock_conflict()
+        return max(0, target["minimum"] - available - in_cart)
+
+    def _verified_cart_count(self, raw: Any, pid: str) -> int:
+        try:
+            lines = cart_summary(raw, self.country, require_complete=True)["lines"]
+        except (AttributeError, TypeError, ValueError, OverflowError) as err:
+            raise _stock_conflict() from err
+        return sum(line["count"] for line in lines if line["id"] == pid)
+
+    async def async_add_stock_shortage(self, uid: str, product_id: str | None, count: int) -> dict[str, Any]:
+        """Recheck a specific click against the live cart and the latest local stock."""
+        target = next((t for t in self.data["stock_targets"] if t["uid"] == uid), None)
+        if (
+            target is None
+            or not product_id
+            or target["product_id"] != product_id
+            or isinstance(count, bool)
+            or not isinstance(count, int)
+            or not 1 <= count <= 50
+            or uid in self._pending_shortages
+        ):
+            raise _stock_conflict()
+        # A capped 50-unit request could otherwise still match a second click.
+        self._pending_shortages.add(uid)
+        # A browser disconnect cannot stop a write already running in the executor.
+        task = self.hass.async_create_task(self._async_add_shortage(target, count))
+        return await asyncio.shield(task)
+
+    async def _async_add_shortage(self, target: dict[str, Any], count: int) -> dict[str, Any]:
+        product_id = target["product_id"]
+        try:
+            async with self._cart_lock:
+                client = self._client()
+                raw = await self._run(client.get_cart)
+                before = self._verified_cart_count(raw, product_id)
+                # The rule or a batch may have changed while waiting for Picnic.
+                if target not in self.data["stock_targets"] or min(50, self._shortage(target, before)) != count:
+                    await self._after_cart_change(raw, verified=True)
+                    raise _stock_conflict()
+                try:
+                    new_cart = await self._run(client.add_product, product_id, count)
+                    if self._verified_cart_count(new_cart, product_id) != before + count:
+                        raise _stock_conflict()
+                except HomeAssistantError as err:
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN, translation_key="pantry_reorder_unconfirmed"
+                    ) from err
+                await self._after_cart_change(new_cart, verified=True)
+                self._record_addition({"id": product_id, "name": target["name"]}, count)
+                return {"product_id": product_id, "name": target["name"], "cart": self.cart()}
+        finally:
+            self._pending_shortages.discard(target["uid"])
 
     # ----------------------------------------------------------------- pantry
     def _pantry_item(self, uid: str) -> dict[str, Any]:
@@ -875,7 +1055,59 @@ class PicnicMarket:
         replace: bool = False,
         media_content_type: str = "image/jpeg",
     ) -> dict[str, Any]:
-        """Let an AI task look at a photo and update the pantry for that place."""
+        """Keep the original single-call automation service."""
+        scan = await self._recognize_photo(media_content_id, location, compartment, replace, media_content_type)
+        return self._finish_scan(scan, apply=True)
+
+    async def async_scan_preview(
+        self,
+        owner: str,
+        media_content_id: str,
+        media_content_type: str,
+        location: str,
+        compartment: str | None = None,
+        replace: bool = False,
+    ) -> dict[str, Any]:
+        """Run recognition once. Only a short-lived, per-user receipt can commit it."""
+        if not owner or not is_uploaded_photo(media_content_id, media_content_type):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_photo")
+        if not location:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_place")
+        scan = await self._recognize_photo(media_content_id, location, compartment, replace, media_content_type)
+        preview = self._finish_scan(scan, apply=False)
+        now = time.monotonic()
+        self._scan_reviews = {k: v for k, v in self._scan_reviews.items() if v.expires > now}
+        if len(self._scan_reviews) >= MAX_SCAN_REVIEWS:
+            del self._scan_reviews[next(iter(self._scan_reviews))]
+        token = secrets.token_urlsafe(32)
+        self._scan_reviews[token] = _ScanReview(owner, now + SCAN_REVIEW_SECONDS, scan)
+        return {"token": token, **preview}
+
+    def pantry_scan_apply(self, owner: str, token: str, selected: list[int] | None = None) -> dict[str, Any]:
+        """Consume once and revalidate on the event loop, with no awaits before committing."""
+        review = self._scan_reviews.get(token)
+        if not review or review.owner != owner:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_expired")
+        del self._scan_reviews[token]
+        if time.monotonic() >= review.expires:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_expired")
+        return self._finish_scan(review.scan, apply=True, selected=selected)
+
+    def _scan_items(self, location: str, compartment: str | None) -> list[dict[str, Any]]:
+        return [
+            item
+            for item in self.data["pantry"]
+            if item.get("location") == location and (not compartment or item.get("compartment") == compartment)
+        ]
+
+    async def _recognize_photo(
+        self,
+        media_content_id: str,
+        location: str | None,
+        compartment: str | None,
+        replace: bool,
+        media_content_type: str,
+    ) -> _PhotoScan:
         ai_entity = self.options.get(CONF_AI_TASK_ENTITY)
         if not ai_entity:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="ai_task_missing")
@@ -884,17 +1116,10 @@ class PicnicMarket:
             location = locations[0]["name"]
         compartment = compartment or None
         places = [loc for loc in locations if loc["name"] == location]
-        if len(places) != 1 or (compartment and places[0]["compartments"].count(compartment) != 1):
+        if not location or len(places) != 1 or (compartment and places[0]["compartments"].count(compartment) != 1):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_place")
 
-        def at_place() -> list[dict[str, Any]]:
-            return [
-                item
-                for item in self.data["pantry"]
-                if item.get("location") == location and (not compartment or item.get("compartment") == compartment)
-            ]
-
-        before = [dict(item) for item in at_place()]
+        before = [dict(item) for item in self._scan_items(location, compartment)]
         place = " / ".join(x for x in (location, compartment) if x)
         known = [item["name"] for item in before]
         instructions = (
@@ -919,9 +1144,29 @@ class PicnicMarket:
             return_response=True,
         )
         found = _items_from_ai(response, scan=True)
-        current = at_place()
-        if current != before or self.locations != locations:
+        return _PhotoScan(location, compartment, replace, ai_entity, locations, before, found)
+
+    def _finish_scan(self, scan: _PhotoScan, *, apply: bool, selected: list[int] | None = None) -> dict[str, Any]:
+        """Preview and apply run the same conflict checks against the original snapshot."""
+        location, compartment, replace, found = scan.location, scan.compartment, scan.replace, scan.found
+        current = self._scan_items(location, compartment)
+        if (
+            current != scan.before
+            or self.locations != scan.locations
+            or self.options.get(CONF_AI_TASK_ENTITY) != scan.ai_entity
+        ):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_changed")
+
+        # Partial replacement would treat unchecked detections as missing stock.
+        if selected is not None:
+            if (
+                replace
+                or not selected
+                or any(type(i) is not int or not 0 <= i < len(found) for i in selected)
+                or len(set(selected)) != len(selected)
+            ):
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_selection")
+            found = [found[i] for i in selected]
 
         # Validate the entire result first. A late ambiguous row must not leave earlier edits behind.
         unmatched = {_scan_key(entry["name"]): entry for entry in found}
@@ -931,6 +1176,7 @@ class PicnicMarket:
         if len({_scan_key(item["name"]) for item in affected}) != len(affected):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_ambiguous")
         for item in affected:
+            self._check_pantry_not_busy(item["uid"])
             entry = unmatched.pop(_scan_key(item["name"]), None)
             qty = entry["qty"] if entry else 0
             # A photo gives a total, not a count for a particular dated batch.
@@ -938,7 +1184,6 @@ class PicnicMarket:
                 if qty != item.get("qty"):
                     raise ServiceValidationError(translation_domain=DOMAIN, translation_key="pantry_scan_batch")
                 continue
-            self._check_pantry_not_busy(item["uid"])
             if not entry:
                 if item.get("qty") == 0:
                     continue
@@ -950,6 +1195,9 @@ class PicnicMarket:
             if item.get("status") == PANTRY_STATUS_ORDERED and qty <= item.get("qty", 0):
                 status = PANTRY_STATUS_ORDERED
             updates.append((item, {"qty": qty, "status": status}))
+
+        if not apply:
+            return {"found": [dict(row) for row in found], "marked_empty": gone}
 
         additions = [
             self._new_pantry_item(
@@ -1095,6 +1343,19 @@ class PicnicMarket:
         return {"added": added, "failed": failed, "cart": self.cart()}
 
     # ---------------------------------------------------------------- snapshot
+    @property
+    def can_scan(self) -> bool:
+        """Only offer card uploads when HA can resolve and analyse the photo."""
+        entity_id = self.options.get(CONF_AI_TASK_ENTITY)
+        if not entity_id or not self.hass.config.media_dirs.get("local"):
+            return False
+        state = self.hass.states.get(entity_id)
+        # An available AI task reports "unknown" until its first use.
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return False
+        features = state.attributes.get(ATTR_SUPPORTED_FEATURES)
+        return isinstance(features, int) and features & PHOTO_FEATURES == PHOTO_FEATURES
+
     def snapshot(self) -> dict[str, Any]:
         """Everything a card needs, in one message."""
         return {
@@ -1104,11 +1365,12 @@ class PicnicMarket:
             "offers": self.data["offers"],
             "excluded": self.data["excluded"],
             "pantry": self.data["pantry"],
+            "stock_targets": self.data["stock_targets"],
             "locations": self.locations,
             "staples_updated": self.data["staples_updated"],
             "offers_updated": self.data["offers_updated"],
             "offers_failed": self.data["offers_failed"],
-            "can_scan": bool(self.options.get(CONF_AI_TASK_ENTITY)),
+            "can_scan": self.can_scan,
             "wishes": self.data["wishes"],
             "recipes": self.data["recipes"],
         }

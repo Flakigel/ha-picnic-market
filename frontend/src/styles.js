@@ -1,6 +1,32 @@
 // Styles shared by all cards. Colours follow the Home Assistant theme where it matters
 // (cards, text) and stay "supermarket-like" where the shop look is the point.
 export const BASE_CSS = `
+  .stock-line { display:flex; align-items:center; gap:9px; justify-content:space-between; padding:9px 0;
+    font-size:14px; line-height:1.35; border-bottom:1px solid #718a802e; text-align:left; overflow-wrap:anywhere; }
+  .stock-line strong, .stock-line span { display:block; }
+  .stock-line span { font-size:12px; font-weight:500; opacity:.87; }
+  .stock-line b { white-space:nowrap; padding:4px 7px; color:#16523e; background:#e2f5e8; border-radius:8px; }
+  .cart-stock { margin-top:5px; font-size:12px; font-weight:500; overflow-wrap:anywhere; white-space:normal; }
+  .cart-stock summary { cursor:pointer; padding:5px 7px; width:fit-content; color:#134734; background:#dbf3e6; border-radius:8px; font-weight:700; }
+  .cart-stock .stock-line { font-size:12px; flex-wrap:wrap; gap:4px; }
+  .cart-stock .stock-line span { font-size:11px; }
+  .cart-stock[open] { min-width:0; }
+  .cart-row:has(.cart-stock[open]) { flex-wrap:wrap; }
+  .cart-row:has(.cart-stock[open]) .cart-name { flex-basis:calc(100% - 60px); }
+  .cart-row:has(.cart-stock[open]) .stepper { margin-left:auto; }
+  /* Reserve the same shelf height with or without a stock button. */
+  .p:has([data-stock]) .img { height:70px; }
+  .p .stock-slot:not(:empty) { height:34px; display:flex; justify-content:center; align-items:center; }
+  .aisle .stock-slot { background:white; }
+  .p [data-stock] { pointer-events:auto; display:flex; cursor:pointer; padding:0 6px; justify-content:center; align-items:center;
+    border:1px solid #ffffffbe; border-radius:9px; color:white; background:#0b5b46; box-shadow:0 1px 5px #132f384a;
+    min-height:31px; line-height:1.1; font-size:11px; font-weight:750; gap:3px; touch-action:manipulation; }
+  .p [data-stock] svg { height:14px; width:14px; flex:none; }
+  .p [data-stock].low { background:#ffdf8b; color:#623900; }
+  .p [data-stock].empty { background:#a23325; }
+  .p [data-stock].ordered { background:#18578b; }
+  .p [data-stock]:focus-visible, .cart-stock summary:focus-visible { outline:3px solid #007bcd; }
+
   :host { display:block; }
   ha-card { display:block; overflow:hidden; }
   .box { position:relative; display:flex; flex-direction:column; overflow:hidden;
@@ -30,7 +56,7 @@ export const BASE_CSS = `
   .p .img { height:104px; background:var(--tile); border-radius:10px 10px 4px 4px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(0,0,0,.15); }
   .p .img img { max-width:92%; max-height:92%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
   .p .img .emo { font-size:44px; }
-  .p .name { font-size:12px; line-height:1.2; margin:5px 2px 3px; height:2.4em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .p .name { font-size:12px; line-height:1.2; margin:5px 2px 3px; height:2.4em; overflow-wrap:anywhere; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .p .tag { background:#fff; color:#111; border-radius:4px 4px 0 0; padding:3px 6px 4px; height:40px; box-sizing:border-box; display:flex; flex-direction:column;
     align-items:flex-start; border:1px solid rgba(0,0,0,.15); border-bottom:none; }
   .p .tag .z { display:flex; gap:5px; align-items:baseline; white-space:nowrap; }
@@ -114,7 +140,7 @@ let smallOk = true;
 export const noSmallPictures = () => { smallOk = false; };
 const small = (url) => (smallOk ? String(url).replace(/\/medium\.png$/, '/small.png') : url);
 
-export const tileHtml = ({ p, i, list, money, removable = false, staple = false, hideLabel = '', fav, favLabel = '' }) => {
+export const tileHtml = ({ p, i, list, money, stock = '', removable = false, staple = false, hideLabel = '', fav, favLabel = '' }) => {
   const promo = !!p.promo;
   const price = promo && p.promo_price != null
     ? `<span class="z"><b>${money(p.promo_price)}</b><s>${money(p.regular_price)}</s></span>`
@@ -124,7 +150,7 @@ export const tileHtml = ({ p, i, list, money, removable = false, staple = false,
     <div class="img">${p.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e(small(p.image))}" data-full="${e(p.image)}" alt="">` : '<span class="emo">🛍️</span>'}</div>
     ${promo ? `<span class="flag">${e((p.promo_label || '%').slice(0, 18))}</span>` : ''}
     ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">✕</button>` : fav !== undefined ? `<button class="fav${fav ? ' on' : ''}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? 'true' : 'false'}">♥</button>` : staple ? '<span class="star">★</span>' : ''}
-    <div class="name">${e(p.name)}</div>
+    <div class="name">${e(p.name)}</div><div class="stock-slot">${stock}</div>
     <div class="tag${promo ? ' promo' : ''}">${price}<small>${e(p.unit || '')}</small></div></div>`;
 };
 

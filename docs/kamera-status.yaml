@@ -1,0 +1,86 @@
+# Optionales ESPHome-Paket für die Anzeige. In eine funktionierende Konfiguration
+# mit ESP32, WLAN und verschlüsselter nativer API einbinden. Erforderliche
+# substitutions für freie Pins und Helfer stehen in kamera-hardware.md.
+i2c:
+  - id: foto_display_bus
+    sda: ${foto_sda}
+    scl: ${foto_scl}
+    frequency: 100kHz
+
+font:
+  - file: "gfonts://Roboto"
+    id: foto_font
+    size: 15
+    glyphs: " Fabeilnoprtufäü"
+
+globals:
+  - id: foto_phase
+    type: int
+    restore_value: false
+    initial_value: '0'
+
+display:
+  - platform: ssd1306_i2c
+    id: foto_oled
+    i2c_id: foto_display_bus
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: never
+    lambda: |-
+      const int phase = id(foto_phase);
+      if (phase == 0) return;
+      it.rectangle(52, 9, 24, 15);
+      it.filled_rectangle(58, 6, 12, 4);
+      it.circle(64, 16, 5);
+      const char *label = phase == 1 ? "Foto läuft" : phase == 2 ? "Foto bereit" : "Foto prüfen";
+      it.print(64, 43, id(foto_font), TextAlign::CENTER, label);
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: foto_pixel
+    internal: true
+    pin: ${foto_din}
+    num_leds: 1
+    channel_colors: GRB
+    chipset: ws2812
+    default_transition_length: 0s
+    restore_mode: ALWAYS_OFF
+
+script:
+  - id: foto_reset
+    mode: restart
+    then:
+      - delay: !lambda 'return id(foto_phase) == 1 ? 25000 : 5000;'
+      - globals.set:
+          id: foto_phase
+          value: '0'
+      - component.update: foto_oled
+      - light.turn_off: foto_pixel
+
+text_sensor:
+  - platform: homeassistant
+    id: foto_status
+    internal: true
+    entity_id: ${foto_helfer}
+    on_value:
+      then:
+        - script.stop: foto_reset
+        - lambda: |-
+            if (x == "Foto läuft") id(foto_phase) = 1;
+            else if (x == "Foto bereit" && id(foto_phase) == 1) id(foto_phase) = 2;
+            else if (x == "Foto prüfen") id(foto_phase) = 3;
+            else id(foto_phase) = 0;
+        - component.update: foto_oled
+        - if:
+            condition:
+              lambda: 'return id(foto_phase) != 0;'
+            then:
+              - light.turn_on:
+                  id: foto_pixel
+                  brightness: 12%
+                  red: !lambda 'return id(foto_phase) == 3 ? 1.0f : 0.0f;'
+                  green: !lambda 'return id(foto_phase) == 2 ? 1.0f : 0.0f;'
+                  blue: !lambda 'return id(foto_phase) == 1 ? 1.0f : 0.0f;'
+              - script.execute: foto_reset
+            else:
+              - light.turn_off: foto_pixel

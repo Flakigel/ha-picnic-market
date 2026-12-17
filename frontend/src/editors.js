@@ -62,12 +62,16 @@ class SearchEditor extends BaseEditor {
 }
 
 class PantryEditor extends BaseEditor {
+  setConfig(config) { super.setConfig({ animations: true, ...config }); }
+
   _schema() {
     const locations = (hub(this._config?.entry_id).state?.locations || []).map((l) => l.name);
     return [
       { name: 'title', label_key: 'ed_title', selector: { text: {} } },
       { name: 'locations', label_key: 'ed_locations', selector: locations.length
         ? { select: { options: locations, multiple: true, custom_value: true, mode: 'list' } } : { text: { multiple: true } } },
+      { name: 'camera_entity', label_key: 'ed_camera', selector: { entity: { domain: 'camera' } } },
+      { name: 'animations', label_key: 'ed_animations', selector: { boolean: {} } },
       { name: 'height', label_key: 'ed_height', selector: { text: {} } },
       { name: 'wish_mode', label_key: 'ed_wish_mode', selector: { boolean: {} } },
       ENTRY,

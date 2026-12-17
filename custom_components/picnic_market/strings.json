@@ -100,8 +100,26 @@
     "invalid_pantry_item": {
       "message": "This pantry item contains invalid data."
     },
+    "invalid_stock_target": {
+      "message": "Check the product and enter a whole number from 1 to 999. Use 0 to remove an existing minimum."
+    },
+    "stock_target_conflict": {
+      "message": "This minimum already exists, has changed or was removed. Check the current value and try again."
+    },
+    "stock_target_cart_conflict": {
+      "message": "The missing quantity could not be confirmed. Check the stock, minimum and cart before trying again."
+    },
     "pantry_restore_conflict": {
       "message": "This pantry item already exists. The current stock was kept."
+    },
+    "pantry_scan_photo": {
+      "message": "Choose a photo uploaded with this pantry card."
+    },
+    "pantry_scan_expired": {
+      "message": "This preview is no longer available. Scan the photo again."
+    },
+    "pantry_scan_selection": {
+      "message": "Choose at least one product. Marking missing products empty requires the entire list."
     },
     "pantry_scan_invalid": {
       "message": "The photo yielded no complete, valid product list. Stock is unchanged. Try a clearer photo."
