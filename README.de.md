@@ -32,9 +32,8 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
 - 📦 **Ganzes Sortiment** – Der Markt lädt Abteilungen im Hintergrund, speichert sie auf dem Gerät und aktualisiert sie nachts. Bei einem Ausfall bleiben vorhandene Preise mit einem Hinweis sichtbar. Schlägt das erste Laden fehl, öffne die Abteilung nach fünf Minuten erneut.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
-- 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
-  auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. **Wischen → eins weniger, wischen ← leer und ab in den Wagen.** Knappes und Leeres ist markiert.
-- 📷 **Foto-Inventur** – Fach fotografieren, eine beliebige KI in Home Assistant gleicht den Vorrat ab. Vorbereitet für eine Kühlschrank-Kamera.
+- 🧊 **Vorratskarte** – Kühlschrank mit beleuchteten Glasböden, Tür und Gemüsefach, dazu Gefrierschrank und Vorratsschrank. Tippe auf einen Artikel, um Menge, Status, Fach oder Mindesthaltbarkeitsdatum zu ändern.
+- 📷 **Foto-Inventur** – Wähle den Ort und möglichst das genaue Fach. Die eingestellte KI kann Produkte übersehen. Lass das Leermarkieren bei Teilaufnahmen ausgeschaltet. Bei leeren, ungültigen oder mehrdeutigen Ergebnissen bleibt der Bestand unverändert.
 - ★ **Stammartikel** aus euren Lieferungen und Käufen – oder von Hand angeheftet.
 - % **Passende Angebote** – z. B. jeden Samstagmorgen per Automation prüfen und aufs Handy schicken.
 - 🗣️ **Vorrat als Todo-Liste** – funktioniert mit Sprachassistenten: „Milch auf den Vorrat“.
@@ -73,6 +72,16 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
    Fächer mit „Tür“ im Namen erscheinen in der Karte als Türspalte.
 4. Karten ins Dashboard: `custom:picnic-market-card`, `custom:picnic-search-card`, `custom:picnic-pantry-card` –
    alles Weitere geht im Karten-Editor (Stift → Karte bearbeiten).
+
+### Kühlschrank bedienen
+
+- **Nach rechts wischen** zieht ein Stück ab. **Nach links wischen** legt ein Stück in den Picnic-Wagen und setzt den Bestand nach Bestätigung auf null. „Rückgängig“ stellt beides wieder her, sofern sich der Artikel und der zugehörige Warenkorbstand nicht inzwischen geändert haben.
+- **Gedrückt halten und ziehen** verschiebt einen Artikel in ein Fach. Auf dem Papierkorb sortierst du ihn aus. Auf dem Wagen legst du ein Stück hinein und behältst den bisherigen Bestand. Den Einkauf schließt du selbst bei Picnic ab.
+- **Wunschmodus** (`wish_mode: true`) leitet Nachbestellungen auf die Wunschliste um. Bestand und Wagen bleiben bei dieser Aktion unverändert.
+- **MHD prüfen** zeigt Artikel ab drei Tagen vor dem eingetragenen Datum in Gelb und nach dem Datum in Rot. Unterschiedliche Daten desselben Produkts werden getrennt geführt. Das Datum löst keine Bestellung aus.
+- **Knapp oder leer** und **MHD prüfen** beziehen sich auf den gewählten Ort. Tippe erneut auf den Filter, um wieder alle Artikel zu sehen.
+
+### Vorhandenen Vorrat übernehmen
 
 Eine vorhandene Kühlschrank-Todo-Liste lässt sich übernehmen:
 

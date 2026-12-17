@@ -91,6 +91,48 @@
     "pantry_item_not_found": {
       "message": "This pantry item does not exist (anymore)."
     },
+    "invalid_best_before": {
+      "message": "Enter a valid best-before date in YYYY-MM-DD format."
+    },
+    "invalid_pantry_qty": {
+      "message": "The total quantity must be a whole number from 0 to 999."
+    },
+    "invalid_pantry_item": {
+      "message": "This pantry item contains invalid data."
+    },
+    "pantry_restore_conflict": {
+      "message": "This pantry item already exists. The current stock was kept."
+    },
+    "pantry_scan_invalid": {
+      "message": "The photo yielded no complete, valid product list. Stock is unchanged. Try a clearer photo."
+    },
+    "pantry_scan_ambiguous": {
+      "message": "A product name is ambiguous. Stock is unchanged. Scan one compartment or edit the batches separately."
+    },
+    "pantry_scan_batch": {
+      "message": "A photo cannot assign quantities to best-before dates. Stock is unchanged. Edit the dated batch by hand."
+    },
+    "pantry_scan_place": {
+      "message": "Choose a valid location and, if needed, one of its compartments."
+    },
+    "pantry_scan_changed": {
+      "message": "Stock or locations changed during the scan. The result was discarded. Please scan again."
+    },
+    "pantry_reorder_busy": {
+      "message": "This item is being reordered or is already in the cart."
+    },
+    "pantry_undo_expired": {
+      "message": "This undo has expired or has already been used."
+    },
+    "pantry_reorder_conflict": {
+      "message": "The pantry or cart has changed. Check both before continuing."
+    },
+    "pantry_reorder_unconfirmed": {
+      "message": "Picnic did not confirm the change. Please check the cart."
+    },
+    "pantry_consume_count": {
+      "message": "You can reorder one unit per swipe."
+    },
     "invalid_status": {
       "message": "Unknown status."
     },
@@ -258,7 +300,7 @@
     },
     "pantry_add": {
       "name": "Add to pantry",
-      "description": "Adds something to the pantry; the same product in the same place is counted up.",
+      "description": "Adds stock. The same product in the same place is counted together if its best-before date matches.",
       "fields": {
         "name": {
           "name": "Name",
@@ -274,7 +316,11 @@
         },
         "compartment": {
           "name": "Compartment",
-          "description": "e.g. Door."
+          "description": "For example, Door. Use null to clear the field."
+        },
+        "best_before": {
+          "name": "Best before",
+          "description": "Optional date in YYYY-MM-DD format. Use null to clear it."
         },
         "category": {
           "name": "Category",
@@ -304,7 +350,7 @@
     },
     "pantry_update": {
       "name": "Change pantry item",
-      "description": "Changes amount, place or status of a pantry item.",
+      "description": "Changes the amount, place, status or best-before date of a pantry item.",
       "fields": {
         "name": {
           "name": "Name",
@@ -324,7 +370,11 @@
         },
         "compartment": {
           "name": "Compartment",
-          "description": "e.g. Door."
+          "description": "For example, Door. Use null to clear the field."
+        },
+        "best_before": {
+          "name": "Best before",
+          "description": "Optional date in YYYY-MM-DD format. Use null to clear it."
         },
         "category": {
           "name": "Category",
@@ -412,7 +462,7 @@
         },
         "location": {
           "name": "Location",
-          "description": "Where the photo was taken."
+          "description": "Choose a location when marking missing items as empty."
         },
         "compartment": {
           "name": "Compartment",
@@ -420,7 +470,7 @@
         },
         "replace": {
           "name": "Mark missing as empty",
-          "description": "Items of this place not on the photo become empty."
+          "description": "Sets missing stock to zero. Include the entire selected location or compartment in the photo."
         },
         "config_entry_id": {
           "name": "Picnic Market entry",

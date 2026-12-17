@@ -132,3 +132,29 @@ async def test_delta_skips_known_parts(
     await client3.receive_json()
     await client3.send_json_auto_id({"type": "ping"})
     assert (await client3.receive_json())["type"] == "pong"
+
+
+async def test_pantry_date_and_swipe(
+    hass: HomeAssistant, market_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator, picnic_client: MagicMock
+) -> None:
+    client = await hass_ws_client(hass)
+    market = market_entry.runtime_data
+    picnic_client.get_cart.side_effect = lambda: market.picnic_entry.runtime_data.data["cart_data"]
+
+    async def command(action: str, **fields: Any) -> Any:
+        await client.send_json_auto_id({"type": f"picnic_market/pantry/{action}", **fields})
+        response = await client.receive_json()
+        assert response["success"], response
+        return response["result"]
+
+    item = (await command("add", name="Milch", product_id="s100001", qty=2, best_before="2028-02-29"))["item"]
+    assert item["best_before"] == "2028-02-29"
+    uid = item["uid"]
+    result = await command("reorder", uid=uid, consume=True)
+    assert market._pantry_item(uid)["qty"] == 0
+    assert result["cart"]["count"] == 1
+    undo = await command("undo_reorder", token=result["undo_token"])
+    assert undo["cart"]["count"] == 0
+    assert undo["item"]["qty"] == 2 and undo["item"]["status"] == "ok"
+    assert undo["item"]["best_before"] == "2028-02-29"
+    assert not (await command("update", uid=uid, best_before=None))["item"].get("best_before")

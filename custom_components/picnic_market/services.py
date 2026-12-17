@@ -10,7 +10,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
-from .const import DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
+from .const import DOMAIN, MAX_PANTRY_QTY, MAX_SEARCH_RESULTS, PANTRY_STATUSES
 
 if TYPE_CHECKING:
     from .manager import PicnicMarket
@@ -68,12 +68,26 @@ OFFERS_SCHEMA = vol.Schema(
 EXCLUDE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required("product_id"): cv.string, vol.Optional("excluded", default=True): cv.boolean}
 )
+
+
+def pantry_quantity(value: Any) -> int:
+    """Keep integer-valued selector inputs without silently truncating fractions."""
+    if isinstance(value, str) and value.strip().isdecimal() and len(value.strip()) <= 3:
+        value = int(value.strip())
+    elif isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_PANTRY_QTY:
+        raise vol.Invalid(f"Expected a whole number from 0 to {MAX_PANTRY_QTY}")
+    return value
+
+
 _PANTRY_VALUES = {
     vol.Optional("product_id"): cv.string,
     vol.Optional("image"): cv.string,
-    vol.Optional("qty"): vol.All(vol.Coerce(int), vol.Range(min=0, max=999)),
+    vol.Optional("qty"): pantry_quantity,
     vol.Optional("location"): cv.string,
-    vol.Optional("compartment"): cv.string,
+    vol.Optional("compartment"): vol.Any(None, cv.string),
+    vol.Optional("best_before"): vol.Any(None, str),
     vol.Optional("category"): cv.string,
     vol.Optional("status"): vol.In(PANTRY_STATUSES),
     vol.Optional("note"): cv.string,

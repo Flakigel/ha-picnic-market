@@ -132,6 +132,9 @@ pantry_add:
       selector:
         text:
     compartment: *text
+    best_before: &best_before
+      selector:
+        date:
     category: *text
     status: &status
       selector:
@@ -153,6 +156,7 @@ pantry_update:
     qty: *qty
     location: *text
     compartment: *text
+    best_before: *best_before
     category: *text
     status: *status
     product_id: *text

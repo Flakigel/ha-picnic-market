@@ -441,6 +441,17 @@
       no_offers: "No matching offers right now.",
       no_staples: "No staples yet \u2013 they appear after your first deliveries.",
       type_to_search: "Type a product and press enter.",
+      best_before: "Best before (optional)",
+      due_today: "Today",
+      due_tomorrow: "Tomorrow",
+      due_n: "Check dates \xB7 {n}",
+      stock_n: "{n} items",
+      how_to: "How to use",
+      bin_hint: "Drag an item here to remove it. You can undo removal.",
+      no_places: "No matching storage location. Check the card settings.",
+      pantry_changed: "This item changed. Close the details and open it again.",
+      pantry_wish_hint: "Swipe left or drag an item to the cart to send a wish. Swipe right to use one.",
+      date_hint: "Green means more than three days left. Yellow means today or the next three days. Red marks a past date. A date never changes your stock.",
       pantry: "Pantry",
       bin: "Sort out",
       reorder: "Reorder",
@@ -448,7 +459,7 @@
       unsorted: "No compartment",
       moved: "{name} \u2192 {place}",
       removed: "{name} sorted out",
-      low_n: "{n} running low",
+      low_n: "Low or empty \xB7 {n}",
       all: "All",
       status_ok: "There",
       status_low: "Low",
@@ -465,11 +476,11 @@
       just_name: "Just the name",
       photo: "Photo",
       scan_title: "Photo inventory",
-      scan_hint: "Take a photo of the shelf \u2013 the AI updates this place.",
-      scan_replace: "Mark items that are not on the photo as empty",
+      scan_hint: "Select the shelf in the photo. The AI may miss products. Leave the box unchecked for partial photos.",
+      scan_replace: "Mark unrecognised items in the selected area as empty",
       scanning: "Looking at the photo \u2026",
       scan_done: "{n} products recognised",
-      drag_hint: "Hold to move, sort out or reorder \xB7 swipe \u2192 one less \xB7 swipe \u2190 into the cart",
+      drag_hint: "Hold and drag to move or remove an item. Swipe right to use one. Swipe left to mark it empty and put one in your cart.",
       pantry_empty: "Empty \u2013 add something with + or a photo.",
       one_less: "{name}: {n} left",
       used_up: "{name} is used up",
@@ -581,6 +592,17 @@
       no_offers: "Gerade keine passenden Angebote.",
       no_staples: "Noch keine Stammartikel \u2013 sie erscheinen nach den ersten Lieferungen.",
       type_to_search: "Produkt eintippen und Enter dr\xFCcken.",
+      best_before: "Mindestens haltbar bis (optional)",
+      due_today: "Heute",
+      due_tomorrow: "Morgen",
+      due_n: "MHD pr\xFCfen \xB7 {n}",
+      stock_n: "{n} Artikel",
+      how_to: "Bedienung",
+      bin_hint: "Zum Aussortieren einen Artikel hierher ziehen. Das l\xE4sst sich r\xFCckg\xE4ngig machen.",
+      no_places: "Kein passender Lagerort. Pr\xFCfe die Karteneinstellungen.",
+      pantry_changed: "Der Artikel wurde ge\xE4ndert. Bitte schlie\xDFe die Details und \xF6ffne ihn erneut.",
+      pantry_wish_hint: "Nach links wischen oder in den Wagen ziehen sendet einen Wunsch. Nach rechts wischen zieht ein St\xFCck ab.",
+      date_hint: "Gr\xFCn bedeutet mehr als drei Tage bis zum Mindesthaltbarkeitsdatum. Gelb steht f\xFCr heute oder die n\xE4chsten drei Tage. Rot markiert ein \xFCberschrittenes Datum. Der Bestand bleibt unver\xE4ndert.",
       pantry: "Vorrat",
       bin: "Aussortieren",
       reorder: "Nachbestellen",
@@ -588,7 +610,7 @@
       unsorted: "Ohne Fach",
       moved: "{name} \u2192 {place}",
       removed: "{name} aussortiert",
-      low_n: "{n} gehen zur Neige",
+      low_n: "Knapp oder leer \xB7 {n}",
       all: "Alle",
       status_ok: "Da",
       status_low: "Knapp",
@@ -605,11 +627,11 @@
       just_name: "Nur den Namen",
       photo: "Foto",
       scan_title: "Foto-Inventur",
-      scan_hint: "Fach fotografieren \u2013 die KI gleicht diesen Platz ab.",
-      scan_replace: "Was nicht auf dem Foto ist, als leer markieren",
+      scan_hint: "W\xE4hle das Fach auf dem Foto. Die KI kann Produkte \xFCbersehen. Lass das H\xE4kchen bei Teilaufnahmen weg.",
+      scan_replace: "Im gew\xE4hlten Bereich alles als leer markieren, was die KI nicht erkennt",
       scanning: "Sehe mir das Foto an \u2026",
       scan_done: "{n} Produkte erkannt",
-      drag_hint: "Festhalten: umr\xE4umen, aussortieren, nachbestellen \xB7 wischen \u2192 eins weniger \xB7 wischen \u2190 in den Wagen",
+      drag_hint: "Zum Umr\xE4umen oder Aussortieren einen Artikel festhalten und ziehen. Nach rechts wischen zieht ein St\xFCck ab. Nach links wischen setzt den Bestand auf null und legt ein St\xFCck in den Wagen.",
       pantry_empty: "Leer \u2013 mit + oder per Foto etwas eintragen.",
       one_less: "{name}: noch {n}",
       used_up: "{name} ist aufgebraucht",
@@ -628,12 +650,12 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.9.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.10.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
-  var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
-    let l = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
-    return STRINGS[l] ? l : "en";
+  var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]), lang = (hass) => {
+    let l2 = String(hass && (hass.locale?.language || hass.language) || "en").slice(0, 2);
+    return STRINGS[l2] ? l2 : "en";
   }, t = (hass, key, vars = {}) => ((STRINGS[lang(hass)] || STRINGS.en)[key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""), money = (hass, value) => {
     if (value == null || value === "" || isNaN(value)) return "";
     try {
@@ -668,12 +690,12 @@
     if (!signed) {
       signed = readJSON(SIGNED_KEY) || {};
       let now = Date.now();
-      Object.keys(signed).forEach((p) => {
-        now - signed[p].t < SIGN_REUSE_MS || delete signed[p];
+      Object.keys(signed).forEach((p2) => {
+        now - signed[p2].t < SIGN_REUSE_MS || delete signed[p2];
       });
     }
     let hit = signed[path2];
-    return hit ? hit.url : (signing.has(path2) || signing.set(path2, hass.callWS({ type: "auth/sign_path", path: path2, expires: SIGN_SECONDS }).then((r) => (signed[path2] = { url: r.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r.path)).finally(() => signing.delete(path2))), signing.get(path2).then(() => onReady && onReady(), () => {
+    return hit ? hit.url : (signing.has(path2) || signing.set(path2, hass.callWS({ type: "auth/sign_path", path: path2, expires: SIGN_SECONDS }).then((r2) => (signed[path2] = { url: r2.path, t: Date.now() }, writeJSON(SIGNED_KEY, signed), r2.path)).finally(() => signing.delete(path2))), signing.get(path2).then(() => onReady && onReady(), () => {
     }), "");
   }, shrinkPhoto = async (file, max = 1600) => {
     try {
@@ -714,7 +736,7 @@
             this._delta = !1, this._connect();
             return;
           }
-          this.cards.forEach((c) => c.picnicError && c.picnicError(err));
+          this.cards.forEach((c2) => c2.picnicError && c2.picnicError(err));
         }
       });
     }
@@ -727,7 +749,7 @@
         let { hashes, pantry_patch: patch, ...parts } = update;
         state = { ...this.state || {}, ...parts }, patch && (state.pantry = applyPatch(this.state?.pantry || [], patch)), this._hashes = hashes;
       }
-      this.state = state, this.cards.forEach((c) => c.picnicState(state)), update.hashes && this._save();
+      this.state = state, this.cards.forEach((c2) => c2.picnicState(state)), update.hashes && this._save();
     }
     _save() {
       clearTimeout(this._saveTimer), this._saveTimer = setTimeout(() => writeJSON(this._storeKey, { state: this.state, hashes: this._hashes }), 1e3);
@@ -804,12 +826,12 @@
     } catch {
     }
   }, OURS = /picnic-market/;
-  window.__picnicMarketReports || (window.__picnicMarketReports = !0, window.addEventListener("error", (e) => {
-    let stack = String(e.error?.stack || "");
-    !OURS.test(e.filename || "") && !OURS.test(stack) || report("karte", "fehler", e.message || String(e.error), { where: `${(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno}:${e.colno}`, stack: stack.slice(0, 600) });
-  }), window.addEventListener("unhandledrejection", (e) => {
-    let stack = String(e.reason?.stack || "");
-    OURS.test(stack) && report("karte", "fehler", e.reason?.message || String(e.reason), { promise: !0, stack: stack.slice(0, 600) });
+  window.__picnicMarketReports || (window.__picnicMarketReports = !0, window.addEventListener("error", (e2) => {
+    let stack = String(e2.error?.stack || "");
+    !OURS.test(e2.filename || "") && !OURS.test(stack) || report("karte", "fehler", e2.message || String(e2.error), { where: `${(e2.filename || "").split("/").pop().split("?")[0]}:${e2.lineno}:${e2.colno}`, stack: stack.slice(0, 600) });
+  }), window.addEventListener("unhandledrejection", (e2) => {
+    let stack = String(e2.reason?.stack || "");
+    OURS.test(stack) && report("karte", "fehler", e2.reason?.message || String(e2.reason), { promise: !0, stack: stack.slice(0, 600) });
   }));
   var PicnicBaseCard = class extends HTMLElement {
     setConfig(config) {
@@ -851,8 +873,8 @@
     }
     sheet(html, onReady) {
       let el = this.shadowRoot.getElementById("sheet");
-      el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${html}</div>`, el.hidden = !1, el.onclick = (e) => {
-        (e.target === el || e.target.closest(".sheet-x")) && this.closeSheet();
+      el.innerHTML = `<div class="sheet-in" role="dialog"><button class="sheet-x" aria-label="${esc(this.t("close"))}">\u2715</button>${html}</div>`, el.hidden = !1, el.onclick = (e2) => {
+        (e2.target === el || e2.target.closest(".sheet-x")) && this.closeSheet();
       }, onReady && onReady(el.querySelector(".sheet-in"));
     }
     closeSheet() {
@@ -870,23 +892,23 @@
     /** Wish dashboards show quantities without controls that edit the shared cart. */
     showCart() {
       let draw = () => {
-        let cart = this._state?.cart || { lines: [] }, rows = (cart.lines || []).map((l) => `
+        let cart = this._state?.cart || { lines: [] }, rows = (cart.lines || []).map((l2) => `
         <div class="cart-row">
-          ${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
-          <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || "")}</small></div>
-          ${this._config?.wish_mode ? `<b>\xD7 ${esc(l.count)}</b>` : `<div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${esc(l.count)}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t("more"))}">+</button></div>`}
-          <span class="cart-price">${this.money(l.price)}</span>
+          ${l2.image ? `<img src="${esc(l2.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
+          <div class="cart-name">${esc(l2.name)}<small>${esc(l2.unit || "")}</small></div>
+          ${this._config?.wish_mode ? `<b>\xD7 ${esc(l2.count)}</b>` : `<div class="stepper"><button data-minus="${esc(l2.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${esc(l2.count)}</b><button data-plus="${esc(l2.id)}" aria-label="${esc(this.t("more"))}">+</button></div>`}
+          <span class="cart-price">${this.money(l2.price)}</span>
         </div>`).join("");
         return `<h3>${esc(this.t("cart"))} <span class="muted">${cart.count ?? "\u2013"} \xB7 ${this.money(cart.total)}</span></h3>
         <div class="cart-list">${rows || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
         <p class="muted small">${esc(this.t(this._config?.wish_mode ? "wish_cart_hint" : "checkout_hint"))}</p>`;
       };
       this.sheet(draw(), (root) => {
-        this._config?.wish_mode || root.addEventListener("click", async (e) => {
+        this._config?.wish_mode || root.addEventListener("click", async (e2) => {
           if (this._config?.wish_mode) return;
-          let minus = e.target.closest("[data-minus]"), plus = e.target.closest("[data-plus]");
+          let minus = e2.target.closest("[data-minus]"), plus = e2.target.closest("[data-plus]");
           if (!minus && !plus) return;
-          e.stopPropagation();
+          e2.stopPropagation();
           let id = (minus || plus).dataset.minus || (minus || plus).dataset.plus;
           if (await this.run(minus ? this._hub.call("cart/remove", { product_id: id }) : this._hub.call("cart/add", { product_id: id })).catch(() => {
           }), !root.isConnected) return;
@@ -963,8 +985,8 @@
       return [];
     }
     _draw() {
-      !this._hass || !this._config || (this._form || (this._form = document.createElement("ha-form"), this._form.computeLabel = (s) => t(this._hass, s.label_key || s.name), this._form.addEventListener("value-changed", (e) => {
-        let config = { ...e.detail.value };
+      !this._hass || !this._config || (this._form || (this._form = document.createElement("ha-form"), this._form.computeLabel = (s) => t(this._hass, s.label_key || s.name), this._form.addEventListener("value-changed", (e2) => {
+        let config = { ...e2.detail.value };
         Object.keys(config).forEach((k) => {
           (config[k] === "" || Array.isArray(config[k]) && !config[k].length) && delete config[k];
         }), this._config = config, this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: !0, composed: !0 }));
@@ -972,7 +994,7 @@
     }
   }, ENTRY = { name: "entry_id", label_key: "ed_entry", selector: { config_entry: { integration: "picnic_market" } } }, MarketEditor = class extends BaseEditor {
     _schema() {
-      let l = lang(this._hass);
+      let l2 = lang(this._hass);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
@@ -983,7 +1005,7 @@
         { name: "hidden", label_key: "ed_hidden", selector: { select: {
           multiple: !0,
           mode: "list",
-          options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l] || d.label.en}` }))
+          options: Object.entries(DEPARTMENTS).map(([value, d]) => ({ value, label: `${d.emoji} ${d.label[l2] || d.label.en}` }))
         } } },
         ENTRY
       ];
@@ -999,11 +1021,12 @@
     }
   }, PantryEditor = class extends BaseEditor {
     _schema() {
-      let locations = (hub(this._config?.entry_id).state?.locations || []).map((l) => l.name);
+      let locations = (hub(this._config?.entry_id).state?.locations || []).map((l2) => l2.name);
       return [
         { name: "title", label_key: "ed_title", selector: { text: {} } },
         { name: "locations", label_key: "ed_locations", selector: locations.length ? { select: { options: locations, multiple: !0, custom_value: !0, mode: "list" } } : { text: { multiple: !0 } } },
         { name: "height", label_key: "ed_height", selector: { text: {} } },
+        { name: "wish_mode", label_key: "ed_wish_mode", selector: { boolean: {} } },
         ENTRY
       ];
     }
@@ -1021,31 +1044,31 @@
      *                               onStart(item), onSwipe(item, el, 'left'|'right') – touch only }
      */
     constructor(root, opts) {
-      this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e) => this._down(e)), root.addEventListener("pointermove", (e) => this._move(e)), root.addEventListener("pointerup", (e) => this._up(e)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e) => {
-        (this.drag || this.swipe) && e.preventDefault();
-      }, { passive: !1 }), root.addEventListener("contextmenu", (e) => {
-        e.target.closest(this.o.items) && e.preventDefault();
+      this.root = root, this.o = opts, this.down = null, this.drag = null, root.addEventListener("pointerdown", (e2) => this._down(e2)), root.addEventListener("pointermove", (e2) => this._move(e2)), root.addEventListener("pointerup", (e2) => this._up(e2)), root.addEventListener("pointercancel", () => this.cancel()), root.addEventListener("touchmove", (e2) => {
+        (this.drag || this.swipe) && e2.preventDefault();
+      }, { passive: !1 }), root.addEventListener("contextmenu", (e2) => {
+        e2.target.closest(this.o.items) && e2.preventDefault();
       });
     }
     get active() {
       return !!this.drag;
     }
-    _down(e) {
-      let el = e.target.closest(this.o.items);
-      if (!el || el.classList.contains("placeholder") || e.button && e.button > 0 || e.target.closest("button:not([data-drag])")) return;
+    _down(e2) {
+      let el = e2.target.closest(this.o.items);
+      if (!el || el.classList.contains("placeholder") || e2.button && e2.button > 0 || e2.target.closest("button:not([data-drag])")) return;
       this.cancel();
-      let mouse = e.pointerType === "mouse";
-      this.down = { el, x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now(), mouse }, mouse || (this.down.timer = setTimeout(() => this._pick(), HOLD_MS)), el.classList.add("pressed");
+      let mouse = e2.pointerType === "mouse";
+      this.down = { el, x: e2.clientX, y: e2.clientY, id: e2.pointerId, t: Date.now(), mouse }, mouse || (this.down.timer = setTimeout(() => this._pick(), HOLD_MS)), el.classList.add("pressed");
     }
-    _move(e) {
+    _move(e2) {
       let d = this.down;
-      if (!(!d || e.pointerId !== d.id)) {
+      if (!(!d || e2.pointerId !== d.id)) {
         if (this.swipe) {
-          this._swipeMove(e.clientX - d.x);
+          this._swipeMove(e2.clientX - d.x);
           return;
         }
         if (!this.drag) {
-          let dx = e.clientX - d.x, dy = e.clientY - d.y, dist = Math.hypot(dx, dy);
+          let dx = e2.clientX - d.x, dy = e2.clientY - d.y, dist = Math.hypot(dx, dy);
           if (d.mouse && dist > SLOP_MOUSE) this._pick();
           else if (!d.mouse && this.o.onSwipe && Math.abs(dx) > SLOP_TOUCH && Math.abs(dx) > Math.abs(dy) * 1.5) {
             clearTimeout(d.timer), this.swipe = { dx: 0 }, d.el.classList.add("swiping"), this._swipeMove(dx);
@@ -1056,7 +1079,7 @@
           } else return;
           if (!this.drag) return;
         }
-        this._place(e.clientX, e.clientY), this._hover(this._targetAt(e.clientX, e.clientY));
+        this._place(e2.clientX, e2.clientY), this._hover(this._targetAt(e2.clientX, e2.clientY));
       }
     }
     _swipeMove(dx) {
@@ -1087,15 +1110,15 @@
     }
     _place(x, y) {
       if (!this.ghost) return;
-      let r = this.root.getBoundingClientRect();
-      this.ghost.style.transform = `translate(${x - r.left - 40}px, ${y - r.top - 40}px)`;
+      let r2 = this.root.getBoundingClientRect();
+      this.ghost.style.transform = `translate(${x - r2.left - 40}px, ${y - r2.top - 40}px)`;
     }
     _targetAt(x, y) {
       let best = null;
       for (let target of this.o.targets()) {
         if (!target.el || target.el.offsetParent === null) continue;
-        let r = target.el.getBoundingClientRect(), m = target.margin ?? MARGIN;
-        x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m && (!best || r.width * r.height < best.area) && (best = { ...target, area: r.width * r.height });
+        let r2 = target.el.getBoundingClientRect(), m = target.margin ?? MARGIN;
+        x > r2.left - m && x < r2.right + m && y > r2.top - m && y < r2.bottom + m && (!best || r2.width * r2.height < best.area) && (best = { ...target, area: r2.width * r2.height });
       }
       return best;
     }
@@ -1103,9 +1126,9 @@
       let prev = this.drag.target;
       prev && (!target || prev.el !== target.el) && prev.el.classList.remove("drop-hover"), target && target.el.classList.add("drop-hover"), this.drag.target = target;
     }
-    _up(e) {
+    _up(e2) {
       let d = this.down;
-      if (!d || e.pointerId !== d.id) return;
+      if (!d || e2.pointerId !== d.id) return;
       if (clearTimeout(d.timer), d.el.classList.remove("pressed"), this.swipe) {
         let dx = this._endSwipe();
         if (this.down = null, Math.abs(dx) > SWIPE_MIN) {
@@ -1115,11 +1138,11 @@
         return;
       }
       if (this.drag) {
-        let { item, el } = this.drag, target = this._targetAt(e.clientX, e.clientY);
+        let { item, el } = this.drag, target = this._targetAt(e2.clientX, e2.clientY);
         this._finish(target), target && this.o.onDrop(item, el, target);
         return;
       }
-      if (this.down = null, Date.now() - d.t < TAP_MS && Math.hypot(e.clientX - d.x, e.clientY - d.y) < SLOP_TOUCH && this.o.onTap) {
+      if (this.down = null, Date.now() - d.t < TAP_MS && Math.hypot(e2.clientX - d.x, e2.clientY - d.y) < SLOP_TOUCH && this.o.onTap) {
         let item = this.o.item(d.el);
         item && this.o.onTap(item, d.el);
       }
@@ -1130,8 +1153,8 @@
       let ghost = this.ghost;
       if (this.ghost = null, ghost)
         if (target) {
-          let r = this.root.getBoundingClientRect(), t2 = target.el.getBoundingClientRect();
-          ghost.classList.add("fly"), ghost.style.transform = `translate(${t2.left - r.left + t2.width / 2 - 40}px, ${t2.top - r.top + t2.height / 2 - 40}px) scale(.25)`, ghost.style.opacity = "0", setTimeout(() => ghost.remove(), 450);
+          let r2 = this.root.getBoundingClientRect(), t2 = target.el.getBoundingClientRect();
+          ghost.classList.add("fly"), ghost.style.transform = `translate(${t2.left - r2.left + t2.width / 2 - 40}px, ${t2.top - r2.top + t2.height / 2 - 40}px) scale(.25)`, ghost.style.opacity = "0", setTimeout(() => ghost.remove(), 450);
         } else ghost.remove();
       el.classList.remove("lifted"), this.root.classList.remove("dragging"), this.drag = null, this.down = null;
     }
@@ -1141,10 +1164,10 @@
     }
   }, flyTo = (root, fromEl, toEl, image, emoji = "\u{1F6CD}\uFE0F") => {
     if (!toEl || toEl.offsetParent === null) return;
-    let r = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), z = toEl.getBoundingClientRect(), g = document.createElement("div");
-    g.className = "ghost", g.innerHTML = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(emoji)}</span>`, g.style.transform = `translate(${a.left - r.left + a.width / 2 - 40}px, ${a.top - r.top + 10}px)`, root.appendChild(g), requestAnimationFrame(() => requestAnimationFrame(() => {
-      g.classList.add("fly"), g.style.transform = `translate(${z.left - r.left + z.width / 2 - 40}px, ${z.top - r.top + z.height / 2 - 40}px) scale(.2)`, g.style.opacity = "0";
-    })), setTimeout(() => g.remove(), 500);
+    let r2 = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), z = toEl.getBoundingClientRect(), g2 = document.createElement("div");
+    g2.className = "ghost", g2.innerHTML = image ? `<img src="${esc(image)}" alt="">` : `<span>${esc(emoji)}</span>`, g2.style.transform = `translate(${a.left - r2.left + a.width / 2 - 40}px, ${a.top - r2.top + 10}px)`, root.appendChild(g2), requestAnimationFrame(() => requestAnimationFrame(() => {
+      g2.classList.add("fly"), g2.style.transform = `translate(${z.left - r2.left + z.width / 2 - 40}px, ${z.top - r2.top + z.height / 2 - 40}px) scale(.2)`, g2.style.opacity = "0";
+    })), setTimeout(() => g2.remove(), 500);
   };
 
   // frontend/src/market-catalog.js
@@ -1162,12 +1185,12 @@
         boards.slice(0, 4).forEach((el) => this._allFill(a, +el.dataset.secI, el, token));
         return;
       }
-      this._io = new IntersectionObserver((entries) => entries.forEach((e) => {
-        let el = e.target, i = +el.dataset.secI;
-        clearTimeout(a.wait[i]), e.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
+      this._io = new IntersectionObserver((entries) => entries.forEach((e2) => {
+        let el = e2.target, i = +el.dataset.secI;
+        clearTimeout(a.wait[i]), e2.isIntersecting ? a.shown.has(i) || (a.wait[i] = setTimeout(() => {
           token === this._token && this._all === a && this._allFill(a, i, el, token);
         }, 120)) : a.shown.has(i) && (a.wait[i] = setTimeout(() => {
-          token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, this._rowIo && el.querySelectorAll("[data-vrow]").forEach((r) => this._rowIo.unobserve(r)), el.innerHTML = empty(a.sections.find((x) => x.i === i)));
+          token !== this._token || this._all !== a || !a.shown.has(i) || (a.shown.delete(i), el.style.minHeight = `${el.offsetHeight}px`, this._rowIo && el.querySelectorAll("[data-vrow]").forEach((r2) => this._rowIo.unobserve(r2)), el.innerHTML = empty(a.sections.find((x) => x.i === i)));
         }, 1500));
       }), { root: sc, rootMargin: "600px 0px" }), boards.forEach((el) => this._io.observe(el)), this._trail("shelves", { sections: a.sections.length, total: a.total });
     }
@@ -1194,8 +1217,8 @@
     // The products of one shelf.
     _allData(a, i) {
       if (!a.data[i]) {
-        let meta = a.sections.find((x) => x.i === i), hidden = new Set(this._state?.excluded || []), single = () => this._hub.call("catalog/page", { ...a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p) => !p.excluded), () => (delete a.data[i], null));
-        a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b) => b && b.sections[i] ? b.sections[i].products.filter((p) => !hidden.has(p.id)) : single());
+        let meta = a.sections.find((x) => x.i === i), hidden = new Set(this._state?.excluded || []), single = () => this._hub.call("catalog/page", { ...a.offers ? { dept: meta.key, promo: !0 } : { dept: a.id, section: i }, offset: 0, limit: 2e3 }).then((page) => page.products.filter((p2) => !p2.excluded), () => (delete a.data[i], null));
+        a.data[i] = a.offers ? single() : this._bundle(a.id, a.updated).then((b) => b && b.sections[i] ? b.sections[i].products.filter((p2) => !hidden.has(p2.id)) : single());
       }
       return a.data[i];
     }
@@ -1271,7 +1294,7 @@
               let key2 = `dept:${this._config.entry_id || ""}:${id}`, copy = await deviceGet(key2);
               if (!copy || copy.updated !== st.updated) {
                 let fresh = await this._hub.call("catalog/all", { dept: id });
-                fresh && fresh.sections && fresh.sections.length && await deviceSet(key2, fresh), await new Promise((r) => setTimeout(r, 400));
+                fresh && fresh.sections && fresh.sections.length && await deviceSet(key2, fresh), await new Promise((r2) => setTimeout(r2, 400));
               }
             } catch {
             }
@@ -1389,14 +1412,14 @@
   @media (prefers-reduced-motion: reduce) { .bounce, .p.ok::after, .p.placeholder .img, .toast.in { animation:none; } .ghost.fly { transition:none; } }
 `, smallOk = !0, noSmallPictures = () => {
     smallOk = !1;
-  }, small = (url) => smallOk ? String(url).replace(/\/medium\.png$/, "/small.png") : url, tileHtml = ({ p, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
-    let promo = !!p.promo, price = promo && p.promo_price != null ? `<span class="z"><b>${money2(p.promo_price)}</b><s>${money2(p.regular_price)}</s></span>` : `<span class="z"><b>${money2(p.price) || "&nbsp;"}</b></span>`, e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    return `<div class="p${promo ? " promo" : ""}" data-list="${e(list)}" data-i="${i}" title="${e(p.name)}">
-    <div class="img">${p.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e(small(p.image))}" data-full="${e(p.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
-    ${promo ? `<span class="flag">${e((p.promo_label || "%").slice(0, 18))}</span>` : ""}
-    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
-    <div class="name">${e(p.name)}</div>
-    <div class="tag${promo ? " promo" : ""}">${price}<small>${e(p.unit || "")}</small></div></div>`;
+  }, small = (url) => smallOk ? String(url).replace(/\/medium\.png$/, "/small.png") : url, tileHtml = ({ p: p2, i, list, money: money2, removable = !1, staple = !1, hideLabel = "", fav, favLabel = "" }) => {
+    let promo = !!p2.promo, price = promo && p2.promo_price != null ? `<span class="z"><b>${money2(p2.promo_price)}</b><s>${money2(p2.regular_price)}</s></span>` : `<span class="z"><b>${money2(p2.price) || "&nbsp;"}</b></span>`, e2 = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    return `<div class="p${promo ? " promo" : ""}" data-list="${e2(list)}" data-i="${i}" title="${e2(p2.name)}">
+    <div class="img">${p2.image ? `<img draggable="false" loading="lazy" decoding="async" width="104" height="104" src="${e2(small(p2.image))}" data-full="${e2(p2.image)}" alt="">` : '<span class="emo">\u{1F6CD}\uFE0F</span>'}</div>
+    ${promo ? `<span class="flag">${e2((p2.promo_label || "%").slice(0, 18))}</span>` : ""}
+    ${removable ? `<button class="x" data-hide="${i}" aria-label="${e2(hideLabel)}">\u2715</button>` : fav !== void 0 ? `<button class="fav${fav ? " on" : ""}" data-fav="${i}" aria-label="${e2(favLabel)}" aria-pressed="${fav ? "true" : "false"}">\u2665</button>` : staple ? '<span class="star">\u2605</span>' : ""}
+    <div class="name">${e2(p2.name)}</div>
+    <div class="tag${promo ? " promo" : ""}">${price}<small>${e2(p2.unit || "")}</small></div></div>`;
   }, placeholderTiles = (n = 5) => Array.from({ length: n }, () => '<div class="p placeholder"><div class="img"></div><div class="name">&nbsp;</div><div class="tag"><b>&nbsp;</b></div></div>').join("");
 
   // frontend/src/market-rows.js
@@ -1411,13 +1434,13 @@
       if (!b.items.length) return [`${rail}<div class="shelfrow"><div class="empty">${esc(b.error ? this.t("picnic_silent") : b.hint || this.t("shelf_empty"))}</div></div>`];
       let key = `b${i}`;
       this._lists[key] = b.items;
-      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles = (from, to) => b.items.slice(from, to).map((p, k) => tileHtml({
-        p,
+      let staples = new Set((this._state?.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean)), favs = this._favs(), hearts = !this._config.wish_mode && !b.plain, tiles = (from, to) => b.items.slice(from, to).map((p2, k) => tileHtml({
+        p: p2,
         i: from + k,
         list: key,
         money: (v) => this.money(v),
-        staple: b.staple || staples.has(p.id),
-        fav: hearts ? !!(p.pinned || favs.has(p.id)) : void 0,
+        staple: b.staple || staples.has(p2.id),
+        fav: hearts ? !!(p2.pinned || favs.has(p2.id)) : void 0,
         favLabel: this.t("favourite")
       })).join("");
       if (!b.wrap && b.items.length <= ROW_MAX) return [`${rail}<div class="shelfrow">${tiles(0, b.items.length)}</div>`];
@@ -1444,9 +1467,9 @@
         });
         return;
       }
-      this._rowIo || (this._rowWait = /* @__PURE__ */ new WeakMap(), this._rowIo = new IntersectionObserver((entries) => entries.forEach((e) => {
-        let el = e.target;
-        clearTimeout(this._rowWait.get(el)), e.isIntersecting ? fill(el) : el.firstChild && this._rowWait.set(el, setTimeout(() => {
+      this._rowIo || (this._rowWait = /* @__PURE__ */ new WeakMap(), this._rowIo = new IntersectionObserver((entries) => entries.forEach((e2) => {
+        let el = e2.target;
+        clearTimeout(this._rowWait.get(el)), e2.isIntersecting ? fill(el) : el.firstChild && this._rowWait.set(el, setTimeout(() => {
           el.isConnected && (el.style.minHeight = `${el.offsetHeight}px`, el.innerHTML = "");
         }, 1200));
       }), { root, rootMargin: "500px 0px" })), fresh.forEach((el) => {
@@ -1457,16 +1480,16 @@
       let limit = b.limit || this._config.per_shelf, results = await Promise.all(b.terms.map((term) => this._hub.search(term, limit).catch(() => null)));
       if (token !== this._token) return;
       let seen = /* @__PURE__ */ new Set(), items = [];
-      results.forEach((r) => (r || []).forEach((p) => {
-        !seen.has(p.id) && !p.excluded && (seen.add(p.id), items.push(p));
-      })), b.items = items.slice(0, b.limit || 16), b.error = results.every((r) => r === null);
+      results.forEach((r2) => (r2 || []).forEach((p2) => {
+        !seen.has(p2.id) && !p2.excluded && (seen.add(p2.id), items.push(p2));
+      })), b.items = items.slice(0, b.limit || 16), b.error = results.every((r2) => r2 === null);
       let section = this.shadowRoot.querySelector(`.board[data-board="${i}"]`);
       section && (section.innerHTML = this._boardHtml(b, i));
     }
   };
 
   // frontend/src/market-art.js
-  var path = (d, fill, stroke = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`, line = (d, stroke, w = 2) => path(d, "none", stroke, w), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r, color) => oval(x, y, r, r, color), box = (x, y, w, h, r, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`, group = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white = "#fffdf1", cream = "#ffefc0", pine = "#12523f", leaf = "#389748", lime = "#90cb38", gold = "#ffbe24", orange = "#ef7916", red = "#ee3c31", cherry = "#b81f3b", blue = "#2077ac", navy = "#18466b", leaves = group("rotate(-10)", [
+  var path = (d, fill, stroke = "none", w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`, line = (d, stroke, w = 2) => path(d, "none", stroke, w), oval = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, dot = (x, y, r2, color) => oval(x, y, r2, r2, color), box = (x, y, w, h, r2, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r2}" fill="${color}"/>`, group = (transform, art2) => `<g transform="${transform}">${art2}</g>`, white = "#fffdf1", cream = "#ffefc0", pine = "#12523f", leaf = "#389748", lime = "#90cb38", gold = "#ffbe24", orange = "#ef7916", red = "#ee3c31", cherry = "#b81f3b", blue = "#2077ac", navy = "#18466b", leaves = group("rotate(-10)", [
     path("M0 0Q-16 2-17-12Q-2-13 0 0", leaf),
     path("M0 0Q1-17 18-13Q15 1 0 0", lime),
     line("M-11-8L0 0 12-10", pine, 1.4)
@@ -1507,7 +1530,7 @@
     veg: [
       path("M30 51L14 27 27 28 31 35 31 16 41 18 39 35 49 24 53 28 39 52Z", lime, leaf),
       line("M30 48L35 53 42 46", leaf, 3),
-      ...[[20, 24, 12], [27, 16, 11], [36, 19, 15], [50, 21, 11], [31, 27, 10]].map(([x, y, r]) => oval(x, y + 2, r, r, "#136c43") + dot(x - 2, y - 2, r - 2, leaf) + oval(x - 5, y - 6, 3, 2, "#83c43a")),
+      ...[[20, 24, 12], [27, 16, 11], [36, 19, 15], [50, 21, 11], [31, 27, 10]].map(([x, y, r2]) => oval(x, y + 2, r2, r2, "#136c43") + dot(x - 2, y - 2, r2 - 2, leaf) + oval(x - 5, y - 6, 3, 2, "#83c43a")),
       group("translate(68 29) rotate(47)", [
         path("M-4 0Q-26-19-8-15L-6-10Q-9-30 2-23L3-11Q11-23 15-15L5 0Z", "#188246"),
         path("M-4 0Q-15-12-10-12L-3-7Q-5-22 0-18L1-6Q8-17 9-11L3 0Z", lime),
@@ -1728,7 +1751,7 @@
         path("M-8-8H6Q11-2 9 7H-10Z", "#9ae8e2"),
         path("M-10 5Q4 6 15 0V12L-14 18Z", white)
       ].join("")),
-      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r]) => dot(x, y, r, "#70c8d6") + dot(x, y, r - 1, "#c2f0f3") + dot(x - r * 0.4, y - r * 0.4, r * 0.34, white))
+      ...[[12, 14, 6], [51, 9, 4], [50, 19, 3], [83, 44, 7], [79, 56, 4]].map(([x, y, r2]) => dot(x, y, r2, "#70c8d6") + dot(x, y, r2 - 1, "#c2f0f3") + dot(x - r2 * 0.4, y - r2 * 0.4, r2 * 0.34, white))
     ],
     pets: [
       group("translate(35 31) rotate(-7)", [
@@ -2137,39 +2160,39 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e) => {
-        let img = e.target;
+      this._box = $("box"), this._lists = {}, this._nav = this._nav || [], this.shadowRoot.addEventListener("error", (e2) => {
+        let img = e2.target;
         img && img.tagName === "IMG" && img.dataset.full && img.src !== img.dataset.full && (noSmallPictures(), img.src = img.dataset.full);
-      }, !0), typeof MutationObserver < "u" && new MutationObserver(() => this._watchRows()).observe($("body"), { childList: !0, subtree: !0 }), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e) => {
-        e.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e.stopPropagation(), this._back());
-      }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e) => {
-        e.preventDefault();
+      }, !0), typeof MutationObserver < "u" && new MutationObserver(() => this._watchRows()).observe($("body"), { childList: !0, subtree: !0 }), $("back").addEventListener("click", () => this._back()), $("back2").addEventListener("click", () => this._back()), this.addEventListener("keydown", (e2) => {
+        e2.key === "Escape" && (this._nav.length || this._sheetOpen()) && (e2.stopPropagation(), this._back());
+      }), $("body").addEventListener("scroll", () => this._box.classList.toggle("scrolled", $("body").scrollTop > 160), { passive: !0 }), $("next").addEventListener("click", () => this._routeNext()), $("form").addEventListener("submit", (e2) => {
+        e2.preventDefault();
         let q = $("q").value.trim();
         q && ($("q").blur(), this._showSearch(q));
-      }), $("cart").addEventListener("click", () => this.showCart()), $("body").addEventListener("click", (e) => {
-        let d = e.target.closest("[data-dept]");
+      }), $("cart").addEventListener("click", () => this.showCart()), $("body").addEventListener("click", (e2) => {
+        let d = e2.target.closest("[data-dept]");
         if (d) return this._walkTo(d);
-        if (e.target.closest(".checkout")) return this.showCart();
-        if (e.target.closest(".routebtn")) return this._routeStart();
-        let k = e.target.closest("[data-kiosk]");
+        if (e2.target.closest(".checkout")) return this.showCart();
+        if (e2.target.closest(".routebtn")) return this._routeStart();
+        let k = e2.target.closest("[data-kiosk]");
         if (k) return k.dataset.kiosk === "recipes" ? this._showRecipes() : this._showWishes();
-        let j = e.target.closest("[data-jump]");
+        let j = e2.target.closest("[data-jump]");
         if (j) return this._showDept(j.dataset.jump);
-        let sec = e.target.closest("[data-sec]");
+        let sec = e2.target.closest("[data-sec]");
         if (sec && this._all) return this._allSection(+sec.dataset.sec);
-        if (e.target.closest("[data-offers]")) return this._showOffers();
-        let f = e.target.closest("[data-fav]");
+        if (e2.target.closest("[data-offers]")) return this._showOffers();
+        let f = e2.target.closest("[data-fav]");
         if (f) return this._toggleFav(f);
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => (this._lists[el.dataset.list] || [])[+el.dataset.i],
-        visual: (p) => ({ image: p.image }),
+        visual: (p2) => ({ image: p2.image }),
         targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
-        onTap: (p, el) => {
-          flyTo(this._box, el, $("cart"), p.image), this._take(p, el).catch(() => {
+        onTap: (p2, el) => {
+          flyTo(this._box, el, $("cart"), p2.image), this._take(p2, el).catch(() => {
           });
         },
-        onDrop: (p, el) => this._take(p, el).catch(() => {
+        onDrop: (p2, el) => this._take(p2, el).catch(() => {
         })
       }), window.ResizeObserver && new ResizeObserver(() => {
         let narrow = this._box.clientWidth < 640;
@@ -2188,8 +2211,8 @@
     _stateChanged(prev, state) {
       this._prepareCatalog();
       let $ = (id) => this.shadowRoot.getElementById(id), cart = state.cart || {};
-      $("cart").querySelector(".n").textContent = cart.count ?? "\u2013", $("cart").querySelector(".sum").textContent = this.money(cart.total), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e) => {
-        e && (e.classList.remove("bounce"), e.offsetWidth, e.classList.add("bounce"));
+      $("cart").querySelector(".n").textContent = cart.count ?? "\u2013", $("cart").querySelector(".sum").textContent = this.money(cart.total), prev && prev.cart?.count !== cart.count && [$("cart"), this.shadowRoot.querySelector(".checkout")].forEach((e2) => {
+        e2 && (e2.classList.remove("bounce"), e2.offsetWidth, e2.classList.add("bounce"));
       });
       let listsChanged = !prev || prev.staples !== state.staples || prev.offers !== state.offers || prev.country !== state.country || prev.pantry !== state.pantry || prev.wishes !== state.wishes || prev.can_scan !== state.can_scan;
       if (this._view === "market" && listsChanged && !this._walking && !this._routing) this._showMarket();
@@ -2209,30 +2232,30 @@
     _pinNow() {
       let box2 = this._box;
       if (!box2 || !this.isConnected) return;
-      let r = box2.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, lift = Math.max(0, Math.min(Math.round(r.bottom - bottom), r.height - 150));
+      let r2 = box2.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, lift = Math.max(0, Math.min(Math.round(r2.bottom - bottom), r2.height - 150));
       lift !== this._lift && (this._lift = lift, box2.style.setProperty("--lift", `${lift}px`));
     }
     disconnectedCallback() {
       super.disconnectedCallback(), clearInterval(this._tick), this._tick = null, window.removeEventListener("popstate", this._pop), this._hist = !1, window.removeEventListener("scroll", this._pin, { capture: !0 }), window.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("resize", this._pin), window.visualViewport?.removeEventListener("scroll", this._pin);
     }
     // A product from the shelf goes into the cart; something missing from the pantry is reordered (and marked as ordered there).
-    _take(p, el) {
+    _take(p2, el) {
       return this._config.wish_mode ? (el && el.classList.add("busy"), this.run(
-        this._hub.call("wish/add", { name: p.name, product_id: p.uid || String(p.id || "").startsWith("name:") ? null : p.id, image: p.image || null, price: p.promo_price ?? p.price ?? null }),
-        this.t("wished", { name: p.name })
+        this._hub.call("wish/add", { name: p2.name, product_id: p2.uid || String(p2.id || "").startsWith("name:") ? null : p2.id, image: p2.image || null, price: p2.promo_price ?? p2.price ?? null }),
+        this.t("wished", { name: p2.name })
       ).finally(() => {
         el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
-      })) : p.uid ? (el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p.uid }), this.t("added", { name: p.name })).finally(() => {
+      })) : p2.uid ? (el && el.classList.add("busy"), this.run(this._hub.call("pantry/reorder", { uid: p2.uid }), this.t("added", { name: p2.name })).finally(() => {
         el && (el.classList.remove("busy"), el.classList.add("ok"), setTimeout(() => el.classList.remove("ok"), 1400));
-      })) : this.addToCart(p, el);
+      })) : this.addToCart(p2, el);
     }
     /** Pantry items that run low or are used up, per department. */
     _needs() {
       let need = {};
-      return (this._state?.pantry || []).forEach((p) => {
-        if (p.status !== "low" && p.status !== "empty") return;
-        let d = departmentOf(p.name, this._hidden);
-        d && (need[d] = need[d] || []).push(p);
+      return (this._state?.pantry || []).forEach((p2) => {
+        if (p2.status !== "low" && p2.status !== "empty") return;
+        let d = departmentOf(p2.name, this._hidden);
+        d && (need[d] = need[d] || []).push(p2);
       }), need;
     }
     /** Weekly budget: a number in the card options or the state of a helper (e.g. input_number). */
@@ -2243,7 +2266,7 @@
     /** Delivery slot of the Picnic integration: found by its sensors, whatever they are called. */
     _slot() {
       let hass = this._hass, reg = hass.entities || {}, state = (key, option) => {
-        let id = option && this._config[option] || Object.keys(reg).find((e) => reg[e].platform === "picnic" && reg[e].translation_key === key);
+        let id = option && this._config[option] || Object.keys(reg).find((e2) => reg[e2].platform === "picnic" && reg[e2].translation_key === key);
         return id ? hass.states?.[id]?.state : void 0;
       }, date = (key, option) => {
         let v = state(key, option), d = v ? new Date(v) : null;
@@ -2279,8 +2302,8 @@
         <button class="no" data-no="${esc(w.uid)}" aria-label="${esc(this.t("wish_decline"))}">\u2715</button></div>`).join("") || `<p class="muted">${esc(this.t("wishes_empty"))}</p>`}</div>
       <form class="inline" id="w-form"><label class="field">${esc(this.t("wish_new"))}<input id="w-name" autocomplete="off" enterkeyhint="send"></label>
         <button class="btn primary">\u{1F49D} ${esc(this.t("wish_send"))}</button></form>
-      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">\u{1F6D2} ${esc(this.t("wish_all"))}</button></div>` : ""}`, root.querySelector("#w-name").value = typed, root.querySelector("#w-form").onsubmit = (e) => {
-        e.preventDefault();
+      ${!mine && wishes.length > 1 ? `<div class="row"><button class="btn primary" id="w-all">\u{1F6D2} ${esc(this.t("wish_all"))}</button></div>` : ""}`, root.querySelector("#w-name").value = typed, root.querySelector("#w-form").onsubmit = (e2) => {
+        e2.preventDefault();
         let input = root.querySelector("#w-name"), name = input.value.trim();
         if (!name) {
           input.focus();
@@ -2290,7 +2313,7 @@
         });
       }, root.querySelectorAll("[data-yes]").forEach((b) => {
         b.onclick = () => {
-          b.disabled = !0, this.run(this._hub.call("wish/accept", { uid: b.dataset.yes })).then((r) => this.toast(this.t("added", { name: r.name }))).catch(() => {
+          b.disabled = !0, this.run(this._hub.call("wish/accept", { uid: b.dataset.yes })).then((r2) => this.toast(this.t("added", { name: r2.name }))).catch(() => {
             b.disabled = !1;
           });
         };
@@ -2319,7 +2342,7 @@
       <form class="inline" id="r-form"><label class="field">${esc(this.t("recipe_dish"))}<input id="r-dish" autocomplete="off" enterkeyhint="search"></label>
         <label class="field" style="flex:0 0 76px">${esc(this.t("recipe_persons"))}<select id="r-persons">${[1, 2, 3, 4, 5, 6, 8].map((n) => `<option${n === (this._config.persons || 4) ? " selected" : ""}>${n}</option>`).join("")}</select></label>
         <button class="btn primary">${esc(this.t("recipe_go"))}</button></form>
-      <div class="chips" style="margin-top:10px">${recent.map((r) => `<button class="chip" data-dish="${esc(r.dish)}" data-persons="${r.persons || 4}">${esc(r.dish)}</button>`).join("")}</div>
+      <div class="chips" style="margin-top:10px">${recent.map((r2) => `<button class="chip" data-dish="${esc(r2.dish)}" data-persons="${r2.persons || 4}">${esc(r2.dish)}</button>`).join("")}</div>
       <div id="r-out"></div>`, (root) => {
         let out = root.querySelector("#r-out"), input = root.querySelector("#r-dish"), plan = async (dish, persons) => {
           out.innerHTML = `<p class="thinking">${esc(this.t("recipe_thinking"))}</p>`;
@@ -2335,23 +2358,23 @@
           ${res.ingredients.map((i, k) => `<label class="ingr${i.have ? " have" : ""}"><input type="checkbox" data-k="${k}"${i.have ? "" : " checked"}><span>${esc(i.name)}</span>
             <small>${i.have ? `\u2713 ${esc(this.t("recipe_have"))}` : `\u{1F7E1} ${esc(this.t("recipe_need"))}`}</small></label>`).join("")}
           <div class="row"><button class="btn primary" id="r-add"></button></div>`;
-          let add = out.querySelector("#r-add"), picked = () => [...out.querySelectorAll("input:checked")].map((c) => res.ingredients[+c.dataset.k].name), label = () => {
+          let add = out.querySelector("#r-add"), picked = () => [...out.querySelectorAll("input:checked")].map((c2) => res.ingredients[+c2.dataset.k].name), label = () => {
             add.textContent = `\u{1F6D2} ${this.t("recipe_add", { n: picked().length })}`, add.disabled = !picked().length;
           };
           out.onchange = label, label(), add.onclick = async () => {
             if (!this._config.wish_mode) {
               add.disabled = !0, add.textContent = this.t("loading");
               try {
-                let r = await this.run(this._hub.call("recipe/add", { names: picked() }));
-                this.closeSheet(), this.toast(r.failed.length ? this.t("recipe_partly", { n: r.added.length, failed: r.failed.join(", ") }) : this.t("recipe_done", { n: r.added.length }), { error: !r.added.length });
+                let r2 = await this.run(this._hub.call("recipe/add", { names: picked() }));
+                this.closeSheet(), this.toast(r2.failed.length ? this.t("recipe_partly", { n: r2.added.length, failed: r2.failed.join(", ") }) : this.t("recipe_done", { n: r2.added.length }), { error: !r2.added.length });
               } catch {
                 label();
               }
             }
           };
         };
-        root.querySelector("#r-form").onsubmit = (e) => {
-          e.preventDefault();
+        root.querySelector("#r-form").onsubmit = (e2) => {
+          e2.preventDefault();
           let dish = input.value.trim();
           dish ? (input.blur(), plan(dish, +root.querySelector("#r-persons").value)) : input.focus();
         }, root.querySelectorAll("[data-dish]").forEach((b) => {
@@ -2444,12 +2467,12 @@
         <span class="emo" aria-hidden="true">${art2}</span><span class="nm">${name}</span><span class="mini">${badges}</span>${stopNo}${live && extras[d.kind] || ""}</button>`;
       }).join(""), signs = plan.aisles.map(([x, y], i) => `<span class="sign" style="left:${x}%;top:${y}%" title="${esc(this.t("aisle", { n: i + 1 }))}">${i + 1}</span>`).join(""), doors = Object.entries(plan.doors).map(([key, [x, w]]) => `<span class="door ${key}" style="left:${x}%;width:${w}%"><i></i><i></i><span>${esc(this.t(key))} ${key === "exit" ? "\u2193" : "\u2191"}</span></span>`).join(""), me = this._me || plan.start, intro = live && !this._seen;
       this._seen = !0, this._flash = null;
-      let a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p, q, c, hair, t2, d]) => `<span class="walker" style="--x1:${p[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path2 = "";
+      let a = plan.aisles, ys = plan.walk, walkers = live ? [[a[1], a[2], "#3f7fbf", "#5a3b22", 34, 0], [a[a.length - 1], a[a.length - 2], "#d9603f", "#e8c36a", 41, -17]].map(([p2, q, c2, hair, t2, d]) => `<span class="walker" style="--x1:${p2[0]}%;--x2:${q[0]}%;--y1:${ys[0]}%;--y2:${ys[1]}%;--y3:${ys[2]}%;--c:${c2};--hair:${hair};--t:${t2}s;--d:${d}s"><i></i></span>`).join("") : "", path2 = "";
       if (route) {
-        let at = (id) => {
+        let at2 = (id) => {
           let it = plan.items.find((x) => x.id === id);
           return it ? [it.box[0] + it.box[2] / 2, id === "checkout" ? it.box[1] - 3 : Math.min(97, it.box[1] + it.box[3] + 2.5)] : null;
-        }, stopsAt = [me, ...route.stops.slice(route.i).map(at), at("checkout")].filter(Boolean), pts = [stopsAt[0]];
+        }, stopsAt = [me, ...route.stops.slice(route.i).map(at2), at2("checkout")].filter(Boolean), pts = [stopsAt[0]];
         stopsAt.slice(1).forEach((q) => {
           let from = pts[pts.length - 1];
           if (Math.abs(from[1] - q[1]) > 3) {
@@ -2467,7 +2490,7 @@
     _checkoutContent(cart, slot) {
       let budget = this._budget(), total = Number(cart?.total) || 0, minimum = slot?.minimum || 0, bar = budget > 0 ? `<span class="bar${total >= budget ? " over" : ""}"><i style="width:${Math.max(0, Math.min(100, Math.round(total / budget * 100)))}%"></i></span>
       <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "";
-      return `<span class="till"></span>${this._live && !this._narrow ? `<span class="ware">${(cart?.lines || []).filter((l) => l.image).slice(0, 3).map((l, k) => `<img style="--k:${k}" src="${esc(l.image)}" alt="">`).join("")}</span>` : ""}
+      return `<span class="till"></span>${this._live && !this._narrow ? `<span class="ware">${(cart?.lines || []).filter((l2) => l2.image).slice(0, 3).map((l2, k) => `<img style="--k:${k}" src="${esc(l2.image)}" alt="">`).join("")}</span>` : ""}
       <span class="total"><span class="digits">${marketIcon("cart")}<b class="n">${esc(cart?.count ?? "\u2013")}</b>
       <small class="sum">${esc(this.money(cart?.total))}</small></span>${bar}</span>${marketIcon("next")}`;
     }
@@ -2498,7 +2521,7 @@
       let d = this._dept(id);
       if (!d) return;
       this._trail("open", { v: VERSION, dept: id, sections: null, total: null, n: 0 });
-      let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p) => ({ uid: p.uid, id: p.product_id || `name:${p.name}`, name: p.name, image: p.image, unit: p.location || "" }));
+      let country = (this._state?.country || "de").toLowerCase(), staples = (this._state?.staples || []).filter((s) => departmentOf(s.name, this._hidden) === id), boards = [], missing = (this._needs()[id] || []).map((p2) => ({ uid: p2.uid, id: p2.product_id || `name:${p2.name}`, name: p2.name, image: p2.image, unit: p2.location || "" }));
       missing.length && boards.push({ label: this.t("missing_here"), items: missing });
       let mine = new Set((this._favIds || {})[id] || []), favs = (this._state?.staples || []).filter((s) => s.pinned && (staples.includes(s) || mine.has(s.product_id)));
       favs.length && boards.push({ label: this.t("favourites_here"), items: favs, staple: !0, wrap: !0 });
@@ -2516,11 +2539,11 @@
         "",
         `<div class="allbar" id="allbar"></div><div id="allbody"><section class="board"><div class="rail"><span>&nbsp;</span></div><div class="shelfrow">${placeholderTiles()}</div></section></div>`
       ), this._deptCatalog(id, d, top, shelves, this._token);
-      let r = this._route;
-      if (r && r.stops[r.i] === id) {
-        let next = r.stops[r.i + 1], nd = next && this._dept(next), btn = this.shadowRoot.getElementById("next");
-        btn.textContent = `${r.i + 1}/${r.stops.length} \xB7 ${nd ? this.t("next_stop", { dept: this._narrow ? nd.emoji : `${nd.emoji} ${this._label(nd)}` }) : this.t("to_checkout")}`, btn.hidden = !1;
-      } else r && (this._route = null);
+      let r2 = this._route;
+      if (r2 && r2.stops[r2.i] === id) {
+        let next = r2.stops[r2.i + 1], nd = next && this._dept(next), btn = this.shadowRoot.getElementById("next");
+        btn.textContent = `${r2.i + 1}/${r2.stops.length} \xB7 ${nd ? this.t("next_stop", { dept: this._narrow ? nd.emoji : `${nd.emoji} ${this._label(nd)}` }) : this.t("to_checkout")}`, btn.hidden = !1;
+      } else r2 && (this._route = null);
     }
     _showPromo() {
       let st = this._state || {}, boards = [], favs = (st.staples || []).filter((s) => s.pinned);
@@ -2629,19 +2652,19 @@
     }
     // The heart on a tile: remember this product for the next shopping trip.
     _toggleFav(btn) {
-      let el = btn.closest(".p"), p = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
-      if (!p) return;
+      let el = btn.closest(".p"), p2 = el && (this._lists[el.dataset.list] || [])[+el.dataset.i];
+      if (!p2) return;
       let on = !btn.classList.contains("on");
       btn.classList.toggle("on", on), btn.classList.add("pop"), btn.setAttribute("aria-pressed", String(on));
-      let generic = String(p.id || "").startsWith("name:");
+      let generic = String(p2.id || "").startsWith("name:");
       return this.run(this._hub.call("pin", {
-        name: p.name,
-        product_id: generic ? p.product_id || null : p.id,
-        image: p.image || null,
-        price: p.promo_price ?? p.price ?? null,
-        unit: p.unit || null,
+        name: p2.name,
+        product_id: generic ? p2.product_id || null : p2.id,
+        image: p2.image || null,
+        price: p2.promo_price ?? p2.price ?? null,
+        unit: p2.unit || null,
         pinned: on
-      }), this.t(on ? "favourite_added" : "favourite_removed", { name: p.name })).catch(() => btn.classList.toggle("on", !on));
+      }), this.t(on ? "favourite_added" : "favourite_removed", { name: p2.name })).catch(() => btn.classList.toggle("on", !on));
     }
     // One step back, from wherever you are: a sheet closes, a view returns to the one you came from.
     _back() {
@@ -2671,14 +2694,14 @@
       }
       this._hist && (this._hist = !1, this._back(), this._histSync());
     }
-    _showAisle(title, nav, boards, kind, extra = "", after = "") {
+    _showAisle(title, nav, boards, kind2, extra = "", after = "") {
       this._view = "aisle";
       let top = this._nav[this._nav.length - 1];
       (!top || top.kind !== nav.kind || top.id !== nav.id) && this._nav.push({ ...nav, title }), this._nav.length > 12 && this._nav.shift(), this._histSync(), this._all = null;
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
       this._box.classList.add("in-aisle"), $("back").hidden = !1, $("back2").hidden = !1;
       let from = this._nav[this._nav.length - 2];
-      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t(this._config.wish_mode ? "wish_hint" : "shelf_hint"))}</div>${extra}
+      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind2}"><div class="hint">${esc(this.t(this._config.wish_mode ? "wish_hint" : "shelf_hint"))}</div>${extra}
       ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}${after}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
         b.items || this._fill(b, i, token);
       });
@@ -2688,97 +2711,479 @@
     for (let name of Object.getOwnPropertyNames(part.prototype))
       name !== "constructor" && Object.defineProperty(PicnicMarketCard.prototype, name, Object.getOwnPropertyDescriptor(part.prototype, name));
 
-  // frontend/src/pantry-card.js
-  var RE_DOOR = /(tür|door|deur|porte)/i, RE_FRIDGE = /(kühl|fridge|koelkast|frigo|réfrig)/i, RE_FRIDGE_PART = /(gemüse|vegetable|groente|légume|zero|crisper)/i, RE_FREEZER = /(gefrier|tiefkühl|freezer|vriez|congél)/i, LOW = /* @__PURE__ */ new Set(["low", "empty"]), CSS2 = `
-  .box { min-height:420px; }
-  .head .tools { display:flex; gap:6px; flex:0 0 auto; }
-  .iconbtn { border:none; width:40px; height:40px; border-radius:12px; background:rgba(0,0,0,.07); cursor:pointer; font-size:19px; }
-  .box.dark .iconbtn { background:rgba(255,255,255,.1); }
-  .filters { display:flex; gap:6px; padding:10px 12px 0; flex-wrap:wrap; }
-  /* signs like the ones above the shelves in the market */
-  .filters .chip { border:none; border-radius:6px 6px 0 0; padding:7px 12px; font-weight:700; font-size:13px; background:rgba(0,0,0,.1); color:inherit; box-shadow:0 2px 0 rgba(0,0,0,.18); }
-  .box.dark .filters .chip { background:rgba(255,255,255,.12); }
-  .filters .chip.on { background:#f4c430; color:#2b2b2b; }
-  .filters .chip.alert { background:#ffe0cc; color:#c43e00; }
-  .filters .chip.alert.on { background:#e65100; color:#fff; }
-  .rooms { display:flex; flex-direction:column; gap:26px; padding:14px 12px 128px; }
-  /* A cupboard is built like a shelf unit in the market: a sign on top, uprights left and right, boards with a front edge. */
-  .cab { --up:#8a6a43; --plank:#b08a5c; --edge:#7b5d3c; --sign:#f4c430; --signink:#2b2b2b;
-    position:relative; margin-top:24px; padding:12px 10px 10px; border:solid var(--up); border-width:0 7px 9px; border-radius:0 8px 6px 6px;
-    background:linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,0) 12px), repeating-linear-gradient(90deg, rgba(90,60,20,.07) 0 2px, transparent 2px 66px), linear-gradient(180deg, rgba(190,150,95,.14), rgba(150,105,55,.26));
-    box-shadow:0 9px 14px rgba(0,0,0,.2); }
-  .cab::before { content:attr(data-name); position:absolute; top:-24px; left:-7px; height:24px; box-sizing:border-box; padding:3px 12px; font-weight:700; font-size:13px;
-    background:var(--sign); color:var(--signink); border-radius:6px 6px 0 0; }
-  /* fridge: white enamel, light strip on top, glass boards */
-  .cab.fridge { --up:#dfe9ef; --plank:#e9f1f5; --edge:#8fb4cc; --sign:#cfe9f7; border-radius:0 14px 10px 10px;
-    background:linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,0) 10px), repeating-linear-gradient(180deg, rgba(255,255,255,.12) 0 1px, transparent 1px 9px), linear-gradient(180deg, rgba(150,210,245,.18), rgba(90,170,225,.32)); }
-  /* freezer: dark frame, frosted drawers */
-  .cab.freezer { --up:#2f6f9c; --plank:#2f6f9c; --edge:#1a4566; --sign:#cfe9f7; border-radius:0 10px 8px 8px;
-    background:linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0) 12px), radial-gradient(circle, rgba(255,255,255,.5) 0 1px, transparent 2px) 0 0/23px 19px, linear-gradient(180deg, rgba(200,235,250,.38), rgba(120,190,230,.46)); }
-  .inside { display:flex; gap:10px; align-items:stretch; }
-  .main { flex:1; display:flex; flex-direction:column; gap:10px; min-width:0; }
-  .doorcol { flex:0 0 31%; display:flex; flex-direction:column; gap:10px; border-left:5px solid var(--up); padding-left:9px; box-shadow:-2px 0 0 rgba(0,0,0,.08); }
-  .comp { position:relative; min-height:88px; padding:24px 8px 8px; transition:box-shadow .15s ease, transform .15s ease;
-    border-bottom:11px solid var(--plank); box-shadow:inset 0 -2px 0 rgba(255,255,255,.28), 0 3px 0 var(--edge), 0 7px 9px rgba(0,0,0,.14); }
-  .cab.fridge .comp { border-bottom-width:6px; border-bottom-color:rgba(190,225,245,.95); background:linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.08));
-    box-shadow:inset 0 -1px 0 rgba(255,255,255,.9), 0 2px 0 var(--edge), 0 6px 8px rgba(40,100,150,.14); }
-  .cab.freezer .comp { border:2px solid rgba(255,255,255,.75); border-bottom:9px solid var(--plank); border-radius:8px 8px 3px 3px; background:linear-gradient(118deg, rgba(255,255,255,.3) 0 30%, rgba(255,255,255,.12) 30% 100%);
-    box-shadow:0 3px 0 var(--edge), 0 7px 9px rgba(0,0,0,.14); }
-  .cab.freezer .comp::after { content:''; position:absolute; top:7px; right:12px; width:46px; height:7px; border-radius:4px; background:rgba(255,255,255,.85); box-shadow:0 1px 2px rgba(0,0,0,.25); }
-  .comp .label { position:absolute; top:3px; left:8px; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; background:rgba(255,255,255,.82); color:#333; padding:1px 7px; border-radius:4px; }
-  .comp.unsorted { background:repeating-linear-gradient(135deg, rgba(0,0,0,.03) 0 10px, rgba(0,0,0,.07) 10px 20px) !important; }
-  .comp.drop-hover { transform:none !important; box-shadow:0 0 0 4px var(--primary-color,#03a9f4) !important; }
-  .items { display:flex; flex-wrap:wrap; gap:8px; }
-  .it { position:relative; width:76px; display:flex; flex-direction:column; align-items:center; cursor:grab; -webkit-user-select:none; user-select:none;
-    -webkit-touch-callout:none; touch-action:pan-y; transition:transform .15s ease, opacity .15s ease; }
-  .it .pic { position:relative; width:64px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:36px;
-    box-shadow:0 2px 5px rgba(0,0,0,.15); overflow:hidden; }
-  .it .pic img { max-width:90%; max-height:90%; object-fit:contain; pointer-events:none; -webkit-user-drag:none; }
-  .it .nm { font-size:11px; line-height:1.15; text-align:center; margin-top:4px; max-height:2.3em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; color:#222; }
-  .it .qty { position:absolute; top:-6px; right:2px; min-width:22px; height:22px; padding:0 5px; box-sizing:border-box; border-radius:11px; background:#37474f; color:#fff;
-    font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
-  .it.st-low .pic { box-shadow:0 0 0 3px #ffb300, 0 2px 5px rgba(0,0,0,.15); }
-  .it.st-empty .pic { box-shadow:0 0 0 3px #e53935; opacity:.55; filter:grayscale(.6); }
-  .it.st-ordered .pic::after { content:'\u{1F6D2}'; position:absolute; bottom:2px; left:2px; font-size:16px; }
-  .it.pressed { transform:translateY(-3px) scale(1.05); }
+  // frontend/src/pantry-styles.js
+  var PANTRY_CSS = `
+  .box { container-type:inline-size; min-height:420px; --floor:#f7f6ef; --ink:#153d32; --trim:#16614f;
+    --face:#fff; --chip:#e4ece4; --rim:#cbd9ce; --glass:#c3dfec; --steel:#edf4f5; --depth:#97b4c3; }
+  .box.dark { --floor:#102724; --ink:#ecf8f2; --trim:#154d41; --face:#1c3833; --chip:#274540; --rim:#3b5f55;
+    --glass:#254453; --steel:#486578; --depth:#132f3d; }
+  .box svg { display:block; width:21px; height:21px; flex:none; }
+  .box button { touch-action:manipulation; }
+  .box button:focus-visible, .box input:focus-visible, .box select:focus-visible { outline:3px solid #228ed5; outline-offset:1px; }
+  .box .head, .box.dark .head { background:var(--trim); color:#fff; padding:8px 14px; border:none; gap:9px; }
+  .head > svg { width:27px; height:27px; }
+  .head .title { font-size:clamp(17px,2.4cqw,22px); letter-spacing:-.025em; }
+  .iconbtn { border:none; border-radius:14px; width:42px; height:42px; display:grid; place-items:center;
+    padding:0; color:white; background:#ffffff22; cursor:pointer; }
+  .iconbtn#add { color:#174332; background:#ffce61; }
+  .iconbtn#add svg { stroke-width:2.5; width:24px; height:24px; }
+  .filters { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; padding:10px 12px 0; }
+  .filters:empty { display:none; }
+  .filters > div { display:flex; flex-wrap:wrap; gap:5px; max-width:100%; }
+  .filters .chip { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:35px; max-width:100%;
+    font-size:13px; font-weight:650; border:none; border-radius:12px; color:var(--ink); background:var(--chip);
+    padding:6px 11px; overflow-wrap:anywhere; }
+  .filters .chip svg { width:16px; height:16px; }
+  .filters .chip.on { color:#fff; background:#15624d; }
+  .filters .alert { color:#754100; background:#ffecbc; }
+  .filters .due { color:#943627; background:#ffe3d7; }
+  .filters .alert.on { color:#fff; background:#944a04; }
+  .filters .due.on { color:#fff; background:#a23426; }
+  .box.dark .filters .chip.on { box-shadow:inset 0 0 0 1px #ffffff90; }
+  .body { min-height:0; overflow-x:hidden; scrollbar-width:thin; }
+  .rooms { display:grid; gap:18px; padding:12px; grid-template-columns:minmax(0,1fr); }
+  .cab { --metal:linear-gradient(115deg,#ffffff75,transparent 36%,#ffffff15 60%,#00000012),var(--steel);
+    position:relative; border-radius:21px; padding:0 10px 11px; background:var(--metal); border:1px solid var(--depth);
+    box-shadow:inset 0 2px 0 #ffffff80,inset 0 -3px 0 #264b5a24,0 6px 12px #112e3a18; }
+  .cab-title { display:flex; align-items:center; gap:7px; color:#194354; margin:0; padding:9px 5px;
+    font-size:16px; line-height:1.16; font-weight:750; letter-spacing:-.015em; }
+  .cab-title span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .cab-title small { font-size:12px; font-weight:650; letter-spacing:0; padding:4px 9px;
+    border-radius:12px; background:#ffffffa8; font-variant-numeric:tabular-nums; }
+  .dark .cab-title { color:#f1fbff; }
+  .dark .cab-title small { background:#17363d91; }
+  .inside { position:relative; display:flex; align-items:stretch; gap:8px; }
+  .inside > div { position:relative; min-width:0; flex:1; border-radius:12px; overflow:hidden;
+    padding:9px 5px 6px; display:flex; flex-direction:column; gap:4px;
+    background:linear-gradient(90deg,#30576b1c,transparent 9%,transparent 91%,#30576b1c),
+      radial-gradient(ellipse at 50% 0%, #ffffffed, transparent 56%),var(--glass);
+    box-shadow:inset 0 3px 7px #28465740,0 1px 0 #ffffff95; }
+  .inside .doorcol:not(:only-child) { flex:0 0 28%; }
+  .dark .inside > div { background:radial-gradient(ellipse at 50% 0%,#6aaacc4f,transparent 55%),var(--glass); }
+  .fridge .inside > div::before, .freezer .inside > div::before { content:''; position:absolute; top:3px; left:25%; right:25%;
+    height:4px; background:#fff; border-radius:4px; box-shadow:0 0 5px 2px #f4ffffbb,0 3px 16px 3px #8ce2ffbb; }
+  .comp { position:relative; flex:1; min-height:70px; padding:4px 4px 9px; display:flex; flex-direction:column;
+    border-radius:6px; background:linear-gradient(180deg,#f6fcff33,transparent 40%,#8bc5de18 95%,#47769044);
+    box-shadow:0 5px 7px -5px #255974aa; }
+  .comp::after { content:''; position:absolute; pointer-events:none; bottom:0; left:0; right:0; height:6px;
+    background:linear-gradient(180deg,#fff 0 18%,#c2e8f780 20% 62%,#7bb2cbb0 68% 80%,#ddefff);
+    border-radius:4px; box-shadow:0 2px 3px #23546535; }
+  .doorcol .comp, .comp.crisper, .freezer .comp { border:1px solid #ffffff99; border-radius:11px;
+    box-shadow:inset 0 -12px 18px #ffffff24,0 3px 5px #204a672b; }
+  .doorcol .comp::after, .comp.crisper::after, .freezer .comp::after { bottom:0; height:8px; border-radius:0 0 9px 9px;
+    background:linear-gradient(117deg,transparent 28%,#ffffff96 29% 42%,transparent 43%),linear-gradient(#fff,#c8effea6,#77b2ce9c); }
+  .comp.crisper { background:linear-gradient(150deg,#dcf8e988,#aadbd766); }
+  .dark .comp.crisper { background:#245348; }
+  .cab.freezer { --glass:#add5ef; --steel:#dcebf6; --depth:#8cacc2; }
+  .dark .cab.freezer { --glass:#1f425e; --steel:#396181; --depth:#173247; }
+  .freezer .comp { background:linear-gradient(120deg,#ffffff37 22%,transparent 22% 54%,#ffffff26 54% 60%,transparent 60%); }
+  .freezer .comp::before, .comp.crisper::before { content:''; position:absolute; bottom:2px; left:40%; width:20%; height:5px;
+    border-radius:8px; z-index:1; background:#f6fcff; box-shadow:0 1px 2px #28465c99; pointer-events:none; }
+  .cab.shelf { --steel:#e8c89f; --glass:#f4dfc2; --depth:#b49165; }
+  .dark .cab.shelf { --steel:#72573d; --glass:#47382c; --depth:#332921; }
+  .shelf .comp::after { background:linear-gradient(#ffe1a7,#c99055 40% 74%,#946538); }
+  .comp .label { font-size:12px; font-weight:720; letter-spacing:.005em; line-height:1.2; color:#2c5365;
+    margin:1px 0 5px; padding:1px 4px; overflow-wrap:anywhere; }
+  .shelf .label, .shelf .cab-title { color:#634326; }
+  .comp.crisper .label { color:#1e5c4c; }
+  .dark .comp .label, .dark .cab-title { color:#e4f6ff; }
+  .comp.drop-hover { transform:none !important; box-shadow:inset 0 0 0 3px #1672b9 !important; background:#76cfff5c; }
+  .items { display:grid; align-items:start; gap:8px 4px; margin-block:auto;
+    grid-template-columns:repeat(auto-fit, minmax(min(100%,clamp(58px,11cqw,95px)),1fr)); }
+  .items:empty { min-height:45px; }
+  .box .it { position:relative; cursor:grab; display:flex; flex-direction:column; align-items:center; min-width:0;
+    justify-self:center; width:100%; max-width:150px; border:none; border-radius:11px; padding:1px 0 3px; background:none; color:#142f3e; -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none; touch-action:pan-y; transition:transform .15s, opacity .15s; }
+  .dark .it { color:#fff; }
+  .box .it:focus-visible { outline-offset:0; }
+  @media (hover:hover) { .it:hover { background:#ffffff59; } .dark .it:hover { background:#0002; } }
+  .pic { display:grid; place-items:center; width:100%; height:clamp(50px,13cqw,82px); font-size:36px; line-height:1; }
+  .pic .fallback { display:grid; place-items:center; width:100%; height:100%; }
+  .pic img + .fallback { display:none; }
+  .pic img { display:block; width:94%; height:100%; min-height:0; min-width:0; max-width:84px; object-fit:contain; border-radius:9px; pointer-events:none; }
+  .pic svg { width:100%; height:100%; max-width:88px; min-height:0; filter:drop-shadow(0 3px 2px #14394720); }
+  .it .nm, .it .date, .it .state { max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; text-align:center;
+    line-height:1.15; font-weight:650; font-size:clamp(11px,1.9cqw,13px); }
+  .it .nm { margin:2px 0; line-height:16px; text-wrap:balance; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .it .qty { position:absolute; top:0; right:max(2%, calc(50% - 46px)); min-width:20px; box-sizing:border-box; padding:3px 5px;
+    background:#164f42; border-radius:20px; box-shadow:0 1px 4px #18394526; color:white; font-size:12px; line-height:1.12; font-weight:750; }
+  .it .state, .it .date { padding:2px 6px; margin-bottom:2px; border-radius:8px; font-size:11px; font-weight:700; }
+  .it .date.later { color:#13583b; background:#dcf7de; }
+  .it .date.soon, .it.st-low .state { color:#694103; background:#ffe399; }
+  .it .date.past, .it.st-empty .state, .it.st-empty .qty { background:#b72f25; color:white; }
+  .it.st-ordered .state { background:#dbeeff; color:#154772; }
+  .it.st-empty .pic { opacity:.64; filter:grayscale(.45); }
+  .it.pressed { transform:translateY(-2px); }
+  .it.busy, .it.lifted { opacity:.45; }
   .it.swiping { transition:none; z-index:3; }
-  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.35; }
+  .it.swiping::before { position:absolute; top:18px; z-index:2; font-size:13px; font-weight:800; color:#fff; padding:3px 7px; border-radius:10px; opacity:.5; }
   .it.swiping.sw-right::before, .it.swiping.sw-left::before { opacity:1; }
-  .it.swiping.to-right::before { content:'\u22121'; background:#1e88e5; left:-34px; }
-  .it.swiping.to-left::before { content:'\u{1F6D2}'; background:#2e7d32; right:-36px; }
-  .it.swiping.sw-right .pic { box-shadow:0 0 0 3px #1e88e5; }
-  .it.swiping.sw-left .pic { box-shadow:0 0 0 3px #2e7d32; }
-  .it.lifted { opacity:.25; }
-  .it.ok .pic { box-shadow:0 0 0 3px #2e9d5b; }
-  .it.busy { opacity:.5; }
-  .dock { position:absolute; left:0; right:0; bottom:0; height:116px; pointer-events:none; z-index:6;
-    background:linear-gradient(to top, var(--floor) 58%, rgba(0,0,0,0)); }
-  .bin { pointer-events:auto; position:absolute; left:14px; bottom:14px; width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
-    background:radial-gradient(circle at 35% 30%, #8d6e63, #4e342e); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    box-shadow:0 6px 18px rgba(0,0,0,.35); transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease; opacity:.6; }
-  .bin .ico { font-size:30px; line-height:1; }
-  .bin small { font-size:11px; }
-  .box.dragging .bin { opacity:1; transform:scale(1.08); }
-  .bin.drop-hover { box-shadow:0 0 0 8px rgba(229,57,53,.5), 0 8px 22px rgba(0,0,0,.35) !important; }
-  .dock .cartbtn { pointer-events:auto; }
-  .draghint { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); font-size:12px; opacity:.6; text-align:center; width:40%; }
-  .box.dragging .draghint { opacity:0; }
-  .detail-head { display:flex; gap:12px; align-items:center; margin-bottom:6px; }
-  .detail-head .pic { width:64px; height:64px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:36px;
-    box-shadow:0 2px 5px rgba(0,0,0,.15); flex:0 0 64px; }
-  .detail-head .pic img { max-width:90%; max-height:90%; object-fit:contain; }
-  .detail-head h3 { margin:0; }
-  .sugg { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:220px; overflow:auto; }
-  .sugg button { display:flex; align-items:center; gap:10px; border:1px solid var(--divider-color, rgba(0,0,0,.12)); background:none; border-radius:10px; padding:6px 8px;
-    cursor:pointer; text-align:left; }
-  .sugg button.on { border-color:var(--primary-color,#03a9f4); box-shadow:0 0 0 2px var(--primary-color,#03a9f4); }
-  .sugg img { width:36px; height:36px; object-fit:contain; }
-  .sugg small { opacity:.6; display:block; }
-  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .it.swiping.to-right::before { content:'\u22121'; background:#1360a7; left:0; }
+  .it.swiping.to-left::before { content:'\u{1F6D2}'; background:#186048; right:0; }
+  .wish .it.swiping.to-left::before { content:'\u2665'; }
+  .dock { display:flex; flex:none; justify-content:space-between; gap:8px; align-items:center; padding:9px 12px;
+    border-top:1px solid var(--rim); background:var(--face); }
+  .dock button { position:static; flex:none; display:flex; align-items:center; justify-content:center; gap:6px; box-sizing:border-box;
+    cursor:pointer; height:48px; border-radius:15px; border:none; font-size:13px; font-weight:650; padding:0 14px; box-shadow:none; }
+  .dock .bin { background:#ffebe5; color:#96332b; }
+  .dock .cartbtn { background:#09654a; color:white; flex-direction:row; width:auto; }
+  .dock .cartbtn b, .dock .cartbtn small { font-size:14px; font-weight:700; }
+  .dock .sum:not(:empty) { border-left:1px solid #ffffff69; padding-left:8px; }
+  .dock .bin.drop-hover { box-shadow:0 0 0 4px #b72a20 !important; }
+  .dock .cartbtn.drop-hover { box-shadow:0 0 0 4px #078652 !important; }
+  .dock .help { padding:0 6px; color:inherit; background:transparent; min-width:36px; }
+  .dock .help span { font-size:12px; }
+  .dock .drop-hover, .box.dragging .cartbtn { transform:scale(1.03) !important; }
+  .box .toast { bottom:76px; width:max-content; max-width:min(480px, calc(100% - 24px)); border-radius:16px; box-sizing:border-box; z-index:50; }
+  .box .toast span { white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
+  .box .toast button { flex:none; }
+  .box .sheet-in { background:var(--face); color:var(--ink); box-sizing:border-box; max-width:570px; margin:auto auto 0;
+    padding:16px; max-height:96%; overflow-x:hidden; }
+  .sheet-in .detail-head { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  .detail-head .pic { width:62px; flex:none; height:62px; }
+  .detail-head h3 { margin:0; overflow-wrap:anywhere; }
+  .sheet-in .field { font-weight:600; min-width:0; }
+  .sheet-in .field input, .sheet-in .field select { min-width:0; box-sizing:border-box; max-width:100%; width:100%;
+    color:var(--ink); font-size:16px; font-weight:400; border-color:var(--rim); background:var(--floor); }
+  .sheet-in .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .sheet-in .stepper button, .sheet-in .btn, .sheet-in .chip { min-height:40px; background:var(--chip); border:0; color:var(--ink); }
+  .sheet-in .stepper button { width:40px; }
+  .sheet-in .btn.primary, .sheet-in .chip.on { background:#14644d; color:#fff; }
+  .sheet-in .btn.danger { background:#ffe5de; color:#962e20; }
+  .sheet-in .row { align-items:stretch; }
+  .sheet-in .row button { flex:1 1 auto; }
+  .sheet-in .sheet-x { background:var(--chip); }
+  .sheet-in .cart-name { overflow-wrap:anywhere; }
+  .sheet-in .cart-row { border-color:var(--rim); }
+  .dark .sheet-in .field input { color-scheme:dark; }
+  .sheet-in .amount { display:flex; align-items:center; justify-content:space-between; margin-block:10px; }
   .check { display:flex; gap:8px; align-items:center; margin:12px 0; font-size:14px; }
-`, PicnicPantryCard = class extends PicnicBaseCard {
+  .sugg { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:200px; overflow:auto; }
+  .sugg button { display:flex; align-items:center; gap:10px; border:1px solid var(--rim); background:none; border-radius:10px; padding:6px 8px; cursor:pointer; text-align:left; overflow-wrap:anywhere; }
+  .sugg button.on { border-color:#15684b; box-shadow:inset 0 0 0 2px #15684b; }
+  .sugg img { width:36px; height:36px; object-fit:contain; }
+  .sugg small { opacity:.75; display:block; }
+  .empty { color:inherit; padding:8px; text-align:center; }
+  @container (max-width:640px) {
+    .filters { padding:8px 8px 0; }
+    .filters > div { flex:1 1 100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .filters > div > :last-child:nth-child(odd) { grid-column:1 / -1; }
+    .filters .chip { padding:6px 5px; font-size:12px; }
+    .rooms { padding:9px 6px 12px; }
+    .cab { padding:0 6px 9px; border-radius:16px; }
+    .cab-title { padding:8px 3px; font-size:15px; }
+    .inside { gap:5px; }
+    .inside > div { padding:8px 3px 4px; }
+    .inside .doorcol:not(:only-child) { flex-basis:26%; }
+    .comp { padding:4px 2px 9px; }
+    .comp .label { padding:0 2px; font-size:11px; }
+    .items { gap:6px 3px; }
+    .dock { padding:8px; gap:4px; }
+    .dock button { padding:0 10px; font-size:12px; }
+    .dock .help span { display:none; }
+    .it .nm { line-height:14px; letter-spacing:-.02em; }
+    .it .qty { right:max(2%, calc(50% - 32px)); }
+    .it .date, .it .state { font-size:10px; padding:2px 4px; }
+  }
+  @container (max-width:410px) {
+    .box .head { padding:6px 9px; gap:6px; }
+    .box .sheet-in { padding:12px; }
+    .cart-row { display:grid; grid-template-columns:40px 1fr auto; gap:5px; }
+    .cart-row img, .cart-row .cart-ph { grid-row:1 / 3; }
+    .cart-name { grid-column:2 / -1; }
+    .cart-list { clear:both; }
+    .cart-price { justify-self:end; }
+    .it .qty { font-size:11px; padding:2px 4px; min-width:17px; }
+  }
+  @container (max-width:335px) {
+    .dock .bin span { display:none; }
+    .items { grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr)); }
+    .filters .chip svg { display:none; }
+    .sheet-in .chip { font-size:13px; padding:6px 10px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .box .it, .box .cartbtn, .box .toast { transition:none; animation:none; } }
+`;
+
+  // frontend/src/pantry-art.js
+  var p = (d, fill, stroke = "none", w = 1.2) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`, l = (d, color, width = 2) => p(d, "none", color, width), e = (cx, cy, rx, ry, fill) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`, c = (x, y, r2, color) => e(x, y, r2, r2, color), r = (x, y, w, h, rad, color) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rad}" fill="${color}"/>`, g = (transform, art2) => `<g transform="${transform}">${art2}</g>`, at = (x, y, angle, scale, art2) => g(`translate(${x} ${y}) rotate(${angle}) scale(${scale})`, art2), white2 = "#fffefa", cream2 = "#fff4cc", gold2 = "#ffbf23";
+  var scarlet = "#ec392e", wine = "#a21b32", pine2 = "#145339", green = "#259449", lime2 = "#8bc844", blue2 = "#287ecc", navy2 = "#144c81", ice = "#c9e6f4", leaves2 = p("M0 0Q-10 1-12-9Q-3-10 0 0", green) + p("M0 0Q1-12 13-9Q10 1 0 0", lime2) + l("M-8-6L0 0 9-7", pine2, 1), tomato2 = e(0, 0, 14, 13, wine) + e(-1, -1, 13, 12, scarlet) + e(-4, -2, 9, 10, "#ff5533") + p("M0-10L7-13 5-9 11-7 3-7 0-3-2-7-10-6-5-10-6-13Z", pine2) + l("M-10-1Q-9-5-6-5", "#ffc3a0", 2.4), egg2 = p("M0-12C-8-12-16 12 0 12S8-12 0-12", "#ce7735", "#a96133") + e(-1.5, -1, 7.5, 10.5, "#f3b974") + e(-4, -5, 2, 3.5, cream2), salami = c(0, 0, 12.5, "#7c1d21") + c(0, 0, 11.5, "#ffd3ab") + c(0, 0, 10, "#cf4540") + [[-5, -4, 2], [4, -6, 1.4], [2, 2, 2.4], [-5, 4, 1.6], [6, 5, 1.3], [0, -3, 1]].map(([x, y, a]) => c(x, y, a, cream2)).join(""), bean = e(0, 0, 8.5, 5.8, "#41211c") + e(-1, -1, 7.5, 4.7, "#8e4d2a") + l("M-7 0Q-1-3 1 0T7 0", "#e4a866", 1.7), cap = (color, shine, w = 19) => r(32 - w / 2, 4, w, 8, 2, color) + e(32, 4.6, w / 2, 1.6, shine) + l("M27 7V10M30 7V10M33 7V10", shine, 1.3), sauce = (mustard) => {
+    let dark = mustard ? "#ba6011" : "#9d1c2b", base = mustard ? gold2 : "#e73227", trim = mustard ? navy2 : pine2;
+    return [
+      p("M25 14H39V19Q39 21 45 26Q49 30 48 36L47 53Q47 59 32 59T17 53L16 36Q15 30 19 26Q25 21 25 19Z", dark, dark),
+      p("M25 15H35Q35 21 40 27Q44 32 41 53Q40 58 26 57Q18 57 18 52L17 34Q17 29 22 25Q27 21 25 15", base),
+      l("M27 20Q27 24 22 27L20 31", mustard ? "#ffeb8f" : "#ff9678", 2.6),
+      p("M24 12Q24 9 27 9L29 3H35L37 9Q41 9 40 12V16H24Z", trim),
+      l("M26 11H37M30 5L30 8", mustard ? "#68b8d7" : "#6dc989", 1.6),
+      p("M18 33L24 32Q32 26 40 32L46 33L44 46Q32 57 20 46Z", white2, trim, 1.8),
+      mustard ? p("M23 39L32 32 41 39 32 48Z", gold2) + l("M27 41L32 35 37 41", navy2, 2.8) : at(32, 40, 0, 0.59, tomato2),
+      l("M22 53L25 54", mustard ? "#fff092" : "#ff8065", 2.6)
+    ].join("");
+  }, tub = (top, side, badge, picture2) => [
+    p("M8 20H56L53 49Q52 55 31 56T11 49Z", side, "#6a8fa1"),
+    p("M9 23L45 22 43 53Q13 56 12 48Z", white2),
+    p("M10 31Q25 40 54 32L53 47Q35 56 11 47Z", badge),
+    p("M47 24H55L53 48 45 51Z", "#08355226"),
+    e(32, 23, 26, 8, side),
+    r(6, 17, 52, 6, 2, side),
+    e(32, 17, 26, 8, top),
+    e(32, 17, 22, 6, white2),
+    e(32, 17, 18, 4, top),
+    l("M14 17Q18 14 26 14", white2, 1.6),
+    e(30, 40, 12, 10, white2),
+    picture2
+  ].join(""), products = [
+    [/ketchup|catsup/, sauce(!1)],
+    [/senf|mustard/, sauce(!0)],
+    [/frischk(?:ä|ae)se|cream cheese|quark|cottage cheese/, at(0, 10, 0, 1, g("scale(1 .82)", tub("#7fc877", "#348464", green, at(30, 43, 0, 0.75, leaves2))))],
+    [/gouda|emmental|cheddar|k(?:ä|ae)se|cheese/, [
+      p("M5 31L36 12Q50 11 59 24V47Q57 54 5 56Z", "#c96514", "#9c5013"),
+      p("M5 30L58 23V45Q45 50 5 52Z", gold2),
+      p("M5 30L36 11Q43 10 46 14Q46 18 52 16Q57 19 59 23Z", "#ffe470", "#de8b14"),
+      ...[[14, 36, 3, 3], [29, 43, 5, 4], [42, 32, 4, 4], [52, 40, 3, 3], [37, 19, 5, 3], [23, 25, 3, 1.5]].map(([x, y, w, h]) => e(x, y + 1, w, h, "#ffef9d") + e(x, y, w, h, "#d76f13") + e(x + 0.8, y + 1, w - 0.9, h - 0.9, "#ed9217")),
+      l("M7 31L56 24", cream2, 1.7)
+    ].join("")],
+    [/salami|pepperoni|wurst|sausage/, [
+      p("M17 33L8 16 15 15 13 8 24 17Z", wine),
+      l("M11 17L21 10", cream2, 3),
+      p("M9 30Q4 14 23 10Q38 16 50 29L36 48Q24 44 9 30Z", "#852430", "#621b22"),
+      p("M8 25Q7 15 23 10Q36 15 50 29L43 39Q27 33 8 25Z", "#c13835"),
+      l("M12 20Q14 15 21 14M15 28Q23 19 32 16M23 32Q32 23 37 21", "#ed8e66", 2.5),
+      at(42, 38, 12, 1.22, salami),
+      at(27, 46, 15, 1, salami),
+      at(46, 49, 10, 0.88, salami)
+    ].join("")],
+    [/jogh?urt|yogh?urt|skyr/, [
+      p("M11 16H53L47 52Q46 58 31 58T17 52Z", "#c5cce4", "#736397"),
+      p("M12 16H42L38 55Q19 57 18 51Z", white2),
+      p("M14 26Q33 34 51 24L48 46Q33 54 17 45Z", "#ce3374"),
+      p("M43 28L51 24 48 46 39 50Z", "#932263"),
+      e(32, 17, 23, 7, "#86356e"),
+      e(32, 14, 24, 7, "#fa78a0"),
+      e(32, 14, 19, 5, "#fff0f2"),
+      p("M48 13L60 17 52 21 44 17Z", "#ea5289"),
+      e(31, 37, 11, 11, white2),
+      p("M31 34C17 24 26 46 31 46S45 24 31 34", scarlet),
+      at(31, 34, 6, 0.58, leaves2),
+      l("M28 37V38M32 40V41M34 36V37", cream2, 1.4)
+    ].join("")],
+    [/butter(?!milch|milk)/, [
+      p("M3 32L22 19 59 24 61 48 42 57 4 52Z", "#b28b42", "#99722c"),
+      p("M4 33L22 20 59 24 42 36Z", "#fff2bc"),
+      p("M4 33L42 36V55L4 51Z", "#ffcb40"),
+      p("M42 36L59 24 60 47 42 55Z", "#e7a639"),
+      l("M5 33L42 36 58 24", white2, 2),
+      p("M7 36L38 39V52L7 48Z", blue2),
+      p("M43 39L57 29 58 43 43 51Z", navy2),
+      l("M12 42L18 45 24 42 32 46", cream2, 3),
+      p("M19 22L24 19 32 20 17 33 10 33Z", white2),
+      p("M23 24L35 15 53 17 43 26 43 32 23 30Z", "#ffd653", "#d79d1d"),
+      p("M23 24L35 15 53 17 43 26Z", "#fff29c"),
+      p("M43 26L53 17V23L43 32Z", "#eeb02a")
+    ].join("")],
+    [/paprika|bell pepper|capsicum|sweet pepper/, [
+      p("M26 22Q29 11 22 8Q28 3 31 7Q36 10 34 21Z", green, pine2, 2),
+      p("M17 20Q22 12 31 19Q41 12 47 21Q59 23 53 45Q48 60 39 55Q33 63 24 55Q11 56 9 38Q7 21 17 20Z", wine, "#8b1724"),
+      p("M19 50Q11 48 10 35Q10 19 21 21Q17 37 23 49Z", "#ed3025"),
+      p("M37 20Q46 14 51 24Q56 38 44 50Q40 52 39 41Z", "#dc2c32"),
+      p("M20 31Q20 19 31 20Q42 21 39 40Q38 58 30 56Q20 57 20 31Z", "#fe462d"),
+      l("M24 31Q25 25 29 25M15 33L16 28M44 23L47 26", "#ffa088", 3),
+      p("M30 16L17 16 26 21 24 26 32 21 40 23 37 19 45 16Z", pine2)
+    ].join("")],
+    [/gurke|cucumber|gherkin/, [
+      g("rotate(36 32 32)", [
+        r(18, 2, 24, 57, 12, pine2),
+        r(18, 3, 19, 55, 10, green),
+        r(20, 6, 9, 46, 5, "#65b943"),
+        l("M24 11L24 38", "#b7df71", 2.8),
+        l("M34 9V48", "#12673d", 2.5),
+        ...[11, 22, 33, 44].map((y) => c(29, y, 1.6, pine2) + c(21, y + 5, 1.3, "#3a9538"))
+      ].join("")),
+      ...[[9, 44], [22, 49], [35, 52]].map(([x, y]) => at(
+        x + 8,
+        y,
+        17,
+        0.8,
+        e(0, 2, 14, 10, pine2) + e(0, -2, 14, 10, green) + e(0, -2, 12, 8.5, "#cef384") + e(0, -2, 7, 5, "#f5f6b6") + l("M-4-3L-2-2M3-5L2-3M1 0V2", "#8fbc50")
+      ))
+    ].join("")],
+    [/tomat/, at(39, 26, 14, 1.42, tomato2) + at(21, 40, -14, 1.25, tomato2) + at(44, 45, 19, 1, tomato2) + l("M18 26Q31 26 38 11Q33 7 28 8M38 11Q43 9 49 12", pine2, 3.4)],
+    [/schokolad|chocolate|schoko/, g("rotate(-10 32 32)", [
+      r(15, 5, 35, 52, 3, "#512622"),
+      ...[8, 19, 30].flatMap((y) => [18, 33].map((x) => r(x, y, 13, 9, 1.5, "#945036") + l(`M${x + 2} ${y + 6}v-4h8`, "#d58b58"))),
+      p("M14 26L23 30 31 28 42 33 51 29V53H14Z", ice, "#7798b1"),
+      p("M13 30L51 37V58H13Z", "#702064"),
+      p("M13 30L44 36V58H13Z", "#a13281"),
+      l("M16 35L41 40M17 54H41", "#ffc251", 1.5),
+      l("M20 48L26 42 31 48 36 44", cream2, 3)
+    ].join(""))],
+    [/milch|milk|haferdrink|oat drink/, [
+      p("M23 9H41V18Q41 20 46 25Q50 28 50 34V54Q50 60 32 60T14 54V34Q14 28 18 25Q23 20 23 18Z", "#bdd9eb", "#6e9eb9"),
+      p("M24 10H36V18Q36 22 41 28V56Q18 59 16 53V33Q16 29 21 25Q24 21 24 18Z", white2),
+      cap(navy2, "#54b1ff", 22),
+      p("M15 29Q32 33 49 29V50Q32 55 15 50Z", blue2),
+      p("M41 30L49 29V50L41 52Z", navy2),
+      l("M19 33V48", "#66c8ff", 2.6),
+      p("M31 33Q24 41 24 44A7 6 0 0 0 38 44Q38 41 31 33Z", white2),
+      l("M27 43Q27 46 30 46", "#89ceec"),
+      l("M20 54L26 55", white2, 2.7)
+    ].join("")],
+    [/eier|\bei\b|\beggs?\b/, [
+      p("M4 31L16 17 59 21 61 42 50 56 7 52Z", "#5d887b", "#356858"),
+      ...[[20, 21, 0], [34, 21, 7], [49, 23, 7], [13, 33, -7], [28, 34, -8], [43, 35, 0]].map(([x, y, a]) => at(x, y, a, 0.92, egg2)),
+      p("M3 34L14 38 20 34 28 40 35 36 43 41 51 38 61 28 59 43 50 56 7 52Z", "#93cabe", "#507f73"),
+      p("M51 38L61 28 59 43 50 56Z", "#4d8177"),
+      l("M10 39L13 48M24 42L26 51M40 43L41 52", "#65a598", 4),
+      l("M12 39L14 46M26 42L27 48M42 44L43 49", "#c6f2da", 1.7)
+    ].join("")],
+    [/pizza/, [
+      e(32, 34, 28, 25, "#a74d16"),
+      e(32, 30, 28, 25, "#f2a640"),
+      e(32, 30, 24, 21, "#c93219"),
+      e(32, 30, 22, 19, "#ffcf59"),
+      ...[[17, 27], [27, 18], [42, 22], [44, 37], [28, 42], [30, 30]].map(([x, y]) => c(x, y, 5.2, "#b72a21") + c(x - 1, y - 1, 4, scarlet) + c(x - 2, y - 2, 1.3, "#ff9b59")),
+      ...[[20, 35], [35, 14], [51, 29], [34, 39]].map(([x, y]) => at(x, y, -14, 0.38, leaves2)),
+      l("M10 19Q17 10 27 9M46 12L50 15", "#ffe591", 3)
+    ].join("")],
+    [/\beis\b|speiseeis|eiscreme|eiskrem|vanilleeis|schokoeis|ice[ -]?cream|gelato/, [
+      p("M14 30L32 60 50 30Z", "#da8530", "#a8521a"),
+      p("M14 30L32 60 39 30Z", "#ffba55"),
+      l("M19 38L29 32M23 45L40 34M28 52L40 44M24 33L41 44M20 38L37 50M27 50L34 55", "#ad6725", 1.8),
+      c(44, 23, 11, "#62301e"),
+      c(43, 21, 10, "#95502a"),
+      c(20, 25, 11, "#d78927"),
+      c(19, 23, 10, cream2),
+      p("M11 30Q17 35 23 30Q31 36 38 30Q43 34 52 28Q51 38 43 35Q41 44 38 35Q34 38 29 36Q21 39 20 34Q14 36 11 30Z", "#f16389"),
+      c(31, 17, 13, "#ed5f8c"),
+      c(29, 15, 11, "#ff98ba"),
+      l("M22 14L26 10M31 19L34 17M15 22L17 19", white2, 2.4),
+      l("M37 9L35 11M29 24L26 22M45 19L48 21", cream2, 2.5)
+    ].join("")],
+    [/lachs|salmon/, [
+      p("M5 38L26 12Q42 8 58 26L56 40Q43 51 24 57L7 48Z", "#194b5b", "#103943"),
+      p("M6 38L25 13Q41 9 58 25L55 36Q45 48 24 53L8 45Z", "#e3543e"),
+      p("M6 38L24 12Q40 7 58 25Q47 31 25 46Z", "#ff8861", "#bd4532"),
+      l("M19 20Q25 16 31 20L44 33M15 26Q22 23 28 27L37 37M10 33Q17 31 24 34L31 41M29 12L42 18 51 29M9 39L25 48 52 31", "#ffdbc0", 2.2),
+      l("M31 53Q37 44 51 42M43 47L44 38M42 47H54M36 50L36 42M36 50L48 53", pine2, 2.4)
+    ].join("")],
+    [/spaghetti|spagetti|nudeln|pasta/, g("rotate(8 32 32)", [
+      p("M18 5H46L44 58H20Z", "#bf6414", "#9a4f15"),
+      ...Array.from({ length: 9 }, (_, i) => l(`M${20 + i * 3} 6L${22 + i * 2.5} 57`, i % 2 ? "#ee991c" : "#ffce4d", 2.8)),
+      r(17, 4, 30, 6, 1, pine2),
+      r(19, 53, 26, 6, 1, pine2),
+      p("M18 23L45 22 44 43 19 44Z", "#ac261a"),
+      p("M19 23L39 22 38 43 20 44Z", scarlet),
+      e(31, 33, 10, 8, cream2),
+      at(31, 36, 0, 0.62, leaves2),
+      l("M22 13V20M23 46V50", cream2, 2)
+    ].join(""))],
+    [/(?:\b|langkorn|vollkorn|jasmin|natur|wild|sushi)reis\b|\brice\b|basmati|risotto/, [
+      p("M13 5H51L49 13Q58 27 52 51L55 58H9L12 51Q6 27 15 13Z", "#1b5083", navy2),
+      p("M15 8H43L41 13Q49 27 42 51L43 56H11L14 50Q10 22 17 14Z", blue2),
+      p("M14 16Q32 21 51 16L54 43Q38 51 11 45Z", ice),
+      p("M15 16Q29 19 43 17L45 44Q31 48 12 44Z", white2),
+      ...[[20, 34], [26, 30], [33, 27], [38, 33], [44, 31]].map(([x, y]) => at(x, y, -24, 1, e(0, 0, 3.8, 6, "#ffe5a7"))),
+      p("M16 33H48Q46 45 32 45T16 33Z", navy2),
+      l("M18 35H46", "#519dab"),
+      l("M16 9H43M18 52H41", "#7bcefa", 2.3),
+      at(38, 28, 12, 0.54, leaves2)
+    ].join("")],
+    [/kaffee|coffee|espresso/, [
+      p("M11 9L38 4 48 9 51 53 42 58 7 56Z", "#46281c", "#331e19"),
+      p("M11 9L38 6 42 57 8 55Z", "#90502d"),
+      p("M11 14L39 12 41 47 8 47Z", "#602d22"),
+      p("M38 5L48 10 47 23 39 16Z", "#c5844c"),
+      l("M14 11L36 9M12 52H38", "#f5bd6f"),
+      e(25, 30, 12, 13, cream2),
+      at(25, 30, -48, 1.06, bean),
+      at(46, 45, 24, 0.94, bean),
+      at(53, 54, -38, 1, bean),
+      at(36, 54, -16, 0.96, bean)
+    ].join("")]
+  ];
+  function pantryArt(name) {
+    let key = String(name ?? "").normalize("NFC").toLowerCase(), match = products.find(([pattern]) => pattern.test(key));
+    return match ? `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="32" cy="56.5" rx="23" ry="4.5" fill="#133c35" opacity=".17"/>${match[1]}</svg>` : "";
+  }
+
+  // frontend/src/pantry-view.js
+  var DAY = 864e5;
+  function today(hass) {
+    let local = /* @__PURE__ */ new Date(), zone = hass?.config?.time_zone;
+    if (zone)
+      try {
+        let parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(local), n = (type) => Number(parts.find((p2) => p2.type === type).value);
+        return Date.UTC(n("year"), n("month") - 1, n("day")) / DAY;
+      } catch {
+      }
+    return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()) / DAY;
+  }
+  function expiry(item, day) {
+    if (!item.best_before || item.status === "empty" || item.qty === 0) return null;
+    let date = Date.parse(item.best_before + "T00:00:00Z");
+    if (!Number.isFinite(date)) return null;
+    let left = date / DAY - day;
+    return { date, left, kind: left < 0 ? "past" : left <= 3 ? "soon" : "later" };
+  }
+  var icons = {
+    fridge: '<rect x="5" y="2" width="14" height="19" rx="3"/><path d="M5 10h14M8 6v1m0 6v3m-1 5v1m10-1v1"/>',
+    freezer: '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m12 0-1 4 4 1M3 14l4 1-1 4m12 0-1-4 4-1"/>',
+    shelf: '<rect x="3" y="3" width="18" height="17" rx="2"/><path d="M12 3v17M9 10v3m6-3v3M5 21v1m14-1v1"/>',
+    add: '<path d="M5 12h14M12 5v14"/>',
+    camera: '<path d="M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v2m0 3v.1"/>',
+    bin: '<path d="M3 6h18M9 5V3h6v2M5 6l1 14h12l1-14m-9 4v6m4-6v6"/>',
+    low: '<path d="M3 19h3v2H3zm7-7h3v9h-3zm7-8h3v17h-3z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/>'
+  }, icon = (id) => icons[id] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">${icons[id]}</svg>` : marketIcon(id), door = (c2) => /(tür|door|deur|porte)/i.test(c2), crisper = (c2) => /(gemüse|vegetable|groente|légume|zero|crisper)/i.test(c2);
+  function kind(loc) {
+    return /(gefrier|tiefkühl|freezer|vriez|congél)/i.test(loc.name) ? "freezer" : /(kühl|fridge|koelkast|frigo|réfrig)/i.test(loc.name) || loc.compartments.some((c2) => door(c2) || crisper(c2)) ? "fridge" : "shelf";
+  }
+  function picture(card, item) {
+    let art2 = pantryArt(item.name) || esc(emojiFor(item.name)), src = item.image && card._img(item.image);
+    return src ? `<img src="${esc(src)}" alt="" loading="lazy" draggable="false"><span class="fallback">${art2}</span>` : art2;
+  }
+  function itemButton(card, item, best, format) {
+    let qty = item.qty ?? 1, status = item.status || "ok", dateText = best && (best.left === 0 ? card.t("due_today") : best.left === 1 ? card.t("due_tomorrow") : format.format(best.date)), label = [item.name, qty, card.t("status_" + status), best && card.t("best_before") + " " + item.best_before].filter(Boolean).join(", ");
+    return `<button type="button" class="it st-${esc(status)}" data-drag data-uid="${esc(item.uid)}" title="${esc(item.name)}" aria-label="${esc(label)}">
+    <span class="pic">${picture(card, item)}</span>
+    ${qty !== 1 ? `<span class="qty">${esc(qty)}</span>` : ""}
+    <span class="nm">${esc(item.name)}</span>
+    ${status !== "ok" ? `<span class="state">${esc(card.t("status_" + status))}</span>` : ""}
+    ${best ? `<span class="date ${best.kind}" title="${esc(item.best_before)}">${best.left < 0 ? "! " : ""}${esc(dateText)}</span>` : ""}
+  </button>`;
+  }
+  function drawPantry(card) {
+    let $ = (id) => card.shadowRoot.getElementById(id), st = card._state, locations = card._locations();
+    card._room && !locations.some((l2) => l2.name === card._room) && (card._room = null);
+    let shown = locations.filter((l2) => !card._room || l2.name === card._room), first = st.locations?.[0]?.name || "", place = (i) => i.location || first, names = new Set(shown.map((l2) => l2.name)), items = (st.pantry || []).filter((i) => names.has(place(i))), low = (i) => i.status === "low" || i.status === "empty";
+    card._today = today(card._hass);
+    let dates = new Map(items.map((i) => [i.uid, expiry(i, card._today)])), due = (i) => dates.get(i.uid)?.left <= 3, lowCount = items.filter(low).length, dueCount = items.filter(due).length;
+    lowCount || (card._lowOnly = !1), dueCount || (card._dueOnly = !1);
+    let visible = (i) => card._lowOnly ? low(i) : card._dueOnly ? due(i) : !0, chip = (attr, text, on, type = "") => `<button class="chip ${type}${on ? " on" : ""}" aria-pressed="${on}" ${attr}>${text}</button>`, tabs = locations.length > 1 ? [
+      chip('data-room=""', esc(card.t("all")), !card._room),
+      ...locations.map((l2) => chip(`data-room="${esc(l2.name)}"`, esc(l2.name), card._room === l2.name))
+    ] : [], alerts = [];
+    lowCount && alerts.push(chip('data-low="1"', icon("low") + esc(card.t("low_n", { n: lowCount })), card._lowOnly, "alert")), dueCount && alerts.push(chip('data-due="1"', icon("calendar") + esc(card.t("due_n", { n: dueCount })), card._dueOnly, "due")), $("filters").innerHTML = [tabs, alerts].filter((group2) => group2.length).map((group2) => `<div>${group2.join("")}</div>`).join("");
+    let format = new Intl.DateTimeFormat(lang(card._hass), { day: "numeric", month: "short", timeZone: "UTC" }), html = shown.map((loc) => {
+      let here = items.filter((i) => place(i) === loc.name && visible(i));
+      if ((card._lowOnly || card._dueOnly) && !here.length) return "";
+      let known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
+        let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name);
+        return !list.length && (card._lowOnly || card._dueOnly || unsorted && known.size) ? "" : `<section class="comp${unsorted ? " unsorted" : ""}${crisper(name) ? " crisper" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(name)}">
+        <h4 class="label">${esc(unsorted ? card.t("unsorted") : name)}</h4><div class="items">${list.map((i) => itemButton(card, i, dates.get(i.uid), format)).join("")}</div></section>`;
+      }, main = loc.compartments.filter((c2) => !door(c2)).map((c2) => comp(c2)).join("") + comp("", !0), side = loc.compartments.filter(door).map((c2) => comp(c2)).join(""), type = kind(loc);
+      return `<section class="cab ${type}" data-name="${esc(loc.name)}">
+      <h3 class="cab-title">${icon(type)}<span>${esc(loc.name || card.t("pantry"))}</span><small>${esc(card.t("stock_n", { n: here.length }))}</small></h3>
+      <div class="inside">${main ? `<div class="main">${main}</div>` : ""}${side ? `<div class="doorcol">${side}</div>` : ""}</div>
+      ${here.length ? "" : `<div class="empty">${esc(card.t("pantry_empty"))}</div>`}</section>`;
+    }).join(""), top = $("body").scrollTop;
+    $("body").innerHTML = `<div class="rooms">${html || `<div class="empty">${esc(card.t("no_places"))}</div>`}</div>`, $("body").scrollTop = top;
+  }
+
+  // frontend/src/pantry-card.js
+  var PicnicPantryCard = class extends PicnicBaseCard {
     static defaults() {
-      return { title: "", location: "", locations: [], height: "" };
+      return { title: "", location: "", locations: [], height: "", wish_mode: !1 };
     }
     static getConfigElement() {
       return document.createElement("picnic-pantry-card-editor");
@@ -2792,201 +3197,278 @@
     getGridOptions() {
       return { columns: "full", rows: "auto", min_rows: 6 };
     }
+    setConfig(config) {
+      let changed = this._box && (config?.entry_id || "") !== (this._config.entry_id || "");
+      (changed || this._box && !!config?.wish_mode != !!this._config.wish_mode) && (this._scope = Symbol(), this._drag.cancel(), this.closeSheet(), this.shadowRoot.getElementById("toast").hidden = !0), changed && (this._hub?.detach(this), this._hub = this._state = this._room = null, this._lowOnly = this._dueOnly = this._missing = !1, this.shadowRoot.getElementById("filters").replaceChildren(), this.shadowRoot.getElementById("body").replaceChildren(), this.shadowRoot.getElementById("scan").hidden = !0, this.shadowRoot.querySelector("#cart .n").textContent = "\u2013", this.shadowRoot.querySelector("#cart .sum").textContent = ""), super.setConfig(config), changed && (this.hass = this._hass);
+    }
+    connectedCallback() {
+      super.connectedCallback();
+      let updateDay = () => {
+        this._state && this._today !== today(this._hass) && this._draw();
+      };
+      updateDay(), this._dateTimer = setInterval(updateDay, 6e4);
+    }
+    disconnectedCallback() {
+      clearInterval(this._dateTimer), this._drag?.cancel(), super.disconnectedCallback();
+    }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS2}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${PANTRY_CSS}</style>
       <ha-card><div class="box" id="box">
-        <div class="head"><span class="title" id="title"></span>
-          <div class="tools"><button class="iconbtn" id="scan" hidden>\u{1F4F7}</button><button class="iconbtn" id="add">\uFF0B</button></div></div>
+        <div class="head">${icon("fridge")}<span class="title" id="title"></span>
+          <button class="iconbtn" id="scan" hidden>${icon("camera")}</button><button class="iconbtn" id="add">${icon("add")}</button></div>
         <div class="filters" id="filters"></div>
         <div class="body" id="body"></div>
         <div class="dock">
-          <button class="bin" id="bin"><span class="ico">\u{1F5D1}\uFE0F</span><small id="binlabel"></small></button>
-          <div class="draghint" id="draghint"></div>
-          <button class="cartbtn" id="cart"><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
+          <button class="bin" id="bin">${icon("bin")}<span id="binlabel"></span></button>
+          <button class="help" id="help">${icon("info")}<span></span></button>
+          <button class="cartbtn" id="cart">${icon("cart")}<b class="n">\u2013</b><small class="sum"></small></button>
         </div>
-        <div class="toast" id="toast" hidden></div>
+        <div class="toast" id="toast" role="status" hidden></div>
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._room = null, this._lowOnly = !1, $("cart").addEventListener("click", () => this.showCart()), $("add").addEventListener("click", () => this._addSheet()), $("scan").addEventListener("click", () => this._scanSheet()), $("filters").addEventListener("click", (e) => {
-        let c = e.target.closest("[data-room]");
-        c && (this._room = c.dataset.room || null, this._draw()), e.target.closest("[data-low]") && (this._lowOnly = !this._lowOnly, this._draw());
-      }), this._drag = new DragController(this._box, {
+      this._box = $("box"), this._room = null, this._lowOnly = this._dueOnly = !1, this._busy = /* @__PURE__ */ new Set(), $("cart").addEventListener("click", () => this.showCart()), $("add").addEventListener("click", () => this._addSheet()), $("scan").addEventListener("click", () => this._scanSheet()), $("bin").addEventListener("click", () => this.toast(this.t("bin_hint"))), $("help").addEventListener("click", () => this.sheet(`<h3>${esc(this.t("how_to"))}</h3>
+      <p>${esc(this.t(this._config.wish_mode ? "pantry_wish_hint" : "drag_hint"))}</p>
+      <p>${esc(this.t("date_hint"))}</p>`)), $("filters").addEventListener("click", (e2) => {
+        let room = e2.target.closest("[data-room]");
+        if (room)
+          this._room = room.dataset.room || null, this._lowOnly = this._dueOnly = !1;
+        else if (e2.target.closest("[data-low]"))
+          this._lowOnly = !this._lowOnly, this._dueOnly = !1;
+        else if (e2.target.closest("[data-due]"))
+          this._dueOnly = !this._dueOnly, this._lowOnly = !1;
+        else return;
+        $("body").scrollTop = 0, this._draw();
+      }), this.addEventListener("keydown", (e2) => {
+        e2.key === "Escape" && !$("sheet").hidden && (e2.stopPropagation(), this.closeSheet());
+      }), this.shadowRoot.addEventListener("error", (e2) => {
+        e2.target.matches?.(".pic img") && e2.target.remove();
+      }, !0), this._box.addEventListener("pointerdown", (e2) => {
+        this._fromItem = !!e2.target.closest(".it"), this._tap = null;
+      }, !0), this._box.addEventListener("click", (e2) => {
+        let trigger = e2.target.closest(".it");
+        e2.detail && this._fromItem && (!trigger || trigger.dataset.uid !== this._tap) ? (e2.preventDefault(), e2.stopPropagation()) : trigger && !this._busy.has(trigger.dataset.uid) && this._detail(trigger.dataset.uid), this._fromItem = !1;
+      }, !0), this._drag = new DragController(this._box, {
         items: ".it",
-        item: (el) => (this._state?.pantry || []).find((x) => x.uid === el.dataset.uid),
-        visual: (it) => ({ image: it.image, emoji: emojiFor(it.name) }),
+        item: (el) => !this._busy.has(el.dataset.uid) && this._state?.pantry?.find((x) => x.uid === el.dataset.uid),
+        visual: (it) => ({ image: it.image && this._img(it.image), emoji: emojiFor(it.name) }),
         targets: () => [
-          { el: $("bin"), id: "bin", margin: 30 },
-          { el: $("cart"), id: "cart", margin: 30 },
+          { el: $("bin"), id: "bin", margin: 0 },
+          { el: $("cart"), id: "cart", margin: 0 },
           ...[...this.shadowRoot.querySelectorAll(".comp")].map((el) => ({ el, id: "comp", loc: el.dataset.loc, comp: el.dataset.comp, margin: 0 }))
         ],
-        onTap: (it) => this._detail(it.uid),
+        onTap: (it) => {
+          this._tap = it.uid;
+        },
         onDrop: (it, el, target) => this._drop(it, el, target),
         onSwipe: (it, el, dir) => this._swipe(it, el, dir)
+      });
+      for (let event of ["pointerup", "pointercancel"]) this._box.addEventListener(event, () => {
+        this._redrawAfterDrag && requestAnimationFrame(() => {
+          this._redrawAfterDrag && this._draw();
+        });
       });
     }
     _render() {
       if (!this._box || !this._hass) return;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      if (this._config.height && (this._box.style.height = this._config.height), $("title").textContent = this._config.title || `\u{1F9CA} ${this.t("pantry")}`, $("binlabel").textContent = this.t("bin"), $("draghint").textContent = this.t("drag_hint"), $("add").title = this.t("add_item"), $("scan").title = this.t("scan_title"), this._missing) {
+      this._box.style.height = this._config.height || "clamp(520px, 85dvh, 880px)", this._box.classList.toggle("wish", !!this._config.wish_mode), $("title").textContent = this._config.title || this.t("pantry"), $("binlabel").textContent = this.t("bin"), $("help").querySelector("span").textContent = this.t("how_to");
+      for (let [id, key] of Object.entries({ bin: "bin", help: "how_to", add: "add_item", scan: "scan_title", cart: "cart" }))
+        $(id).title = this.t(key), $(id).setAttribute("aria-label", this.t(key));
+      if (this._missing) {
         $("body").innerHTML = `<div class="notice">${esc(this.t("setup_missing"))}</div>`;
         return;
       }
       this._draw();
     }
     _stateChanged(prev, state) {
-      let cart = state.cart || {};
-      this.shadowRoot.querySelectorAll(".n").forEach((e) => {
-        e.textContent = cart.count ?? "\u2013";
-      }), this.shadowRoot.querySelectorAll(".sum").forEach((e) => {
-        e.textContent = this.money(cart.total);
-      }), this._drag?.active ? this._redrawAfterDrag = !0 : this._draw();
+      let cart = state.cart || {}, button = this.shadowRoot.getElementById("cart");
+      button.querySelector(".n").textContent = cart.count ?? "\u2013", button.querySelector(".sum").textContent = this.money(cart.total), (!prev || prev.pantry !== state.pantry || prev.locations !== state.locations || prev.can_scan !== state.can_scan) && this._draw();
     }
-    // ------------------------------------------------------------------ data
-    _locations() {
-      let st = this._state || {}, known = (st.locations || []).map((l) => ({ ...l }));
-      (st.pantry || []).forEach((it) => {
-        it.location && !known.some((l) => l.name === it.location) && known.push({ name: it.location, compartments: [] });
-      }), known.length || known.push({ name: "", compartments: [] });
-      let wanted = [...this._config.locations || [], ...this._config.location ? [this._config.location] : []];
-      return wanted.length ? known.filter((l) => wanted.includes(l.name)) : known;
-    }
-    _kind(loc) {
-      return RE_FREEZER.test(loc.name) ? "freezer" : RE_FRIDGE.test(loc.name) || loc.compartments.some((c) => RE_DOOR.test(c) || RE_FRIDGE_PART.test(c)) ? "fridge" : "shelf";
-    }
-    // ------------------------------------------------------------------ drawing
     _draw() {
-      if (!this._box || !this._hass || !this._state) return;
-      this._redrawAfterDrag = !1;
-      let $ = (id) => this.shadowRoot.getElementById(id), st = this._state;
-      $("scan").hidden = !st.can_scan;
-      let locations = this._locations(), items = st.pantry || [], shownNames = new Set(locations.map((l) => l.name)), lowCount = items.filter((i) => LOW.has(i.status) && shownNames.has(i.location || (st.locations || [])[0]?.name)).length;
-      this._room && !locations.some((l) => l.name === this._room) && (this._room = null);
-      let rooms = locations.length > 1 ? [
-        `<button class="chip${this._room ? "" : " on"}" data-room="">${esc(this.t("all"))}</button>`,
-        ...locations.map((l) => `<button class="chip${this._room === l.name ? " on" : ""}" data-room="${esc(l.name)}">${esc(l.name)}</button>`)
-      ] : [];
-      lowCount && rooms.push(`<button class="chip alert${this._lowOnly ? " on" : ""}" data-low="1">\u26A0 ${esc(this.t("low_n", { n: lowCount }))}</button>`), $("filters").innerHTML = rooms.join("");
-      let shown = locations.filter((l) => !this._room || l.name === this._room), visible = (it) => !this._lowOnly || LOW.has(it.status), html = shown.map((loc) => {
-        let here = items.filter((i) => (i.location || "") === loc.name || !i.location && loc.name === (st.locations || [])[0]?.name), known = new Set(loc.compartments), comp = (name, unsorted = !1) => {
-          let list = here.filter((i) => unsorted ? !known.has(i.compartment || "") : i.compartment === name).filter(visible);
-          return unsorted && !list.length ? "" : `<div class="comp${unsorted ? " unsorted" : ""}" data-loc="${esc(loc.name)}" data-comp="${esc(unsorted ? "" : name)}">
-          <span class="label">${esc(unsorted ? this.t("unsorted") : name)}</span><div class="items">${list.map((i) => this._itemHtml(i)).join("")}</div></div>`;
-        }, doors = loc.compartments.filter((c) => RE_DOOR.test(c)), main = [...loc.compartments.filter((c) => !RE_DOOR.test(c)).map((c) => comp(c)), comp("", !0)].join("") || comp("", !0) || `<div class="comp unsorted" data-loc="${esc(loc.name)}" data-comp=""><span class="label">${esc(this.t("unsorted"))}</span><div class="empty">${esc(this.t("pantry_empty"))}</div></div>`;
-        return `<div class="cab ${this._kind(loc)}" data-name="${esc(loc.name || this.t("pantry"))}"><div class="inside">
-        <div class="main">${main}</div>${doors.length ? `<div class="doorcol">${doors.map((c) => comp(c)).join("")}</div>` : ""}</div></div>`;
-      }).join(""), top = $("body").scrollTop;
-      $("body").innerHTML = `<div class="rooms">${html}</div>`, $("body").scrollTop = top;
+      if (!(!this._box || !this._state || !this._hass)) {
+        if (this._drag?.down) {
+          this._redrawAfterDrag = !0;
+          return;
+        }
+        this._redrawAfterDrag = !1, this.shadowRoot.getElementById("scan").hidden = !this._state.can_scan, drawPantry(this);
+      }
     }
-    _itemHtml(i) {
-      let pic = i.image ? `<img src="${esc(this._img(i.image))}" alt="" loading="lazy" draggable="false">` : esc(emojiFor(i.name));
-      return `<div class="it st-${esc(i.status || "ok")}" data-uid="${esc(i.uid)}" title="${esc(i.name)}">
-      <div class="pic">${pic}</div>${(i.qty ?? 1) !== 1 ? `<span class="qty">${esc(i.qty)}</span>` : ""}<div class="nm">${esc(i.name)}</div></div>`;
+    _locations() {
+      let st = this._state || {}, known = (st.locations || []).map((l2) => ({ ...l2 }));
+      for (let it of st.pantry || [])
+        it.location && !known.some((l2) => l2.name === it.location) && known.push({ name: it.location, compartments: [] });
+      (!known.length || !st.locations?.length && st.pantry?.some((i) => !i.location)) && known.push({ name: "", compartments: [] });
+      let wanted = [...this._config.locations || [], ...this._config.location ? [this._config.location] : []];
+      return wanted.length ? known.filter((l2) => wanted.includes(l2.name)) : known;
     }
     _img(src) {
       return src.startsWith("media:") ? signedPath(this._hass, src.slice(6), () => this._draw()) : src;
     }
-    // ------------------------------------------------------------------ actions
-    async _drop(item, el, target) {
-      let $ = (id) => this.shadowRoot.getElementById(id);
-      if (target.id === "bin") {
-        el.classList.add("busy");
-        let res = await this.run(this._hub.call("pantry/remove", { uid: item.uid })).catch(() => null);
-        res && this.toast(this.t("removed", { name: item.name }), { action: () => this._hub.call("pantry/restore", { item: res.item }), actionLabel: this.t("undo") });
-      } else target.id === "cart" ? (el.classList.add("busy"), await this.run(this._hub.call("pantry/reorder", { uid: item.uid }), this.t("added", { name: item.name })).catch(() => {
-      }), $("cart").classList.remove("bounce"), $("cart").offsetWidth, $("cart").classList.add("bounce")) : target.id === "comp" && (target.loc !== (item.location || "") || target.comp !== (item.compartment || "")) && (el.classList.add("busy"), await this.run(
-        this._hub.call("pantry/update", { uid: item.uid, location: target.loc || null, compartment: target.comp || null }),
-        this.t("moved", { name: item.name, place: [target.loc, target.comp].filter(Boolean).join(" \xB7 ") || this.t("unsorted") })
-      ).catch(() => {
-      }));
-      this._redrawAfterDrag && this._draw();
+    sheet(html, onReady) {
+      this._origin = this.shadowRoot.activeElement, super.sheet(html, onReady);
+      let panel = this.shadowRoot.querySelector(".sheet-in");
+      panel.setAttribute("aria-modal", "true"), panel.setAttribute("aria-label", panel.querySelector("h3")?.textContent || this.t("pantry")), this.shadowRoot.querySelectorAll(".head,.filters,.body,.dock").forEach((el) => {
+        el.inert = !0;
+      }), panel.querySelector(".sheet-x").focus({ preventScroll: !0 });
     }
-    /** Swipe right = one less (0 → empty), swipe left = empty and into the cart. Both can be undone. */
-    async _swipe(item, el, dir) {
-      let before = { uid: item.uid, qty: item.qty ?? 1, status: item.status || "ok" }, undo = () => this._hub.call("pantry/update", before);
-      el.classList.add("busy");
-      try {
-        if (dir === "right") {
-          let qty = Math.max(0, before.qty - 1);
-          await this.run(this._hub.call("pantry/update", { uid: item.uid, qty, ...qty === 0 ? { status: "empty" } : {} })), this.toast(
-            qty ? this.t("one_less", { name: item.name, n: qty }) : this.t("used_up", { name: item.name }),
-            { action: undo, actionLabel: this.t("undo") }
-          );
-        } else
-          await this.run(this._hub.call("pantry/update", { uid: item.uid, qty: 0, status: "empty" })), await this.run(this._hub.call("pantry/reorder", { uid: item.uid })), this.toast(this.t("added", { name: item.name }), { action: undo, actionLabel: this.t("undo") });
-      } catch {
+    closeSheet() {
+      super.closeSheet(), this.shadowRoot.querySelectorAll(".head,.filters,.body,.dock").forEach((el) => {
+        el.inert = !1;
+      });
+      let uid = this._origin?.dataset?.uid;
+      (uid ? [...this.shadowRoot.querySelectorAll(".it")].find((el) => el.dataset.uid === uid) : this._origin)?.focus({ preventScroll: !0 }), this._origin = null;
+    }
+    // Serialise writes for one item. A rejected edit keeps the form and all input open.
+    async _write(key, el, action) {
+      if (!this._busy.has(key)) {
+        this._busy.add(key), el.classList.add("busy"), el.setAttribute("aria-busy", "true");
+        try {
+          await action(), el.isConnected && el.classList.contains("sheet-in") && this.closeSheet();
+        } catch {
+        } finally {
+          this._busy.delete(key), el.classList.remove("busy"), el.removeAttribute("aria-busy");
+        }
       }
-      el.classList.remove("busy");
+    }
+    _undo(message, command, data) {
+      let scope = this._scope;
+      this.toast(message, { actionLabel: this.t("undo"), action: () => {
+        scope === this._scope && this.run(this._hub.call(command, data)).catch(() => {
+        });
+      } });
+    }
+    async _remove(item) {
+      let scope = this._scope, res = await this.run(this._hub.call("pantry/remove", { uid: item.uid }));
+      scope === this._scope && this._undo(this.t("removed", { name: item.name }), "pantry/restore", { item: res.item });
+    }
+    async _order(item, consume = !1) {
+      if (this._config.wish_mode) {
+        await this.run(
+          this._hub.call("wish/add", { name: item.name, product_id: item.product_id || null, image: item.image || null }),
+          this.t("wished", { name: item.name })
+        );
+        return;
+      }
+      let scope = this._scope, result = await this.run(this._hub.call("pantry/reorder", { uid: item.uid, ...consume ? { consume: !0 } : {} }));
+      if (scope !== this._scope) return;
+      let message = this.t("added", { name: item.name });
+      result.undo_token ? this._undo(message, "pantry/undo_reorder", { token: result.undo_token }) : this.toast(message);
+      let cart = this.shadowRoot.getElementById("cart");
+      cart.classList.remove("bounce"), cart.offsetWidth, cart.classList.add("bounce");
+    }
+    _drop(item, el, target) {
+      return this._write(item.uid, el, async () => {
+        if (target.id === "bin") return this._remove(item);
+        if (target.id === "cart") return this._order(item);
+        target.loc === (item.location || "") && target.comp === (item.compartment || "") || await this.run(
+          this._hub.call("pantry/update", { uid: item.uid, location: target.loc || null, compartment: target.comp || null }),
+          this.t("moved", { name: item.name, place: [target.loc, target.comp].filter(Boolean).join(" \xB7 ") || this.t("unsorted") })
+        );
+      });
+    }
+    _swipe(item, el, dir) {
+      return this._write(item.uid, el, async () => {
+        if (dir === "left") return this._order(item, !0);
+        let scope = this._scope, before = { uid: item.uid, qty: item.qty ?? 1, status: item.status || "ok" };
+        if (!before.qty || before.status === "empty") return;
+        let qty = before.qty - 1;
+        await this.run(this._hub.call("pantry/update", { uid: item.uid, qty, ...qty === 0 ? { status: "empty" } : {} })), scope === this._scope && this._undo(
+          qty ? this.t("one_less", { name: item.name, n: qty }) : this.t("used_up", { name: item.name }),
+          "pantry/update",
+          before
+        );
+      });
     }
     _placeFields(selLoc, selComp) {
-      let locations = this._state?.locations || [], comps = (locations.find((l) => l.name === selLoc) || { compartments: [] }).compartments;
-      return `<div class="two">
-      <label class="field">${esc(this.t("place"))}<select id="f-loc">${locations.map((l) => `<option${l.name === selLoc ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
-      <label class="field">${esc(this.t("compartment"))}<select id="f-comp"><option value="">\u2013</option>${comps.map((c) => `<option${c === selComp ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>`;
+      let locations = [...this._state?.locations || []];
+      selLoc && !locations.some((l2) => l2.name === selLoc) && locations.push({ name: selLoc, compartments: [] });
+      let comps = [...(locations.find((l2) => l2.name === selLoc) || locations[0])?.compartments || []];
+      return selComp && !comps.includes(selComp) && comps.push(selComp), `<div class="two">
+      <label class="field">${esc(this.t("place"))}<select id="f-loc">${locations.map((l2) => `<option${l2.name === selLoc ? " selected" : ""}>${esc(l2.name)}</option>`).join("")}</select></label>
+      <label class="field">${esc(this.t("compartment"))}<select id="f-comp"><option value="">\u2013</option>${comps.map((c2) => `<option${c2 === selComp ? " selected" : ""}>${esc(c2)}</option>`).join("")}</select></label></div>`;
     }
     _wirePlace(root) {
       let loc = root.querySelector("#f-loc"), comp = root.querySelector("#f-comp");
       return loc.addEventListener("change", () => {
-        let l = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
-        comp.innerHTML = `<option value="">\u2013</option>${l.compartments.map((c) => `<option>${esc(c)}</option>`).join("")}`;
+        let l2 = (this._state?.locations || []).find((x) => x.name === loc.value) || { compartments: [] };
+        comp.innerHTML = `<option value="">\u2013</option>${l2.compartments.map((c2) => `<option>${esc(c2)}</option>`).join("")}`;
       }), () => ({ location: loc.value || null, compartment: comp.value || null });
     }
+    _dateField(day = "") {
+      return `<label class="field">${esc(this.t("best_before"))}<input type="date" id="f-date" value="${esc(day)}"></label>`;
+    }
+    _stepper(prefix, qty) {
+      return `<div class="amount">${esc(this.t("qty"))}<div class="stepper">
+      <button data-q="-1" aria-label="${esc(this.t("less"))}">\u2212</button><b id="${prefix}-qty">${esc(qty)}</b>
+      <button data-q="1" aria-label="${esc(this.t("more"))}">+</button></div></div>`;
+    }
     _detail(uid) {
-      let item = (this._state?.pantry || []).find((x) => x.uid === uid);
+      let item = this._state?.pantry?.find((x) => x.uid === uid);
       if (!item) return;
-      let pic = item.image ? `<img src="${esc(this._img(item.image))}" alt="">` : esc(emojiFor(item.name)), status = ["ok", "low", "empty", "ordered"];
-      this.sheet(`<div class="detail-head"><div class="pic">${pic}</div><h3>${esc(item.name)}</h3></div>
-      <div class="field">${esc(this.t("qty"))}<div class="stepper"><button data-q="-1">\u2212</button><b id="d-qty">${esc(item.qty ?? 1)}</b><button data-q="1">+</button></div></div>
-      <div class="chips">${status.map((s) => `<button class="chip${(item.status || "ok") === s ? " on" : ""}" data-s="${s}">${esc(this.t(`status_${s}`))}</button>`).join("")}</div>
-      ${this._placeFields(item.location, item.compartment)}
+      let qty = item.status === "empty" ? 0 : item.qty ?? 1, st = !qty && item.status !== "ordered" ? "empty" : item.status || "ok", statuses = ["ok", "low", "empty", "ordered"];
+      this.sheet(`<div class="detail-head"><div class="pic">${picture(this, item)}</div><h3>${esc(item.name)}</h3></div>
+      ${this._stepper("d", qty)}
+      <div class="chips">${statuses.map((s) => `<button class="chip" data-s="${s}">${esc(this.t("status_" + s))}</button>`).join("")}</div>
+      ${this._placeFields(item.location, item.compartment)}${this._dateField(item.best_before)}
       <div class="row"><button class="btn primary" id="d-save">${esc(this.t("save"))}</button>
-        <button class="btn" id="d-order">\u{1F6D2} ${esc(this.t("reorder"))}</button><button class="btn danger" id="d-del">\u{1F5D1}\uFE0F ${esc(this.t("remove"))}</button></div>`, (root) => {
-        let qty = item.qty ?? 1, st = item.status || "ok", place = this._wirePlace(root);
-        root.addEventListener("click", async (e) => {
-          let q = e.target.closest("[data-q]"), s = e.target.closest("[data-s]");
-          if (q && (qty = Math.max(0, qty + Number(q.dataset.q)), root.querySelector("#d-qty").textContent = qty, qty === 0 && (st = "empty")), s && (st = s.dataset.s, root.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b === s))), e.target.closest("#d-save") && (await this.run(this._hub.call("pantry/update", { uid, qty, status: st, ...place() })).catch(() => {
-          }), this.closeSheet()), e.target.closest("#d-order") && (this.closeSheet(), await this.run(this._hub.call("pantry/reorder", { uid }), this.t("added", { name: item.name })).catch(() => {
-          })), e.target.closest("#d-del")) {
-            this.closeSheet();
-            let res = await this.run(this._hub.call("pantry/remove", { uid })).catch(() => null);
-            res && this.toast(this.t("removed", { name: item.name }), { action: () => this._hub.call("pantry/restore", { item: res.item }), actionLabel: this.t("undo") });
+        <button class="btn" id="d-order">${esc(this.t(this._config.wish_mode ? "wish_send" : "reorder"))}</button>
+        <button class="btn danger" id="d-del">${esc(this.t("remove"))}</button></div>`, (root) => {
+        let place = this._wirePlace(root), sync = () => {
+          root.querySelector("#d-qty").textContent = qty, root.querySelectorAll("[data-s]").forEach((b) => {
+            b.classList.toggle("on", b.dataset.s === st), b.setAttribute("aria-pressed", b.dataset.s === st);
+          });
+        };
+        sync(), root.addEventListener("click", (e2) => {
+          let q = e2.target.closest("[data-q]"), s = e2.target.closest("[data-s]");
+          if (q && (qty = Math.min(999, Math.max(0, qty + Number(q.dataset.q))), qty === 0 ? st = "empty" : (st === "empty" || st === "ordered" && q.dataset.q === "1") && (st = "ok"), sync()), s && (st = s.dataset.s, st === "empty" ? qty = 0 : !qty && st !== "ordered" && (qty = 1), sync()), e2.target.closest("#d-save, #d-del, #d-order")) {
+            let latest = this._state?.pantry?.find((x) => x.uid === uid);
+            if (!latest || ["qty", "status", "compartment", "location", "best_before", "product_id", "name"].some((k) => latest[k] !== item[k])) {
+              this.toast(this.t("pantry_changed"), { error: !0 });
+              return;
+            }
           }
+          if (e2.target.closest("#d-save")) {
+            let field = root.querySelector("#f-date");
+            if (!field.reportValidity()) return;
+            let values = { uid, qty, status: st, best_before: field.value || null, ...place() };
+            this._write(uid, root, () => this.run(this._hub.call("pantry/update", values)));
+          }
+          e2.target.closest("#d-order") && this._write(uid, root, () => this._order(item)), e2.target.closest("#d-del") && this._write(uid, root, () => this._remove(item));
         });
       });
     }
     _addSheet() {
-      let locations = this._state?.locations || [], loc = this._room || this._locations()[0]?.name || locations[0]?.name || "";
+      let loc = this._room || this._locations()[0]?.name || "";
       this.sheet(`<h3>${esc(this.t("add_title"))}</h3>
       <label class="field">${esc(this.t("name"))}<input id="a-name" autocomplete="off" enterkeyhint="search"></label>
       <div class="sugg" id="a-sugg"></div>
-      ${this._placeFields(loc, "")}
-      <div class="field">${esc(this.t("qty"))}<div class="stepper"><button data-q="-1">\u2212</button><b id="a-qty">1</b><button data-q="1">+</button></div></div>
+      ${this._placeFields(loc, "")}${this._stepper("a", 1)}${this._dateField()}
       <div class="row"><button class="btn primary" id="a-save">${esc(this.t("save"))}</button></div>`, (root) => {
-        let input = root.querySelector("#a-name"), sugg = root.querySelector("#a-sugg"), qty = 1, picked = null, timer = null, products = [], place = this._wirePlace(root);
+        let input = root.querySelector("#a-name"), sugg = root.querySelector("#a-sugg"), qty = 1, picked = null, timer = null, products2 = [], place = this._wirePlace(root);
         setTimeout(() => input.focus(), 50), input.addEventListener("input", () => {
           picked = null, clearTimeout(timer);
           let term = input.value.trim();
-          if (term.length < 3) {
-            sugg.innerHTML = "";
-            return;
-          }
-          timer = setTimeout(async () => {
-            products = await this._hub.search(term, 6).catch(() => []), input.value.trim() === term && (sugg.innerHTML = products.map((p, i) => `<button data-p="${i}">${p.image ? `<img src="${esc(p.image)}" alt="">` : "\u{1F6CD}\uFE0F"}<span>${esc(p.name)}<small>${esc(p.unit || "")} ${esc(this.money(p.price))}</small></span></button>`).join(""));
-          }, 450);
-        }), root.addEventListener("click", async (e) => {
-          let p = e.target.closest("[data-p]"), q = e.target.closest("[data-q]");
-          if (p && (picked = products[+p.dataset.p], sugg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === p))), q && (qty = Math.max(1, qty + Number(q.dataset.q)), root.querySelector("#a-qty").textContent = qty), e.target.closest("#a-save")) {
+          sugg.innerHTML = "", !(term.length < 3) && (timer = setTimeout(async () => {
+            if (!root.isConnected) return;
+            let hits = await this._hub.search(term, 6).catch(() => []);
+            !root.isConnected || input.value.trim() !== term || picked || (products2 = hits, sugg.innerHTML = products2.map((p2, i) => `<button data-p="${i}">${p2.image ? `<img src="${esc(p2.image)}" alt="">` : "\u{1F6CD}\uFE0F"}<span>${esc(p2.name)}<small>${esc(p2.unit || "")} ${esc(this.money(p2.price))}</small></span></button>`).join(""));
+          }, 450));
+        }), root.addEventListener("click", (e2) => {
+          let p2 = e2.target.closest("[data-p]"), q = e2.target.closest("[data-q]");
+          if (p2 && (picked = products2[+p2.dataset.p], input.value = picked.name, sugg.innerHTML = ""), q && (qty = Math.min(999, Math.max(1, qty + Number(q.dataset.q))), root.querySelector("#a-qty").textContent = qty), e2.target.closest("#a-save")) {
             let name = input.value.trim();
             if (!name && !picked) {
               input.focus();
               return;
             }
+            let date = root.querySelector("#f-date");
+            if (!date.reportValidity()) return;
             let values = picked ? { name: picked.name, product_id: picked.id, image: picked.image } : { name };
-            await this.run(this._hub.call("pantry/add", { ...values, qty, ...place() })).catch(() => {
-            }), this.closeSheet();
+            this._write("add", root, () => this.run(this._hub.call("pantry/add", { ...values, qty, best_before: date.value || null, ...place() })));
           }
-        }), input.addEventListener("keydown", (e) => {
-          e.key === "Enter" && root.querySelector("#a-save").click();
+        }), input.addEventListener("keydown", (e2) => {
+          e2.key === "Enter" && !e2.isComposing && root.querySelector("#a-save").click();
         });
       });
     }
@@ -2997,28 +3479,35 @@
       <label class="check"><input type="checkbox" id="s-replace"> ${esc(this.t("scan_replace"))}</label>
       <div class="row"><label class="btn primary">\u{1F4F7} ${esc(this.t("photo"))}<input type="file" id="s-file" accept="image/*" capture="environment" hidden></label></div>`, (root) => {
         let place = this._wirePlace(root);
-        root.querySelector("#s-file").addEventListener("change", async (e) => {
-          let file = e.target.files && e.target.files[0];
+        root.querySelector("#s-file").addEventListener("change", async (e2) => {
+          let file = e2.target.files && e2.target.files[0];
           if (!file) return;
-          let where = place(), replace = root.querySelector("#s-replace").checked;
+          let scope = this._scope, where = place(), replace = root.querySelector("#s-replace").checked;
           this.closeSheet(), this.toast(this.t("scanning"));
           try {
-            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body: await shrinkPhoto(file) });
+            let body = await shrinkPhoto(file);
+            if (scope !== this._scope) return;
+            let resp = await this._hass.fetchWithAuth("/api/picnic_market/photo", { method: "POST", body });
             if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).message || resp.statusText);
-            let photo = await resp.json(), result = await this._hass.callWS({
+            let photo = await resp.json();
+            if (scope !== this._scope) return;
+            let result = await this._hass.callWS({
               type: "call_service",
               domain: "picnic_market",
               service: "pantry_scan",
               return_response: !0,
               service_data: {
+                ...this._config.entry_id ? { config_entry_id: this._config.entry_id } : {},
                 photo: { media_content_id: photo.media_content_id, media_content_type: photo.media_content_type },
                 replace,
                 ...where.location ? { location: where.location } : {},
                 ...where.compartment ? { compartment: where.compartment } : {}
               }
             });
+            if (scope !== this._scope) return;
             this.toast(this.t("scan_done", { n: (result?.response?.found || []).length }));
           } catch (err) {
+            if (scope !== this._scope) return;
             this.toast(this.t("failed", { error: err?.message || err }), { error: !0 });
           }
         });
@@ -3027,7 +3516,7 @@
   };
 
   // frontend/src/search-card.js
-  var CSS3 = `
+  var CSS2 = `
   .box { min-height:320px; }
   .tabs { display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; }
   .tab { border:none; border-radius:999px; padding:7px 14px; cursor:pointer; background:rgba(0,0,0,.07); font-weight:600; }
@@ -3053,7 +3542,7 @@
       return { columns: "full", rows: "auto", min_rows: 4 };
     }
     _build() {
-      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS3}</style>
+      this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS2}</style>
       <ha-card><div class="box" id="box">
         <div class="head"><span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form></div>
@@ -3064,26 +3553,26 @@
         <div class="sheet" id="sheet" hidden></div>
       </div></ha-card>`;
       let $ = (id) => this.shadowRoot.getElementById(id);
-      this._box = $("box"), this._tab = null, this._results = null, $("form").addEventListener("submit", (e) => {
-        e.preventDefault(), this._search($("q").value.trim()), $("q").blur();
+      this._box = $("box"), this._tab = null, this._results = null, $("form").addEventListener("submit", (e2) => {
+        e2.preventDefault(), this._search($("q").value.trim()), $("q").blur();
       }), $("q").addEventListener("search", () => {
         $("q").value || (this._results = null, this._term = "", this._draw());
-      }), $("cart").addEventListener("click", () => this.showCart()), $("tabs").addEventListener("click", (e) => {
-        let b = e.target.closest("[data-tab]");
+      }), $("cart").addEventListener("click", () => this.showCart()), $("tabs").addEventListener("click", (e2) => {
+        let b = e2.target.closest("[data-tab]");
         b && (this._tab = b.dataset.tab, this._draw());
-      }), $("body").addEventListener("click", (e) => {
-        let x = e.target.closest("[data-hide]");
-        x && (e.stopPropagation(), this._hide(this._list()[+x.dataset.hide]));
+      }), $("body").addEventListener("click", (e2) => {
+        let x = e2.target.closest("[data-hide]");
+        x && (e2.stopPropagation(), this._hide(this._list()[+x.dataset.hide]));
       }), this._drag = new DragController(this._box, {
         items: ".p",
         item: (el) => this._list()[+el.dataset.i],
-        visual: (p) => ({ image: p.image }),
+        visual: (p2) => ({ image: p2.image }),
         targets: () => [{ el: $("cart"), id: "cart", margin: 36 }],
-        onTap: (p, el) => {
-          flyTo(this._box, el, $("cart"), p.image), this.addToCart(p, el).catch(() => {
+        onTap: (p2, el) => {
+          flyTo(this._box, el, $("cart"), p2.image), this.addToCart(p2, el).catch(() => {
           });
         },
-        onDrop: (p, el) => this.addToCart(p, el).catch(() => {
+        onDrop: (p2, el) => this.addToCart(p2, el).catch(() => {
         })
       });
     }
@@ -3098,13 +3587,13 @@
     }
     _stateChanged(prev, state) {
       let cart = state.cart || {};
-      if (this.shadowRoot.querySelectorAll(".n").forEach((e) => {
-        e.textContent = cart.count ?? "\u2013";
-      }), this.shadowRoot.querySelectorAll(".sum").forEach((e) => {
-        e.textContent = this.money(cart.total);
+      if (this.shadowRoot.querySelectorAll(".n").forEach((e2) => {
+        e2.textContent = cart.count ?? "\u2013";
+      }), this.shadowRoot.querySelectorAll(".sum").forEach((e2) => {
+        e2.textContent = this.money(cart.total);
       }), prev && prev.cart?.count !== cart.count) {
-        let c = this.shadowRoot.getElementById("cart");
-        c.classList.remove("bounce"), c.offsetWidth, c.classList.add("bounce");
+        let c2 = this.shadowRoot.getElementById("cart");
+        c2.classList.remove("bounce"), c2.offsetWidth, c2.classList.add("bounce");
       }
       (!prev || prev.offers !== state.offers || prev.offers_failed !== state.offers_failed || prev.staples !== state.staples) && this._draw();
     }
@@ -3126,11 +3615,11 @@
       }
       this._term === term && this._draw();
     }
-    async _hide(p) {
-      if (!p) return;
-      let id = p.id;
+    async _hide(p2) {
+      if (!p2) return;
+      let id = p2.id;
       await this.run(this._hub.call("exclude", { product_id: id, excluded: !0 })).catch(() => {
-      }), this.toast(this.t("hidden", { name: p.name }), {
+      }), this.toast(this.t("hidden", { name: p2.name }), {
         action: () => this._hub.call("exclude", { product_id: id, excluded: !1 }),
         actionLabel: this.t("undo")
       });
@@ -3147,7 +3636,7 @@
       else if (!list.length) html = `<div class="empty">${esc(this.t(this._tab === "offers" ? "no_offers" : this._tab === "staples" ? "no_staples" : "shelf_empty"))}</div>`;
       else {
         let removable = this._tab !== "search", staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
-        html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money: money2, removable, staple: staples.has(p.id), hideLabel: this.t("hide") })).join("")}</div>`;
+        html = `<div class="grid">${list.map((p2, i) => tileHtml({ p: p2, i, list: this._tab, money: money2, removable, staple: staples.has(p2.id), hideLabel: this.t("hide") })).join("")}</div>`;
       }
       this._tab === "offers" && st.offers_failed && (html = `<div class="notice" role="status">${esc(this.t("personal_offers_stale"))}</div>${html}`), $("body").innerHTML = html;
     }
@@ -3165,7 +3654,7 @@
   registerEditors();
   window.customCards = window.customCards || [];
   CARDS.forEach(([type, , name, description]) => {
-    window.customCards.some((c) => c.type === type) || window.customCards.push({ type, name, description, preview: !0, documentationURL: "https://github.com/Flakigel/ha-picnic-market" });
+    window.customCards.some((c2) => c2.type === type) || window.customCards.push({ type, name, description, preview: !0, documentationURL: "https://github.com/Flakigel/ha-picnic-market" });
   });
   console.info(
     `%c PICNIC MARKET %c ${VERSION} %c ${COPYRIGHT} \xB7 ${ORIGIN}`,

@@ -20,16 +20,17 @@ from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
 from .const import CATALOG_PAGE, DOMAIN, MAX_SEARCH_RESULTS, PANTRY_STATUSES
-from .services import get_market
+from .services import get_market, pantry_quantity
 
 _ENTRY = {vol.Optional("entry_id"): str}
 _PANTRY_VALUES = {
     vol.Optional("name"): cv.string,
     vol.Optional("product_id"): vol.Any(None, cv.string),
     vol.Optional("image"): vol.Any(None, cv.string),
-    vol.Optional("qty"): vol.All(vol.Coerce(int), vol.Range(min=0, max=999)),
+    vol.Optional("qty"): pantry_quantity,
     vol.Optional("location"): vol.Any(None, cv.string),
     vol.Optional("compartment"): vol.Any(None, cv.string),
+    vol.Optional("best_before"): vol.Any(None, str),
     vol.Optional("category"): vol.Any(None, cv.string),
     vol.Optional("status"): vol.In(PANTRY_STATUSES),
     vol.Optional("note"): vol.Any(None, cv.string),
@@ -78,6 +79,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_pantry_remove,
         ws_pantry_restore,
         ws_pantry_reorder,
+        ws_pantry_undo_reorder,
         ws_wish_add,
         ws_wish_remove,
         ws_wish_accept,
@@ -407,10 +409,20 @@ async def ws_pantry_restore(
         vol.Required("type"): f"{DOMAIN}/pantry/reorder",
         **_ENTRY,
         vol.Required("uid"): str,
+        vol.Optional("consume", default=False): bool,
         vol.Optional("count", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
     }
 )
 async def ws_pantry_reorder(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> Any:
-    return await get_market(hass, msg.get("entry_id")).async_pantry_reorder(msg["uid"], msg["count"])
+    return await get_market(hass, msg.get("entry_id")).async_pantry_reorder(
+        msg["uid"], msg["count"], consume=msg["consume"]
+    )
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/pantry/undo_reorder", **_ENTRY, vol.Required("token"): str})
+async def ws_pantry_undo_reorder(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    return await get_market(hass, msg.get("entry_id")).async_undo_pantry_reorder(msg["token"])

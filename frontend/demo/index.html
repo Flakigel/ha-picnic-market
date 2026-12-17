@@ -36,7 +36,7 @@ const CATALOG = [
 ];
 const state = {
   country: 'de', can_scan: true, excluded: [],
-  cart: { count: 4, total: 7.86, available: true, lines: [
+  cart: { count: 4, total: 5.06, available: true, lines: [
     { id: 's1001', name: 'Frische Vollmilch 3,5 %', unit: '1 l', count: 2, price: 2.38, image: img('🥛') },
     { id: 's1008', name: 'Bananen', unit: '1 kg', count: 1, price: 1.69, image: img('🍌') },
     { id: 's1015', name: 'Spaghetti', unit: '500 g', count: 1, price: 0.99, image: img('🍝') } ] },
@@ -47,13 +47,17 @@ const state = {
        { name: 'Gefrierschrank', compartments: ['Schublade 1', 'Schublade 2'] }, { name: 'Vorratsschrank', compartments: ['Regal 1', 'Regal 2'] }]
     : [{ name: 'Fridge', compartments: ['Top shelf', 'Middle shelf', 'Vegetable drawer', 'Door top', 'Door bottom'] },
        { name: 'Freezer', compartments: ['Drawer 1', 'Drawer 2'] }, { name: 'Pantry', compartments: ['Shelf 1', 'Shelf 2'] }],
-  pantry: [], can_scan: true, recipes: [{ dish: 'Spaghetti Bolognese', persons: 4, items: ['Spaghetti', 'Hackfleisch', 'Tomaten', 'Zwiebeln'] }],
-  wishes: [{ uid: 'w1', name: 'Vollmilchschokolade', by: 'Maya', price: 1.29, image: img('🍫'), product_id: 's1017' }, { uid: 'w2', name: 'Gummibärchen', by: 'Lars' }],
+  pantry: [], recipes: [{ dish: 'Spaghetti Bolognese', persons: 4, items: ['Spaghetti', 'Hackfleisch', 'Tomaten', 'Zwiebeln'] }],
+  wishes: [{ uid: 'w1', name: 'Vollmilchschokolade', by: 'Maya', price: 1.29, image: img('🍫'), product_id: 's1019' }, { uid: 'w2', name: 'Gummibärchen', by: 'Lars' }],
 };
 const L = state.locations;
+const demoDay = (offset) => {
+  const d = new Date();
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + offset)).toISOString().slice(0, 10);
+};
 const add = (name, loc, comp, extra = {}) => state.pantry.push({ uid: 'u' + state.pantry.length, name, location: L[loc].name, compartment: L[loc].compartments[comp], qty: 1, status: 'ok', ...extra });
-add('Gouda', 0, 0, { qty: 2 }); add('Salami', 0, 0); add('Joghurt', 0, 1, { qty: 4 }); add('Butter', 0, 1, { status: 'low', product_id: 's1004' });
-add('Frischkäse', 0, 1); add('Paprika', 0, 2, { qty: 3 }); add('Gurke', 0, 2); add('Tomaten', 0, 2, { status: 'empty', product_id: 's1010' });
+add('Gouda', 0, 0, { qty: 2, best_before: demoDay(8) }); add('Salami', 0, 0, { best_before: demoDay(-1) }); add('Joghurt', 0, 1, { qty: 4, best_before: demoDay(2) }); add('Butter', 0, 1, { status: 'low', product_id: 's1004' });
+add('Frischkäse', 0, 1); add('Paprika', 0, 2, { qty: 3 }); add('Gurke', 0, 2); add('Tomaten', 0, 2, { qty: 0, status: 'empty', product_id: 's1010' });
 add('Milch', 0, 3, { qty: 2, product_id: 's1001' }); add('Senf', 0, 4); add('Ketchup', 0, 4, { status: 'ordered' }); add('Eier', 0, 3, { qty: 6 });
 add('Pizza', 1, 0, { qty: 2 }); add('Eis', 1, 0); add('Lachs', 1, 1); add('Spaghetti', 2, 0, { qty: 3 }); add('Reis', 2, 0); add('Kaffee', 2, 1, { status: 'low' });
 add('Schokolade', 2, 1, { qty: 2 });
@@ -63,13 +67,14 @@ window.__calls = [];
 const push = () => { const snap = JSON.parse(JSON.stringify(state)); subs.forEach((cb) => cb(snap)); };
 const recount = () => { state.cart.count = state.cart.lines.reduce((a, l) => a + l.count, 0); state.cart.total = Math.round(state.cart.lines.reduce((a, l) => a + l.price, 0) * 100) / 100; };
 const cartAdd = (id, name) => {
-  const p = CATALOG.find((x) => x.id === id) || CATALOG.find((x) => x.name.toLowerCase().includes(String(name || '').toLowerCase())) || CATALOG[0];
+  const p = CATALOG.find((x) => x.id === id) || CATALOG.find((x) => x.name.toLowerCase().includes(String(name || '').toLowerCase())) || { id: id || 'sample-' + name, name, unit: '1 Stk.', price: 1.00, image: null };
   const line = state.cart.lines.find((l) => l.id === p.id);
   if (line) { line.count++; line.price = Math.round((line.price + (p.promo_price || p.price)) * 100) / 100; }
   else state.cart.lines.push({ id: p.id, name: p.name, unit: p.unit, count: 1, price: p.promo_price || p.price, image: p.image });
   recount();
   return p;
 };
+const undoPantry = new Map();
 const handlers = {
   'picnic_market/search': ({ term, limit }) => {
     const words = term.toLowerCase().split(/\s+/);
@@ -128,7 +133,25 @@ const handlers = {
   'picnic_market/pantry/update': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); if (!it) throw { code: 'picnic_market_error', message: 'gibt es nicht' }; const { type, id, ...rest } = m; Object.assign(it, rest); return { item: it }; },
   'picnic_market/pantry/remove': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); state.pantry = state.pantry.filter((x) => x !== it); return { item: it }; },
   'picnic_market/pantry/restore': (m) => { state.pantry.push(m.item); return { item: m.item }; },
-  'picnic_market/pantry/reorder': (m) => { const it = state.pantry.find((x) => x.uid === m.uid); cartAdd(it.product_id, it.name); it.status = 'ordered'; return { cart: state.cart }; },
+  'picnic_market/pantry/reorder': (m) => {
+    const it = state.pantry.find((x) => x.uid === m.uid);
+    const before = { qty: it.qty, status: it.status };
+    const product = cartAdd(it.product_id, it.name);
+    it.status = 'ordered';
+    if (!m.consume) return { cart: state.cart, product_id: product.id };
+    it.qty = 0;
+    const token = 'demo-' + Date.now();
+    undoPantry.set(token, { it, before, id: product.id });
+    return { cart: state.cart, product_id: product.id, undo_token: token };
+  },
+  'picnic_market/pantry/undo_reorder': (m) => {
+    const prev = undoPantry.get(m.token);
+    if (!prev) throw { message: 'Unknown action' };
+    undoPantry.delete(m.token);
+    handlers['picnic_market/cart/remove']({ product_id: prev.id });
+    Object.assign(prev.it, prev.before);
+    return { cart: state.cart, item: prev.it };
+  },
   call_service: (m) => ({ response: { found: [{ name: 'Milch', qty: 2 }], marked_empty: [] } }),
 };
 const hass = {
@@ -156,7 +179,7 @@ load.src = '../../custom_components/picnic_market/frontend/picnic-market.js';
 load.onload = () => {
   cards.forEach((c) => {
     const el = document.createElement(`picnic-${c}-card`);
-    el.setConfig(c === 'market' ? { height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', ...(params.get('loc') ? { location: params.get('loc') } : {}) });
+    el.setConfig(c === 'market' ? { height: params.get('h') || '640px', budget: params.get('budget') ?? 'input_number.budget', wish_mode: params.has('wish') } : c === 'search' ? { height: '460px' } : { height: params.get('ph') || '760px', wish_mode: params.has('wish'), ...(params.get('loc') ? { location: params.get('loc') } : {}) });
     el.id = c;
     wrap.appendChild(el);
     el.hass = hass;

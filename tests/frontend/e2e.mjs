@@ -502,12 +502,32 @@ for (const width of [320, 390, 700]) {
   let upd = await calls(page, 'picnic_market/pantry/update');
   ok(upd.length === 1 && upd[0].qty === 3, 'phone: swipe right takes one away');
   ok(await card.locator('.toast button').count() === 1, 'phone: swipe can be undone');
+  await card.locator('.toast button').click();
+  await page.waitForFunction(() => state.pantry.find((i) => i.name === 'Joghurt').qty === 4);
+  const snapshot = () => page.evaluate(() => JSON.stringify([state.cart, state.pantry]));
+  const before = await snapshot();
   await swipe('Gouda', -110);
   upd = await calls(page, 'picnic_market/pantry/update');
-  ok(upd.length === 2 && upd[1].status === 'empty' && (await calls(page, 'picnic_market/pantry/reorder')).length === 1,
-    'phone: swipe left marks empty and reorders');
+  const orders = await calls(page, 'picnic_market/pantry/reorder');
+  const ordered = await page.evaluate(() => state.pantry.find((it) => it.name === 'Gouda'));
+  ok(upd.length === 2 && upd[1].qty === 4 && orders.length === 1 && orders[0].consume === true
+    && ordered.qty === 0 && ordered.status === 'ordered' && await page.evaluate(() => state.cart.count === 5),
+  'phone: swipe left consumes and reorders in one request');
+  await card.locator('.toast button').click();
+  await page.waitForFunction(() => state.cart.count === 4);
+  ok((await calls(page, 'picnic_market/pantry/undo_reorder')).length === 1 && await snapshot() === before,
+    'phone: undo restores both stock and the original cart');
   await swipe('Gurke', 30);
-  ok((await calls(page, 'picnic_market/pantry/update')).length === 2, 'phone: a short swipe does nothing');
+  ok((await calls(page, 'picnic_market/pantry/update')).length === 2 && await snapshot() === before, 'phone: a short swipe does nothing');
+  await page.evaluate(() => { handlers['picnic_market/pantry/reorder'] = () => { throw new Error('test rejection'); }; });
+  await swipe('Gouda', -110);
+  ok(await card.locator('#toast.error').isVisible() && await snapshot() === before,
+    'phone: failed reorder leaves the original stock intact');
+  await card.evaluate((el) => { el.setConfig({ ...el._config, wish_mode: true }); el.hass = window.__hass; });
+  await swipe('Gouda', -110);
+  const wishes = await calls(page, 'picnic_market/wish/add');
+  ok(wishes.length === 1 && wishes[0].name === 'Gouda' && await snapshot() === before
+    && (await calls(page, 'picnic_market/pantry/reorder')).length === 2, 'phone: wish mode leaves cart and stock untouched');
   await page.close();
 }
 

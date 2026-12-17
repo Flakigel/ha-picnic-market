@@ -91,6 +91,48 @@
     "pantry_item_not_found": {
       "message": "Diesen Vorrat-Eintrag gibt es nicht (mehr)."
     },
+    "invalid_best_before": {
+      "message": "Gib ein gültiges Mindesthaltbarkeitsdatum im Format JJJJ-MM-TT ein."
+    },
+    "invalid_pantry_qty": {
+      "message": "Die Gesamtmenge muss eine ganze Zahl zwischen 0 und 999 sein."
+    },
+    "invalid_pantry_item": {
+      "message": "Dieser Vorratseintrag enthält ungültige Daten."
+    },
+    "pantry_restore_conflict": {
+      "message": "Diesen Vorratseintrag gibt es bereits. Der aktuelle Bestand bleibt erhalten."
+    },
+    "pantry_scan_invalid": {
+      "message": "Die Fotoauswertung ergab keine vollständige, gültige Artikelliste. Der Bestand bleibt unverändert. Versuche ein deutlicheres Foto."
+    },
+    "pantry_scan_ambiguous": {
+      "message": "Ein Artikelname ist mehrdeutig. Der Bestand bleibt unverändert. Scanne ein einzelnes Fach oder bearbeite die Chargen getrennt."
+    },
+    "pantry_scan_batch": {
+      "message": "Das Foto ordnet Mengen keinem Haltbarkeitsdatum zu. Der Bestand bleibt unverändert. Ändere die datierte Charge von Hand."
+    },
+    "pantry_scan_place": {
+      "message": "Wähle einen gültigen Ort und bei Bedarf eines seiner Fächer."
+    },
+    "pantry_scan_changed": {
+      "message": "Bestand oder Lagerorte haben sich während der Auswertung geändert. Das Ergebnis wurde verworfen. Bitte erneut scannen."
+    },
+    "pantry_reorder_busy": {
+      "message": "Dieser Artikel wird gerade nachbestellt oder ist bereits im Wagen."
+    },
+    "pantry_undo_expired": {
+      "message": "Das Rückgängigmachen ist abgelaufen oder wurde bereits benutzt."
+    },
+    "pantry_reorder_conflict": {
+      "message": "Vorrat oder Warenkorb hat sich geändert. Bitte prüfe beide vor dem nächsten Schritt."
+    },
+    "pantry_reorder_unconfirmed": {
+      "message": "Picnic hat die Änderung nicht bestätigt. Bitte prüfe den Warenkorb."
+    },
+    "pantry_consume_count": {
+      "message": "Pro Wischgeste kann nur ein Stück nachbestellt werden."
+    },
     "invalid_status": {
       "message": "Unbekannter Zustand."
     },
@@ -258,7 +300,7 @@
     },
     "pantry_add": {
       "name": "In den Vorrat",
-      "description": "Trägt etwas in den Vorrat ein; dasselbe Produkt am selben Platz wird hochgezählt.",
+      "description": "Erhöht den Bestand desselben Produkts am selben Platz, wenn das Mindesthaltbarkeitsdatum übereinstimmt.",
       "fields": {
         "name": {
           "name": "Name",
@@ -274,7 +316,11 @@
         },
         "compartment": {
           "name": "Fach",
-          "description": "z. B. Tür."
+          "description": "Zum Beispiel Tür. Mit null entfernst du die Zuordnung."
+        },
+        "best_before": {
+          "name": "Mindestens haltbar bis",
+          "description": "Optionales Datum im Format JJJJ-MM-TT. Mit null entfernst du es."
         },
         "category": {
           "name": "Kategorie",
@@ -304,7 +350,7 @@
     },
     "pantry_update": {
       "name": "Vorrat ändern",
-      "description": "Ändert Anzahl, Platz oder Zustand eines Vorrat-Eintrags.",
+      "description": "Ändert Anzahl, Platz, Zustand oder Mindesthaltbarkeitsdatum eines Vorratseintrags.",
       "fields": {
         "name": {
           "name": "Name",
@@ -324,7 +370,11 @@
         },
         "compartment": {
           "name": "Fach",
-          "description": "z. B. Tür."
+          "description": "Zum Beispiel Tür. Mit null entfernst du die Zuordnung."
+        },
+        "best_before": {
+          "name": "Mindestens haltbar bis",
+          "description": "Optionales Datum im Format JJJJ-MM-TT. Mit null entfernst du es."
         },
         "category": {
           "name": "Kategorie",
@@ -412,7 +462,7 @@
         },
         "location": {
           "name": "Ort",
-          "description": "Wo das Foto gemacht wurde."
+          "description": "Wähle einen Ort, wenn fehlende Artikel als leer markiert werden sollen."
         },
         "compartment": {
           "name": "Fach",
@@ -420,7 +470,7 @@
         },
         "replace": {
           "name": "Fehlendes als leer",
-          "description": "Einträge dieses Platzes, die nicht auf dem Foto sind, werden leer."
+          "description": "Setzt fehlende Bestände auf null. Fotografiere den gesamten gewählten Ort oder das ganze Fach."
         },
         "config_entry_id": {
           "name": "Picnic-Markt-Eintrag",

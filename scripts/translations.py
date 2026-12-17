@@ -141,16 +141,16 @@ SERVICES = {
     "pantry_add": (
         ("Add to pantry", "In den Vorrat"),
         (
-            "Adds something to the pantry; the same product in the same place is counted up.",
-            "Trägt etwas in den Vorrat ein; dasselbe Produkt am selben Platz wird hochgezählt.",
+            "Adds stock. The same product in the same place is counted together if its best-before date matches.",
+            "Erhöht den Bestand desselben Produkts am selben Platz, wenn das Mindesthaltbarkeitsdatum übereinstimmt.",
         ),
         {},
     ),
     "pantry_update": (
         ("Change pantry item", "Vorrat ändern"),
         (
-            "Changes amount, place or status of a pantry item.",
-            "Ändert Anzahl, Platz oder Zustand eines Vorrat-Eintrags.",
+            "Changes the amount, place, status or best-before date of a pantry item.",
+            "Ändert Anzahl, Platz, Zustand oder Mindesthaltbarkeitsdatum eines Vorratseintrags.",
         ),
         {},
     ),
@@ -197,13 +197,19 @@ SERVICES = {
                 ("Photo", "Foto"),
                 ("Photo of the fridge or a compartment.", "Foto vom Kühlschrank oder einem Fach."),
             ),
-            "location": (LOC, ("Where the photo was taken.", "Wo das Foto gemacht wurde.")),
+            "location": (
+                LOC,
+                (
+                    "Choose a location when marking missing items as empty.",
+                    "Wähle einen Ort, wenn fehlende Artikel als leer markiert werden sollen.",
+                ),
+            ),
             "compartment": (COMP, ("Optional compartment.", "Optional das Fach.")),
             "replace": (
                 ("Mark missing as empty", "Fehlendes als leer"),
                 (
-                    "Items of this place not on the photo become empty.",
-                    "Einträge dieses Platzes, die nicht auf dem Foto sind, werden leer.",
+                    "Sets missing stock to zero. Include the entire selected location or compartment in the photo.",
+                    "Setzt fehlende Bestände auf null. Fotografiere den gesamten gewählten Ort oder das ganze Fach.",
                 ),
             ),
         },
@@ -214,7 +220,17 @@ PANTRY_FIELDS = {
     "uid": (("Item id", "Eintrag-ID"), ("uid of the pantry item.", "uid des Vorrat-Eintrags.")),
     "qty": (("Amount", "Anzahl"), ("How many pieces.", "Wie viele Stück.")),
     "location": (LOC, ("e.g. Fridge.", "z. B. Kühlschrank.")),
-    "compartment": (COMP, ("e.g. Door.", "z. B. Tür.")),
+    "compartment": (
+        COMP,
+        ("For example, Door. Use null to clear the field.", "Zum Beispiel Tür. Mit null entfernst du die Zuordnung."),
+    ),
+    "best_before": (
+        ("Best before", "Mindestens haltbar bis"),
+        (
+            "Optional date in YYYY-MM-DD format. Use null to clear it.",
+            "Optionales Datum im Format JJJJ-MM-TT. Mit null entfernst du es.",
+        ),
+    ),
     "category": (("Category", "Kategorie"), ("Free text, e.g. Dairy.", "Freitext, z. B. Milchprodukte.")),
     "status": (("Status", "Zustand"), ("ok, low, empty or ordered.", "ok, knapp, leer oder bestellt.")),
     "product_id": (
@@ -330,6 +346,87 @@ TEXT = {
         },
         "pantry_item_not_found": {
             "message": ("This pantry item does not exist (anymore).", "Diesen Vorrat-Eintrag gibt es nicht (mehr).")
+        },
+        "invalid_best_before": {
+            "message": (
+                "Enter a valid best-before date in YYYY-MM-DD format.",
+                "Gib ein gültiges Mindesthaltbarkeitsdatum im Format JJJJ-MM-TT ein.",
+            )
+        },
+        "invalid_pantry_qty": {
+            "message": (
+                "The total quantity must be a whole number from 0 to 999.",
+                "Die Gesamtmenge muss eine ganze Zahl zwischen 0 und 999 sein.",
+            )
+        },
+        "invalid_pantry_item": {
+            "message": ("This pantry item contains invalid data.", "Dieser Vorratseintrag enthält ungültige Daten.")
+        },
+        "pantry_restore_conflict": {
+            "message": (
+                "This pantry item already exists. The current stock was kept.",
+                "Diesen Vorratseintrag gibt es bereits. Der aktuelle Bestand bleibt erhalten.",
+            )
+        },
+        "pantry_scan_invalid": {
+            "message": (
+                "The photo yielded no complete, valid product list. Stock is unchanged. Try a clearer photo.",
+                "Die Fotoauswertung ergab keine vollständige, gültige Artikelliste. Der Bestand bleibt unverändert. Versuche ein deutlicheres Foto.",
+            )
+        },
+        "pantry_scan_ambiguous": {
+            "message": (
+                "A product name is ambiguous. Stock is unchanged. Scan one compartment or edit the batches separately.",
+                "Ein Artikelname ist mehrdeutig. Der Bestand bleibt unverändert. Scanne ein einzelnes Fach oder bearbeite die Chargen getrennt.",
+            )
+        },
+        "pantry_scan_batch": {
+            "message": (
+                "A photo cannot assign quantities to best-before dates. Stock is unchanged. Edit the dated batch by hand.",
+                "Das Foto ordnet Mengen keinem Haltbarkeitsdatum zu. Der Bestand bleibt unverändert. Ändere die datierte Charge von Hand.",
+            )
+        },
+        "pantry_scan_place": {
+            "message": (
+                "Choose a valid location and, if needed, one of its compartments.",
+                "Wähle einen gültigen Ort und bei Bedarf eines seiner Fächer.",
+            )
+        },
+        "pantry_scan_changed": {
+            "message": (
+                "Stock or locations changed during the scan. The result was discarded. Please scan again.",
+                "Bestand oder Lagerorte haben sich während der Auswertung geändert. Das Ergebnis wurde verworfen. Bitte erneut scannen.",
+            )
+        },
+        "pantry_reorder_busy": {
+            "message": (
+                "This item is being reordered or is already in the cart.",
+                "Dieser Artikel wird gerade nachbestellt oder ist bereits im Wagen.",
+            )
+        },
+        "pantry_undo_expired": {
+            "message": (
+                "This undo has expired or has already been used.",
+                "Das Rückgängigmachen ist abgelaufen oder wurde bereits benutzt.",
+            )
+        },
+        "pantry_reorder_conflict": {
+            "message": (
+                "The pantry or cart has changed. Check both before continuing.",
+                "Vorrat oder Warenkorb hat sich geändert. Bitte prüfe beide vor dem nächsten Schritt.",
+            )
+        },
+        "pantry_reorder_unconfirmed": {
+            "message": (
+                "Picnic did not confirm the change. Please check the cart.",
+                "Picnic hat die Änderung nicht bestätigt. Bitte prüfe den Warenkorb.",
+            )
+        },
+        "pantry_consume_count": {
+            "message": (
+                "You can reorder one unit per swipe.",
+                "Pro Wischgeste kann nur ein Stück nachbestellt werden.",
+            )
         },
         "invalid_status": {"message": ("Unknown status.", "Unbekannter Zustand.")},
         "name_missing": {"message": ("Please give a name.", "Bitte einen Namen angeben.")},

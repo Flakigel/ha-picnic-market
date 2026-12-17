@@ -38,8 +38,8 @@ Ideas, issues and pull requests are very welcome.
 | 📦 **Whole assortment** | Every department shows everything Picnic sells there, sorted by category. Home Assistant collects it in the background and rebuilds it every night, so the card never waits for Picnic. |
 | ❤️ **Favourites & all offers** | A heart on every product puts it on your favourites shelf, also on top of its department; "For you" also lists every current offer, department by department. |
 | 🔍 **Search card** | Search, **offers that match your staples** and your staples in one compact card. ✕ hides what you never buy (with undo). |
-| 🧊 **Pantry card** | Fridge, freezer and cupboard with their compartments. **Drag items between compartments**, onto the **🗑️ bin** to sort them out (with undo) or onto the **🛒 cart** to reorder. **Swipe → one less, swipe ← empty and into the cart.** Low and empty items are highlighted. |
-| 📷 **Photo inventory** | Take a picture of a shelf; any AI integration in Home Assistant (OpenAI, Google, Anthropic, Ollama …) updates the pantry for that place. Ready for a fridge camera. |
+| 🧊 **Pantry card** | Fridge with lit shelves, door bins and a vegetable drawer, plus freezer and cupboard. Tap an item to edit its quantity, status, compartment or optional best-before date. |
+| 📷 **Photo inventory** | Choose the exact location and compartment. Your configured AI can miss products, so leave replacement off for partial photos. Empty, invalid or ambiguous results leave stock unchanged. |
 | ★ **Staples** | Worked out from your past deliveries and what you add – or pinned by hand. |
 | % **Matching offers** | Checks your staples against Picnic's current promotions, e.g. every Saturday morning by automation. |
 | 🗣️ **Pantry as todo list** | Works with voice assistants and the todo panel: “add milk to the pantry”. |
@@ -117,6 +117,13 @@ tabs: [search, offers, staples]    # optional
 type: custom:picnic-pantry-card
 locations: [Fridge, Freezer]       # optional: show only these places
 ```
+
+**Using the pantry**
+
+- Swipe right to use one. Swipe left to add one to the Picnic cart and mark the remaining stock as used up after confirmation. Undo restores both when the item and relevant cart state are unchanged.
+- Hold and drag to move items. Drop on the bin to remove an item, or on the cart to add one without consuming any stock. Checkout stays in Picnic.
+- With `wish_mode: true`, reorders send wishes and leave the cart and stock unchanged.
+- The date filter shows items in the selected location from three days before their best-before date (amber) and after that date (red). Different dates are kept in separate batches. Dates never trigger orders.
 
 All options can also be set in the visual card editor. Shelves can be customised in YAML:
 

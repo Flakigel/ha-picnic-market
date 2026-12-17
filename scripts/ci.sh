@@ -63,4 +63,5 @@ if [[ -z "${CHROME:-}" ]]; then
 fi
 "$CHROME" --version
 node tests/frontend/visual.mjs
+node tests/frontend/pantry.mjs
 node tests/frontend/e2e.mjs

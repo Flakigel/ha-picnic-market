@@ -66,6 +66,7 @@ class PantryEditor extends BaseEditor {
       { name: 'locations', label_key: 'ed_locations', selector: locations.length
         ? { select: { options: locations, multiple: true, custom_value: true, mode: 'list' } } : { text: { multiple: true } } },
       { name: 'height', label_key: 'ed_height', selector: { text: {} } },
+      { name: 'wish_mode', label_key: 'ed_wish_mode', selector: { boolean: {} } },
       ENTRY,
     ];
   }

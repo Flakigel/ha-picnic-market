@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0
+
+- New illuminated fridge, door shelves, separate drawers and 19 local product illustrations.
+  Real product photos take priority. Stock and best-before filters follow the selected place.
+- Optional best-before dates are tracked per batch. Dates are highlighted from three days
+  before the date, without changing quantities or placing orders.
+- A tap opens the details exactly once. Quantity and status stay in sync, the last low-stock
+  item can be restocked without hiding the rest, and rejected saves retain the draft.
+- Swipe left now waits for Picnic to confirm the cart change before changing stock. Undo checks
+  both the item and cart before restoring the previous state. Wish mode only sends wishes.
+- Photo scans reject unusable or ambiguous replies. The shared runner checks pantry interaction
+  and layout offline alongside the shop, Python and browser suites.
+
 ## 0.9.0
 
 - All 17 departments now have local vector illustrations. Shelf signs adapt to the card width,

@@ -1,6 +1,6 @@
 {
   "name": "ha-picnic-market-cards",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Dashboard cards of Picnic Market (market, search, pantry).",
   "license": "SEE LICENSE IN LICENSE",
