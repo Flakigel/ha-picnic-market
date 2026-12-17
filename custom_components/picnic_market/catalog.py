@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Callable
 import json
 import logging
+import math
 import re
 import time
 from typing import Any
@@ -26,6 +27,7 @@ from .const import (
     CATALOG_MAX_AGE,
     CATALOG_MAX_CATEGORIES,
     CATALOG_NIGHTLY,
+    CATALOG_NIGHTLY_AGE,
     CATALOG_PAUSE,
     CATALOG_PROBES_PER_SHELF,
     CATALOG_RETRY,
@@ -52,6 +54,7 @@ class Catalog:
         self._country = country
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}_catalog_{entry_id}")
         self.depts: dict[str, dict[str, Any]] = {}
+        self._first_failures: dict[str, float] = {}  # no successful copy to record the attempt on yet
         self._progress: dict[str, dict[str, int]] = {}
         self._queue: list[tuple[str, list[dict[str, Any]]]] = []
         self._task: asyncio.Task[None] | None = None
@@ -62,6 +65,10 @@ class Catalog:
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
         self.depts = stored.get("depts", {}) if isinstance(stored.get("depts"), dict) else {}
+        # Older versions cached failed first builds as fresh, empty departments.
+        for key, dept in list(self.depts.items()):
+            if not dept.get("sections") and dept.get("info", {}).get("errors"):
+                del self.depts[key]
 
     @callback
     def async_start(self) -> None:
@@ -75,7 +82,7 @@ class Catalog:
     @callback
     def _nightly(self, _now: Any = None) -> None:
         # Everything not built in the last hours, so the morning starts with today's prices.
-        self.async_refresh_all(CATALOG_RETRY)
+        self.async_refresh_all(CATALOG_NIGHTLY_AGE)
 
     @callback
     def _stopping(self, _event: Event) -> None:
@@ -88,7 +95,7 @@ class Catalog:
         queued = 0
         for key, dept in list(self.depts.items()):
             shelves = dept.get("shelves")
-            if isinstance(shelves, list) and time.time() - dept["t"] > max_age:
+            if isinstance(shelves, list) and time.time() - dept["t"] > max_age and not self._retry_after(key):
                 self.async_request(key, shelves)
                 queued += 1
         return queued
@@ -104,11 +111,26 @@ class Catalog:
         self._queue.clear()
 
     # ------------------------------------------------------------------ read
+    def _retry_after(self, key: str) -> int | None:
+        """Seconds left in the cooldown, or None if the last attempt succeeded."""
+        tried = self.depts.get(key, {}).get("tried", self._first_failures.get(key))
+        if tried is None:
+            return None
+        return max(0, min(CATALOG_RETRY, math.ceil(tried + CATALOG_RETRY - time.time())))
+
     def status(self, key: str) -> dict[str, Any]:
         """What the card needs to draw the overview of a department."""
         dept = self.depts.get(key)
         progress = self._progress.get(key)
         out: dict[str, Any] = {"state": "ready" if dept else ("building" if progress else "missing")}
+        retry_after = self._retry_after(key)
+        if retry_after is not None:
+            if dept:
+                out["stale"] = True
+            elif not progress:
+                out["state"] = "error"
+            if not progress:
+                out["retry_after"] = retry_after
         if progress:
             out["building"] = True
             out["progress"] = progress
@@ -160,16 +182,16 @@ class Catalog:
             "total": sum(d["count"] for d in depts),
             "built": len(self.depts),
             "building": bool(self._progress),
+            "failed": len(self._first_failures) + sum("tried" in dept for dept in self.depts.values()),
         }
 
     def stale(self, key: str, shelves: list[dict[str, Any]]) -> bool:
+        retry_after = self._retry_after(key)
+        if retry_after is not None:
+            return retry_after == 0
         dept = self.depts.get(key)
-        if not dept:
+        if not dept or time.time() - dept["t"] > CATALOG_MAX_AGE:
             return True
-        now = time.time()
-        if now - dept["t"] > CATALOG_MAX_AGE:
-            # After a failed refresh the old copy is served; do not ask Picnic again on every tap.
-            return now - dept.get("tried", 0) > CATALOG_RETRY
         known = dept.get("shelves")
         if isinstance(known, str) and known == _signature(shelves):
             dept["shelves"] = shelves  # stored by 0.4: keep the shelves themselves for the nightly rebuild
@@ -180,7 +202,7 @@ class Catalog:
     @callback
     def async_request(self, key: str, shelves: list[dict[str, Any]], first: bool = False) -> None:
         """Queue a department; the one a person is looking at goes first."""
-        if not RE_KEY.match(key) or not shelves:
+        if not RE_KEY.match(key) or not shelves or self._retry_after(key):
             return
         if key == self._running:
             return
@@ -195,29 +217,30 @@ class Catalog:
         if self._task is None or self._task.done():
             self._task = self.hass.async_create_background_task(self._work(), f"{DOMAIN}_catalog")
 
+    def _mark_failed(self, key: str) -> None:
+        """Keep the last good copy, without ever fabricating one for a failed first build."""
+        if key in self.depts:
+            self.depts[key]["tried"] = time.time()
+        else:
+            self._first_failures[key] = time.time()
+
     async def _work(self) -> None:
-        try:
-            self._client()
-        except Exception:  # Picnic is not set up (yet): try again with the next request
-            for key, _shelves in self._queue:
-                self._progress.pop(key, None)
-            self._queue.clear()
-            return
         while self._queue:
             key, shelves = self._queue.pop(0)
             self._running = key
             try:
                 built = await self._build(key, shelves)
-                if any(s["products"] for s in built["sections"]) or key not in self.depts:
-                    self.depts[key] = built
-                    self._store.async_delay_save(lambda: {"depts": self.depts}, 5)
-                else:
-                    # Picnic did not answer: yesterday's shelves are better than empty ones.
-                    self.depts[key]["tried"] = time.time()
+                if not built["sections"] and built["info"]["errors"]:
+                    self._mark_failed(key)
                     _LOGGER.warning("Catalogue of %s not refreshed: %s", key, built["info"]["errors"][:2])
+                    continue
+                self._first_failures.pop(key, None)
+                self.depts[key] = built
+                self._store.async_delay_save(lambda: {"depts": self.depts}, 5)
             except asyncio.CancelledError:
                 raise
             except Exception:
+                self._mark_failed(key)
                 _LOGGER.exception("Catalogue of %s failed", key)
             finally:
                 self._progress.pop(key, None)
@@ -247,6 +270,8 @@ class Catalog:
             for term in shelf["terms"]:
                 try:
                     raw = await self._get(client.search, term)
+                    if not isinstance(raw, (dict, list)):
+                        raise ValueError("Invalid Picnic search response")
                     info["searches"] += 1
                     found = parse_products(raw, country)
                     _collect_links(raw, links)

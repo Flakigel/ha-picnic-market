@@ -32,3 +32,5 @@ jobs:
           set -eu
           python3 scripts/translations.py
           git diff --exit-code -- custom_components/picnic_market/strings.json custom_components/picnic_market/translations
+      - name: Home Assistant, Frontend und Chromium testen
+        run: bash scripts/ci.sh

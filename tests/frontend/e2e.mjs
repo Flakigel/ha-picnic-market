@@ -32,6 +32,25 @@ const mouseDrag = async (page, from, to) => {
   await page.mouse.up(); await page.waitForTimeout(350);
 };
 
+// A dashboard can tear down every card before recreating the next view.
+{
+  const page = await open('?cards=market,search,pantry');
+  const cycle = await page.evaluate(() => {
+    const wrap = document.getElementById('wrap');
+    const cards = [...wrap.children];
+    for (let i = 0; i < 5; i++) {
+      cards.forEach((card) => card.remove());
+      cards.forEach((card) => wrap.appendChild(card));
+    }
+    return { active: subs.size, started: window.__calls.filter((m) => m.type === 'picnic_market/subscribe').length };
+  });
+  ok(cycle.active === 1 && cycle.started === 1, 'connection: five quick view changes still use one subscription');
+  await page.evaluate(() => document.getElementById('wrap').replaceChildren());
+  await page.waitForFunction(() => subs.size === 0, undefined, { timeout: 8000 });
+  ok(await page.evaluate(() => subs.size === 0), 'connection: the last subscription closes after the grace period');
+  await page.close();
+}
+
 // ---------------------------------------------------------------- market
 {
   const page = await open('?cards=market&h=700px');
@@ -113,6 +132,22 @@ const mouseDrag = async (page, from, to) => {
   await page.close();
 }
 
+// The deadline must fit the card, also for the long German text and urgent delivery slots.
+for (const width of [320, 390, 700]) {
+  const phone = await open('?cards=market&h=660px&left=110', { width, height: 740 }, { touch: true });
+  const fits = await phone.locator('#market').evaluate((el) => {
+    const root = el.shadowRoot;
+    const slot = root.querySelector('.slot');
+    const card = root.getElementById('box').getBoundingClientRect();
+    const rect = slot.getBoundingClientRect();
+    return slot.classList.contains('soon') && slot.textContent.includes('bestellen bis') && rect.height > 0
+      && slot.scrollWidth <= slot.clientWidth && rect.left >= card.left && rect.right <= card.right
+      && rect.bottom <= root.querySelector('.floor').getBoundingClientRect().top;
+  });
+  ok(fits, `market: order deadline fits without covering any department at ${width}px`);
+  await phone.close();
+}
+
 // ---------------------------------------------------------------- wishes and recipes
 {
   const page = await open('?cards=market&h=700px');
@@ -137,9 +172,21 @@ const mouseDrag = async (page, from, to) => {
   const kid = await open('?cards=market&h=700px&wish');
   const km = kid.locator('#market');
   await km.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid.waitForTimeout(100);
+  ok(await km.locator('[data-kiosk="recipes"]').count() === 0, 'wishes: recipe purchases are hidden in wish mode');
+  await km.locator('.checkout').click();
+  ok(await km.locator('.cart-row').count() > 0 && await km.locator('[data-plus],[data-minus]').count() === 0,
+    'wishes: the checkout only shows the cart in wish mode');
+  await km.locator('.sheet-x').click();
+  await km.locator('[data-kiosk="wishes"]').click();
+  ok(await km.locator('.wish-row').count() > 0 && await km.locator('[data-yes],#w-all').count() === 0,
+    'wishes: no single or bulk acceptance controls in wish mode');
+  await km.locator('.sheet-x').click();
   await km.locator('[data-dept="sweets"]').click(); await kid.waitForTimeout(600);
   await km.locator('.board .p:not(.placeholder)').first().click(); await kid.waitForTimeout(300);
   ok((await calls(kid, 'picnic_market/wish/add')).length === 1 && (await calls(kid, 'picnic_market/cart/add')).length === 0, 'wishes: in wish mode a tap is a wish, not a purchase');
+  await km.locator('#cart').click();
+  ok(await km.locator('.cart-row').count() > 0 && await km.locator('[data-plus],[data-minus]').count() === 0
+    && (await km.locator('.hint').textContent()).includes('Wunschliste'), 'wishes: the aisle also has a read-only cart and a wish hint');
   await kid.close();
   // The whole assortment of a department.
   const all = await open('?cards=market&h=800px&catalog', { width: 900, height: 800 });
@@ -278,6 +325,43 @@ const mouseDrag = async (page, from, to) => {
   await slow.waitForTimeout(4200);
   ok((await sm.locator('.chip').count()) === 8 && (await sm.locator('.allwait').count()) === 0, 'all: the full assortment replaces them as soon as it is there');
   await slow.close();
+  {
+    const outage = await open('?cards=market&h=700px&catalog');
+    const om = outage.locator('#market');
+    await om.evaluate((el) => {
+      el.setConfig({ height: '700px', animations: false });
+      const call = window.__hass.callWS;
+      window.__hass.callWS = async (msg) => {
+        if (msg.type === 'picnic_market/catalog/status' && !msg.prepare) {
+          if (msg.dept === 'drinks') return { ...await call(msg), stale: true, retry_after: 300 };
+          window.__calls.push(msg);
+          if (msg.dept === 'fruit') return { state: 'ready', sections: [], total: 0 };
+          return { state: 'error', retry_after: 300 };
+        }
+        if (msg.type === 'picnic_market/catalog/offers') return { depts: [], built: 0, building: false, failed: 2 };
+        return call(msg);
+      };
+    });
+    await om.locator('[data-dept="dairy"]').click();
+    await outage.waitForTimeout(4200);
+    const statuses = (await calls(outage, 'picnic_market/catalog/status')).filter((m) => !m.prepare);
+    ok(statuses.length === 1 && (await calls(outage, 'picnic_market/search')).length === 0
+      && (await om.locator('#allbody').textContent()).includes('nicht geladen'), 'catalogue: a failed first load stops polling and shows an error');
+    await om.locator('#back').click();
+    await om.locator('[data-dept="fruit"]').click();
+    ok((await om.locator('#allbody').textContent()).includes('keine Artikel') && await om.locator('.allwait').count() === 0,
+      'catalogue: a successful empty department shows an empty state without a progress bar');
+    await om.locator('#back').click();
+    await om.locator('[data-dept="drinks"]').click();
+    await om.locator('#allbody .p:not(.placeholder)').first().waitFor();
+    ok((await om.locator('#allbar').textContent()).includes('Preise'), 'catalogue: preserved products carry a stale-price warning');
+    await om.locator('#back').click();
+    await om.locator('[data-dept="promo"]').click();
+    await om.locator('[data-offers]').click();
+    ok((await om.locator('#allbody').textContent()).includes('unvollständig') && await om.locator('.allwait').count() === 0,
+      'offers: failed departments do not look like a successful empty result');
+    await outage.close();
+  }
   // Favourites and all offers.
   const fav = await open('?cards=market&h=800px&fav', { width: 900, height: 800 });
   const fm = fav.locator('#market');
@@ -303,7 +387,11 @@ const mouseDrag = async (page, from, to) => {
   await fav.close();
   const kid2 = await open('?cards=market&h=700px&wish2');
   const k2 = kid2.locator('#market');
+  await k2.locator('.checkout').click();
+  ok(await k2.locator('[data-plus]').count() > 0, 'wishes: regular checkout has quantity buttons');
   await k2.evaluate((el) => el.setConfig({ height: '700px', wish_mode: true, animations: false })); await kid2.waitForTimeout(100);
+  ok(await k2.locator('#sheet').isHidden() && await k2.locator('[data-plus],[data-minus],[data-kiosk="recipes"]').count() === 0,
+    'wishes: changing mode also removes purchase controls from an already open card');
   await k2.locator('[data-dept="sweets"]').click(); await kid2.waitForTimeout(600);
   ok((await k2.locator('.fav').count()) === 0, 'favourites: no hearts in wish mode');
   await kid2.close();
@@ -320,6 +408,11 @@ const mouseDrag = async (page, from, to) => {
   await card.locator('[data-tab="offers"]').click();
   ok(await card.locator('.grid .p.promo').count() === 3, 'search: offers tab shows the offers');
   if (shots) await card.screenshot({ path: `${root}/docs/images/search.png` });
+  await page.evaluate(() => { state.offers_failed = 1; push(); });
+  ok(await card.locator('[role="status"]').count() === 1 && await card.locator('.grid .p.promo').count() === 3,
+    'offers: warn while preserving results after an interrupted check');
+  await page.evaluate(() => { state.offers_failed = 0; push(); });
+  ok(await card.locator('[role="status"]').count() === 0, 'offers: clear the warning after a successful check');
   await card.locator('[data-hide]').first().click();
   await page.waitForTimeout(250);
   ok((await calls(page, 'picnic_market/exclude')).length === 1, 'search: ✕ hides an offer');

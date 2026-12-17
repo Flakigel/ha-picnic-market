@@ -16,6 +16,7 @@ const TINT = {
 };
 
 const CSS = `
+  .box { container-type:inline-size; }
   .plan { padding:10px 12px 14px; height:calc(100% - 34px); min-height:440px; box-sizing:border-box; }
   .floor { position:relative; height:100%; box-sizing:border-box; border:8px solid #40454d; border-radius:14px;
     background-color:#efeae0; background-image:radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
@@ -154,10 +155,12 @@ const CSS = `
   .checkout .bar.over i { background:#ff9f1a; }
   .checkout .of { font-size:10.5px; font-weight:600; opacity:.85; }
   .checkout .bar.over + .of { color:#ffb84d; opacity:1; }
-  .slot { position:absolute; z-index:2; transform:translate(-50%, -100%); white-space:nowrap; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px;
-    background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 2px 6px rgba(0,0,0,.25); pointer-events:none; }
-  .slot.soon { background:#e2231a; color:#fff; } .live .slot.soon { animation:need 1.4s ease-in-out infinite; }
-  .narrow .slot { font-size:10px; padding:3px 8px; white-space:normal; max-width:80%; width:max-content; text-align:center; line-height:1.25; border-radius:12px; }
+  /* The order deadline gets its own line. Long dates must never cover shelves or run off the card. */
+  .slot { align-self:center; flex:none; box-sizing:border-box; max-width:calc(100% - 24px); margin:7px 0 0;
+    text-align:center; text-wrap:balance; overflow-wrap:anywhere; font-size:12px; line-height:1.35; font-weight:700;
+    padding:4px 12px; border-radius:14px; background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .slot.soon { background:#ba1b15; color:#fff; }
+  .in-aisle .slot { display:none; }
   /* Products ride the belt of the first checkout */
   .ware { position:absolute; left:4.2%; width:10.2%; top:8%; bottom:8%; overflow:hidden; pointer-events:none; }
   .ware img { position:absolute; left:15%; width:70%; aspect-ratio:1; object-fit:contain; border-radius:3px; background:#fff; animation:ride 4.5s linear infinite; animation-delay:calc(var(--k) * -1.5s); }
@@ -181,11 +184,30 @@ const CSS = `
   .live .thinking::after { content:'…'; animation:need 1s ease-in-out infinite; display:inline-block; }
   .aisle { animation:enter .28s ease-out; }
   @keyframes enter { from { opacity:0; transform:scale(.96); } }
-  .narrow .plan { padding:8px 8px 12px; }
-  .narrow .dept .emo { font-size:15px; } .narrow .dept .nm { font-size:10px; padding:1px 5px; border-radius:7px; }
-  .narrow .mini .b-light { display:none; } .narrow .dept.promo .mini .b-light { display:inline; }
-  .narrow .mini b { font-size:10px; padding:2px 5px; }
-  .narrow .sign { min-width:18px; height:18px; font-size:10px; }
+  /* The card may sit in a narrow dashboard column even on a large screen. */
+  @container (max-width:860px) {
+    .dept:not(.promo) .mini .b-light { display:none; }
+    .dept .nm { max-width:calc(100% - 2px); padding:1px 3px; }
+  }
+  .narrow .plan { padding:8px 8px 12px; min-height:465px; }
+  .narrow .dept { gap:1px; }
+  .narrow .dept .emo { font-size:12px; }
+  .narrow .dept .nm { max-width:100%; font-size:10px; padding:1px 2px; border-radius:7px; line-height:1.04; }
+  .narrow .dept.shelf .nm { padding:1px; }
+  .narrow .dept.shelf.top { border-top-width:5px; } .narrow .dept.shelf.end { border-bottom-width:5px; }
+  .narrow .dept.shelf .emo, .narrow .dept.cool.back .emo { font-size:11px; }
+  .narrow .mini .b-light, .narrow .door.exit span { display:none; }
+  .narrow .mini b { font-size:9px; padding:2px 3px; }
+  .narrow .dept .mini { right:-3px; }
+  .narrow .checkout .bar { min-width:90px; }
+  .narrow .sign { min-width:14px; height:14px; font-size:9px; }
+  @container (max-width:350px) {
+    .narrow .head .search { flex-basis:51%; }
+    .narrow .search input { font-size:13px; padding:8px; }
+    .narrow .title { font-size:15px; }
+    .narrow .dept .nm { font-size:9px; }
+    .narrow .dept.promo .mini b { padding:2px; }
+  }
   .narrow .me { width:24px; height:24px; font-size:14px; }
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
@@ -267,6 +289,17 @@ export class PicnicMarketCard extends PicnicBaseCard {
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 'full', rows: 'auto' }; }
 
+  setConfig(config) {
+    const changed = this._config && !!this._config.wish_mode !== !!config?.wish_mode;
+    super.setConfig(config);
+    // Drop controls and pending routes from the previous mode, including any open cart or recipe sheet.
+    if (changed && this._box && this._hass) {
+      if (this._sheetOpen()) this.closeSheet();
+      this._route = null;
+      this._showMarket();
+    }
+  }
+
   _build() {
     this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
       <ha-card><div class="box" id="box">
@@ -276,6 +309,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
           <span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
+        <div class="slot" id="slot" hidden></div>
         <div class="body" id="body"></div>
         <button class="backbtn" id="back2" hidden>‹</button>
         <button class="cartbtn" id="cart" hidden><span class="ico">🛒</span><b class="n">–</b><small class="sum"></small></button>
@@ -475,10 +509,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
     root.querySelectorAll('[data-yes]').forEach((b) => { b.onclick = () => { b.disabled = true; this.run(this._hub.call('wish/accept', { uid: b.dataset.yes })).then((r) => this.toast(this.t('added', { name: r.name }))).catch(() => { b.disabled = false; }); }; });
     root.querySelectorAll('[data-no]').forEach((b) => { b.onclick = () => this.run(this._hub.call('wish/remove', { uid: b.dataset.no })).catch(() => {}); });
     const all = root.querySelector('#w-all');
-    if (all) all.onclick = async () => { all.disabled = true; for (const w of wishes) { try { await this._hub.call('wish/accept', { uid: w.uid }); } catch (err) { this.toast(this.t('failed', { error: err?.message || err }), { error: true }); break; } } };
+    if (all) all.onclick = async () => { all.disabled = true; for (const w of wishes) { if (this._config.wish_mode) break; try { await this._hub.call('wish/accept', { uid: w.uid }); } catch (err) { this.toast(this.t('failed', { error: err?.message || err }), { error: true }); break; } } };
   }
 
   _showRecipes() {
+    if (this._config.wish_mode) return;
     const recent = this._state?.recipes || [];
     this.sheet(`<h3>👩‍🍳 ${esc(this.t('recipe_title'))}</h3>
       <form class="inline" id="r-form"><label class="field">${esc(this.t('recipe_dish'))}<input id="r-dish" autocomplete="off" enterkeyhint="search"></label>
@@ -501,6 +536,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
         const label = () => { add.textContent = `🛒 ${this.t('recipe_add', { n: picked().length })}`; add.disabled = !picked().length; };
         out.onchange = label; label();
         add.onclick = async () => {
+          if (this._config.wish_mode) return;
           add.disabled = true; add.textContent = this.t('loading');
           try {
             const r = await this.run(this._hub.call('recipe/add', { names: picked() }));
@@ -589,7 +625,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     Object.entries(this._needs()).forEach(([d, items]) => { need[d] = items.length; });
     const live = this._live;
     const extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>❄</i><i>❄</i><i>❄</i><i>❄</i></span>' };
-    const slot = this._slot(); let slotAt = null;
+    const slot = this._slot();
     const place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`;
     const cells = plan.items.map(({ id, box, look }, i) => {
       if (id === 'promo') {
@@ -605,12 +641,11 @@ export class PicnicMarketCard extends PicnicBaseCard {
           <span class="of">${esc(this.t('budget_of', { budget: this.money(budget) }))}</span>`
           : minimum > total ? `<span class="of">${esc(this.t('min_left', { amount: this.money(minimum - total) }))}</span>` : '';
         const ware = live ? `<span class="ware">${(st.cart?.lines || []).filter((l) => l.image).slice(0, 3).map((l, k) => `<img style="--k:${k}" src="${esc(l.image)}" alt="">`).join('')}</span>` : '';
-        slotAt = [box[0] + box[2] / 2, box[1] - 1.2];
         return `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t('checkout'))}"><i class="till"></i><i class="till"></i><i class="till"></i>${ware}
           <span class="total"><span>🛒 <b class="n">${esc(st.cart?.count ?? '–')}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>${bar}</span></div>`;
       }
       if (id === 'recipes' || id === 'wishes') {
-        if (id === 'recipes' && !st.can_scan) return '';
+        if (id === 'recipes' && (!st.can_scan || this._config.wish_mode)) return '';
         const n = id === 'wishes' ? (st.wishes || []).length : 0;
         return `<button class="dept kiosk ${id}" style="${place(box, i)}" data-kiosk="${id}">
           <span class="emo">${id === 'recipes' ? '👩‍🍳' : '💝'}</span><span class="nm">${esc(this.t(id))}</span>
@@ -652,17 +687,23 @@ export class PicnicMarketCard extends PicnicBaseCard {
       });
       path = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map((q) => q.join(',')).join(' ')}"/></svg>`;
     }
-    const slotChip = slot && slotAt ? `<span class="slot${slot.soon ? ' soon' : ''}" style="left:${slotAt[0]}%;top:${slotAt[1]}%">${esc(slot.text)}</span>` : '';
     const stops = route ? [] : this._routeStops();
     const evening = this._hass.states?.['sun.sun']?.state === 'below_horizon';
-    $('body').innerHTML = `<div class="plan${intro ? ' intro' : ''}${live ? ' live' : ''}${stops.length ? ' has-route' : ''}"><div class="floor${evening ? ' evening' : ''}">${cells}${signs}${doors}${walkers}${path}${slotChip}
+    $('body').innerHTML = `<div class="plan${intro ? ' intro' : ''}${live ? ' live' : ''}${stops.length ? ' has-route' : ''}"><div class="floor${evening ? ' evening' : ''}">${cells}${signs}${doors}${walkers}${path}
       <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>🛒</span></span></div></div>
       ${stops.length ? `<div class="routebar"><button class="routebtn">▶ ${esc(this.t('route_start', { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t('market_hint'))}</div>`}<div class="ver">v${VERSION}</div>`;
     // The countdown of the delivery slot stays current while the market is open.
+    this._drawSlot(slot);
     if (!this._tick) this._tick = setInterval(() => {
-      const chip = this.shadowRoot.querySelector('.slot'); const now = chip && this._view === 'market' ? this._slot() : null;
-      if (now) { chip.textContent = now.text; chip.classList.toggle('soon', now.soon); }
+      if (this._view === 'market') this._drawSlot(this._slot());
     }, 30000);
+  }
+
+  _drawSlot(slot) {
+    const chip = this.shadowRoot.getElementById('slot');
+    chip.hidden = !slot;
+    chip.textContent = slot?.text || '';
+    chip.classList.toggle('soon', !!slot?.soon);
   }
 
   // The cart drives to the department, then its shelves open.
@@ -726,7 +767,8 @@ export class PicnicMarketCard extends PicnicBaseCard {
     boards.push(favs.length ? { label: this.t('favourites'), items: favs, wrap: true, staple: true } : { label: this.t('favourites'), items: [], hint: this.t('favourites_empty') });
     if ((st.offers || []).length) boards.push({ label: this.t('offers_for_you'), items: st.offers.map((o) => ({ ...o, promo: true })), wrap: true });
     if ((st.staples || []).length) boards.push({ label: this.t('your_staples'), items: st.staples, wrap: true, staple: true });
-    this._showAisle(`🏷️ ${this.t('for_you')}`, { kind: 'dept', id: 'promo' }, boards, 'promo', `<button class="jump all" data-offers="1">🏷️ ${esc(this.t('all_offers'))}</button>`);
+    const warning = st.offers_failed ? `<div class="notice" role="status">${esc(this.t('personal_offers_stale'))}</div>` : '';
+    this._showAisle(`🏷️ ${this.t('for_you')}`, { kind: 'dept', id: 'promo' }, boards, 'promo', `${warning}<button class="jump all" data-offers="1">🏷️ ${esc(this.t('all_offers'))}</button>`);
   }
 
   _showSearch(q) {
@@ -756,7 +798,12 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const $ = (i) => this.shadowRoot.getElementById(i);
     let st = null;
     if (!this._noCatalog) {
-      try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d) }); } catch (e) { this._noCatalog = true; }
+      try { st = await this._hub.call('catalog/status', { dept: id, shelves: this._shelves(d) }); }
+      catch (err) {
+        // Keep the search fallback for older integrations. A temporary outage must not disable the catalogue.
+        if (/unknown[_ ]command/i.test(`${err?.code} ${err?.message}`)) this._noCatalog = true;
+        else st = { state: 'error' };
+      }
       if (token !== this._token) return;
     }
     if (st && Array.isArray(st.favourites)) {
@@ -769,12 +816,20 @@ export class PicnicMarketCard extends PicnicBaseCard {
     const sections = ((st && st.sections) || []).map((x, i) => ({ ...x, i, label: x.label || this._label(d) })).filter((x) => x.count);
     if (sections.length) {
       this._all = { id, sections, total: st.total, updated: st.updated, sec: -1, items: [] };
-      $('allbar').innerHTML = `<div class="allsum">${esc(this.t('all_count', { n: st.total }))}</div>
+      $('allbar').innerHTML = `${st.stale ? `<div class="notice" role="status">${esc(this.t('catalog_stale'))}</div>` : ''}
+        <div class="allsum">${esc(this.t('all_count', { n: st.total }))}</div>
         <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join('')}</div>`;
       this._allShelves();
       return;
     }
-    if (!quiet) {
+    // Neither a failed first load nor a successful empty result is a pending build.
+    // Reopening the department checks the server's retry window, without client-side polling.
+    if (st && !st.building && st.state !== 'building') {
+      const empty = st.state === 'ready' && !st.stale && !st.info?.errors?.length;
+      $('allbody').innerHTML = `<div class="empty" role="status">${esc(this.t(empty ? 'catalog_empty' : 'catalog_failed'))}</div>`;
+      return;
+    }
+    if (!quiet || !st) {
       const boards = top.concat(shelves);
       this._boards = boards;
       $('allbody').innerHTML = `${st ? `<div class="allwait small">${esc(this.t('all_loading'))}<i><b id="allprog"></b></i></div>` : ''}
@@ -784,7 +839,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (!st) return;
     const pr = st.progress || { done: 0, total: 1 };
     const bar = $('allprog'); if (bar) bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`;
-    setTimeout(() => { if (token === this._token) this._deptCatalog(id, d, top, shelves, token, true); }, 4000);
+    setTimeout(() => { if (this.isConnected && token === this._token) this._deptCatalog(id, d, top, shelves, token, true); }, 4000);
   }
 
   // Every product Picnic has on offer, department by department (read from the catalogues).
@@ -801,15 +856,22 @@ export class PicnicMarketCard extends PicnicBaseCard {
     if (!st) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('picnic_silent'))}</div>`; return; }
     const sections = st.depts.map((x, i) => { const d = this._dept(x.dept); return d && !this._hidden.includes(x.dept) ? { i, key: x.dept, count: x.count, label: `${d.emoji} ${this._label(d)}` } : null; }).filter(Boolean);
     if (!sections.length) {
-      if (!quiet) this._prepareCatalog(true);
+      // Start an uninitialised catalogue once. Do not poll an idle server indefinitely.
+      const start = !quiet && !st.built && !st.failed && !st.building;
+      if (start) this._prepareCatalog(true);
+      if (!start && !st.building) {
+        const key = st.failed ? 'offers_incomplete' : st.built ? 'offers_none' : 'picnic_silent';
+        $('allbody').innerHTML = `<div class="empty" role="status">${esc(this.t(key))}</div>`;
+        return;
+      }
       const bar = $('allprog'); if (bar) bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`;
-      if (!st.building && st.built && quiet) { $('allbody').innerHTML = `<div class="empty">${esc(this.t('offers_none'))}</div>`; return; }
-      setTimeout(() => { if (token === this._token) this._showOffers(true); }, 4000);
+      setTimeout(() => { if (this.isConnected && token === this._token) this._showOffers(true); }, 4000);
       return;
     }
     const total = sections.reduce((n, x) => n + x.count, 0);
     this._all = { offers: true, sections, total, sec: -1, items: [] };
-    $('allbar').innerHTML = `<div class="allsum">${esc(this.t('offers_count', { n: total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
+    $('allbar').innerHTML = `${st.failed ? `<div class="notice" role="status">${esc(this.t('offers_incomplete'))}</div>` : ''}
+      <div class="allsum">${esc(this.t('offers_count', { n: total }))}${st.building ? ` · ${esc(this.t('all_refreshing'))}` : ''}</div>
       <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join('')}</div>`;
     this._allShelves();
   }
@@ -886,7 +948,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
     $('title').textContent = title;
     this._lists = {};
     this._boards = boards;
-    $('body').innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t('shelf_hint'))}</div>${extra}
+    $('body').innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t(this._config.wish_mode ? 'wish_hint' : 'shelf_hint'))}</div>${extra}
       ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join('')}${after}<div class="spacer"></div></div>`;
     $('body').scrollTop = 0;
     boards.forEach((b, i) => { if (!b.items) this._fill(b, i, token); });

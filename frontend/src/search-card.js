@@ -72,7 +72,7 @@ export class PicnicSearchCard extends PicnicBaseCard {
     if (prev && prev.cart?.count !== cart.count) {
       const c = this.shadowRoot.getElementById('cart'); c.classList.remove('bounce'); void c.offsetWidth; c.classList.add('bounce');
     }
-    if (!prev || prev.offers !== state.offers || prev.staples !== state.staples) this._draw();
+    if (!prev || prev.offers !== state.offers || prev.offers_failed !== state.offers_failed || prev.staples !== state.staples) this._draw();
   }
 
   _tabs() { return (this._config.tabs || []).filter((x) => ['search', 'offers', 'staples'].includes(x)); }
@@ -122,6 +122,7 @@ export class PicnicSearchCard extends PicnicBaseCard {
       const staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
       html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money, removable, staple: staples.has(p.id), hideLabel: this.t('hide') })).join('')}</div>`;
     }
+    if (this._tab === 'offers' && st.offers_failed) html = `<div class="notice" role="status">${esc(this.t('personal_offers_stale'))}</div>${html}`;
     $('body').innerHTML = html;
   }
 }

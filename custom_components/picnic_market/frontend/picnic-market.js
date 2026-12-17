@@ -348,6 +348,8 @@
       checkout: "Checkout \xB7 tap to see the cart",
       market_hint: "Tap a department \u2013 yellow: something from your pantry is running out there.",
       shelf_hint: "Tap = into the cart \xB7 or hold and drag it into the cart",
+      wish_hint: "Tap a product to add it to the wish list.",
+      wish_cart_hint: "In wish mode you can view the cart. Tap a product on the shelf to make a wish.",
       always_here: "\u2605 You always buy here",
       offers_for_you: "% Offers that match you",
       your_staples: "\u2605 Your staples",
@@ -399,6 +401,11 @@
       all_loading: "Home Assistant is fetching the whole assortment from Picnic \u2013 until then you see a selection.",
       all_count: "{n} products",
       all_refreshing: "being refreshed",
+      personal_offers_stale: "Some offers could not be checked. Please confirm prices in the Picnic app.",
+      catalog_stale: "Showing the last available prices. They may have changed.",
+      catalog_empty: "No products in this department right now.",
+      catalog_failed: "Unable to load the assortment. Reopen this department in a few minutes.",
+      offers_incomplete: "Some departments could not be updated. Offers may be incomplete or out of date.",
       shelf_empty: "Nothing on this shelf right now.",
       picnic_silent: "Picnic is not answering \u2013 try again later.",
       cart: "In the cart",
@@ -467,6 +474,7 @@
       ed_entry: "Picnic Market entry (only with several accounts)"
     },
     de: {
+      personal_offers_stale: "Einige Angebote konnten nicht gepr\xFCft werden. Pr\xFCfe die Preise in der Picnic-App.",
       market: "Unser Markt",
       search_placeholder: "Was suchst du?",
       back: "Markt",
@@ -480,6 +488,8 @@
       checkout: "Kasse \xB7 antippen zeigt den Wagen",
       market_hint: "Abteilung antippen \u2013 gelb markiert: da geht etwas aus eurem Vorrat zur Neige.",
       shelf_hint: "Antippen = in den Wagen \xB7 oder festhalten und in den Wagen ziehen",
+      wish_hint: "Tippe auf einen Artikel, um ihn auf die Wunschliste zu setzen.",
+      wish_cart_hint: "Im Wunschmodus kannst du den Wagen ansehen. Tippe im Regal auf einen Artikel, um ihn dir zu w\xFCnschen.",
       always_here: "\u2605 Das kauft ihr hier immer",
       offers_for_you: "% Angebote passend zu euch",
       your_staples: "\u2605 Eure Stammartikel",
@@ -531,6 +541,10 @@
       all_loading: "Home Assistant holt gerade das ganze Sortiment von Picnic \u2013 bis dahin seht ihr eine Auswahl.",
       all_count: "{n} Artikel",
       all_refreshing: "wird gerade aufgefrischt",
+      catalog_stale: "Die Preise stammen vom letzten erfolgreichen Abruf und k\xF6nnen sich ge\xE4ndert haben.",
+      catalog_empty: "In dieser Abteilung gibt es gerade keine Artikel.",
+      catalog_failed: "Das Sortiment konnte nicht geladen werden. \xD6ffne die Abteilung in ein paar Minuten erneut.",
+      offers_incomplete: "Einige Abteilungen konnten nicht aktualisiert werden. Die Angebote k\xF6nnen unvollst\xE4ndig oder veraltet sein.",
       shelf_empty: "Hier ist gerade nichts im Regal.",
       picnic_silent: "Picnic antwortet gerade nicht \u2013 sp\xE4ter nochmal versuchen.",
       cart: "Im Wagen",
@@ -600,7 +614,7 @@
   };
 
   // frontend/src/version.js
-  var VERSION = "0.7.1", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
+  var VERSION = "0.8.0", ORIGIN = "pm-95c3ba3f1ee9", COPYRIGHT = "\xA9 2026 Flakigel, alle Rechte vorbehalten \xB7 Picnic Market for Home Assistant \xB7 github.com/Flakigel/ha-picnic-market";
 
   // frontend/src/shared.js
   var DOMAIN = "picnic_market", esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), lang = (hass) => {
@@ -660,33 +674,34 @@
     }
   }, hubs = /* @__PURE__ */ new Map(), Hub = class {
     constructor(entryId) {
-      this.entryId = entryId, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._connecting = null, this._delta = !0, this._storeKey = `picnic-market:state:${entryId || ""}`;
+      this.entryId = entryId, this.cards = /* @__PURE__ */ new Set(), this.searchCache = /* @__PURE__ */ new Map(), this._unsub = null, this._detachTimer = null, this._delta = !0, this._storeKey = `picnic-market:state:${entryId || ""}`;
       let saved = readJSON(this._storeKey);
       this.state = saved && saved.state && saved.hashes ? saved.state : null, this._hashes = this.state ? saved.hashes : null;
     }
     attach(card, hass) {
-      this.hass = hass, this.cards.add(card), this.state && card.picnicState(this.state), this._connect();
+      clearTimeout(this._detachTimer), this._detachTimer = null, this.hass = hass, this.cards.add(card), this.state && card.picnicState(this.state), this._connect();
     }
     detach(card) {
-      if (this.cards.delete(card), !this.cards.size && this._unsub) {
+      this.cards.delete(card), !this.cards.size && this._unsub && this._detachTimer === null && (this._detachTimer = setTimeout(() => {
+        if (this._detachTimer = null, this.cards.size || !this._unsub) return;
         let unsub = this._unsub;
-        this._unsub = null, setTimeout(() => {
-          this.cards.size ? this._unsub = unsub : unsub.then((u) => u()).catch(() => {
-          });
-        }, 5e3);
-      }
+        this._unsub = null, unsub.then((stop) => stop()).catch(() => {
+        });
+      }, 5e3));
     }
     _connect() {
-      if (this._unsub || !this.hass?.connection) return;
+      if (!this.cards.size || this._unsub || !this.hass?.connection) return;
       let msg = { type: `${DOMAIN}/subscribe` };
       this.entryId && (msg.entry_id = this.entryId), this._delta && (msg.delta = !0, this._hashes && (msg.known = this._hashes));
       let unsub = this.hass.connection.subscribeMessage((update) => this._receive(update), msg);
       this._unsub = unsub, unsub.catch((err) => {
-        if (this._unsub === unsub && (this._unsub = null), this._delta && /invalid_format|extra keys/i.test(`${err?.code} ${err?.message}`)) {
-          this._delta = !1, this._connect();
-          return;
+        if (this._unsub === unsub) {
+          if (this._unsub = null, this._delta && /invalid_format|extra keys/i.test(`${err?.code} ${err?.message}`)) {
+            this._delta = !1, this._connect();
+            return;
+          }
+          this.cards.forEach((c) => c.picnicError && c.picnicError(err));
         }
-        this.cards.forEach((c) => c.picnicError && c.picnicError(err));
       });
     }
     /** Full snapshot (older integration) or an update with only the changed parts. */
@@ -838,22 +853,23 @@
         throw this.toast(this.t("failed", { error: err?.message || err }), { error: !0 }), err;
       }
     }
-    /** Cart sheet with −/+ per line. */
+    /** Wish dashboards show quantities without controls that edit the shared cart. */
     showCart() {
       let draw = () => {
         let cart = this._state?.cart || { lines: [] }, rows = (cart.lines || []).map((l) => `
         <div class="cart-row">
           ${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy">` : '<span class="cart-ph">\u{1F6CD}\uFE0F</span>'}
           <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || "")}</small></div>
-          <div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${l.count}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t("more"))}">+</button></div>
+          ${this._config?.wish_mode ? `<b>\xD7 ${esc(l.count)}</b>` : `<div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t("less"))}">\u2212</button><b>${esc(l.count)}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t("more"))}">+</button></div>`}
           <span class="cart-price">${this.money(l.price)}</span>
         </div>`).join("");
         return `<h3>${esc(this.t("cart"))} <span class="muted">${cart.count ?? "\u2013"} \xB7 ${this.money(cart.total)}</span></h3>
         <div class="cart-list">${rows || `<p class="muted">${esc(this.t("cart_empty"))}</p>`}</div>
-        <p class="muted small">${esc(this.t("checkout_hint"))}</p>`;
+        <p class="muted small">${esc(this.t(this._config?.wish_mode ? "wish_cart_hint" : "checkout_hint"))}</p>`;
       };
       this.sheet(draw(), (root) => {
-        root.addEventListener("click", async (e) => {
+        this._config?.wish_mode || root.addEventListener("click", async (e) => {
+          if (this._config?.wish_mode) return;
           let minus = e.target.closest("[data-minus]"), plus = e.target.closest("[data-plus]");
           if (!minus && !plus) return;
           e.stopPropagation();
@@ -1444,6 +1460,7 @@
     household: ["#6fc3df", "#ffffff", "#b58be0"],
     pets: ["#e07a3f", "#5b8fd9", "#f1e2c4"]
   }, CSS = `
+  .box { container-type:inline-size; }
   .plan { padding:10px 12px 14px; height:calc(100% - 34px); min-height:440px; box-sizing:border-box; }
   .floor { position:relative; height:100%; box-sizing:border-box; border:8px solid #40454d; border-radius:14px;
     background-color:#efeae0; background-image:radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
@@ -1582,10 +1599,12 @@
   .checkout .bar.over i { background:#ff9f1a; }
   .checkout .of { font-size:10.5px; font-weight:600; opacity:.85; }
   .checkout .bar.over + .of { color:#ffb84d; opacity:1; }
-  .slot { position:absolute; z-index:2; transform:translate(-50%, -100%); white-space:nowrap; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px;
-    background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 2px 6px rgba(0,0,0,.25); pointer-events:none; }
-  .slot.soon { background:#e2231a; color:#fff; } .live .slot.soon { animation:need 1.4s ease-in-out infinite; }
-  .narrow .slot { font-size:10px; padding:3px 8px; white-space:normal; max-width:80%; width:max-content; text-align:center; line-height:1.25; border-radius:12px; }
+  /* The order deadline gets its own line. Long dates must never cover shelves or run off the card. */
+  .slot { align-self:center; flex:none; box-sizing:border-box; max-width:calc(100% - 24px); margin:7px 0 0;
+    text-align:center; text-wrap:balance; overflow-wrap:anywhere; font-size:12px; line-height:1.35; font-weight:700;
+    padding:4px 12px; border-radius:14px; background:rgba(255,255,255,.94); color:#2b2b2b; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .slot.soon { background:#ba1b15; color:#fff; }
+  .in-aisle .slot { display:none; }
   /* Products ride the belt of the first checkout */
   .ware { position:absolute; left:4.2%; width:10.2%; top:8%; bottom:8%; overflow:hidden; pointer-events:none; }
   .ware img { position:absolute; left:15%; width:70%; aspect-ratio:1; object-fit:contain; border-radius:3px; background:#fff; animation:ride 4.5s linear infinite; animation-delay:calc(var(--k) * -1.5s); }
@@ -1609,11 +1628,30 @@
   .live .thinking::after { content:'\u2026'; animation:need 1s ease-in-out infinite; display:inline-block; }
   .aisle { animation:enter .28s ease-out; }
   @keyframes enter { from { opacity:0; transform:scale(.96); } }
-  .narrow .plan { padding:8px 8px 12px; }
-  .narrow .dept .emo { font-size:15px; } .narrow .dept .nm { font-size:10px; padding:1px 5px; border-radius:7px; }
-  .narrow .mini .b-light { display:none; } .narrow .dept.promo .mini .b-light { display:inline; }
-  .narrow .mini b { font-size:10px; padding:2px 5px; }
-  .narrow .sign { min-width:18px; height:18px; font-size:10px; }
+  /* The card may sit in a narrow dashboard column even on a large screen. */
+  @container (max-width:860px) {
+    .dept:not(.promo) .mini .b-light { display:none; }
+    .dept .nm { max-width:calc(100% - 2px); padding:1px 3px; }
+  }
+  .narrow .plan { padding:8px 8px 12px; min-height:465px; }
+  .narrow .dept { gap:1px; }
+  .narrow .dept .emo { font-size:12px; }
+  .narrow .dept .nm { max-width:100%; font-size:10px; padding:1px 2px; border-radius:7px; line-height:1.04; }
+  .narrow .dept.shelf .nm { padding:1px; }
+  .narrow .dept.shelf.top { border-top-width:5px; } .narrow .dept.shelf.end { border-bottom-width:5px; }
+  .narrow .dept.shelf .emo, .narrow .dept.cool.back .emo { font-size:11px; }
+  .narrow .mini .b-light, .narrow .door.exit span { display:none; }
+  .narrow .mini b { font-size:9px; padding:2px 3px; }
+  .narrow .dept .mini { right:-3px; }
+  .narrow .checkout .bar { min-width:90px; }
+  .narrow .sign { min-width:14px; height:14px; font-size:9px; }
+  @container (max-width:350px) {
+    .narrow .head .search { flex-basis:51%; }
+    .narrow .search input { font-size:13px; padding:8px; }
+    .narrow .title { font-size:15px; }
+    .narrow .dept .nm { font-size:9px; }
+    .narrow .dept.promo .mini b { padding:2px; }
+  }
   .narrow .me { width:24px; height:24px; font-size:14px; }
   @media (prefers-reduced-motion: reduce) { .dept, .dept *, .checkout, .aisle, .b-need, .me, .me *, .me::after, .dept::before, .checkout .till::before, .checkout .total, .floor, .door i { animation:none !important; transition:none !important; } .walker, .steam, .snow, .ware { display:none; } }
   .aisle { padding:4px 0 0; }
@@ -1699,6 +1737,10 @@
     getGridOptions() {
       return { columns: "full", rows: "auto" };
     }
+    setConfig(config) {
+      let changed = this._config && !!this._config.wish_mode != !!config?.wish_mode;
+      super.setConfig(config), changed && this._box && this._hass && (this._sheetOpen() && this.closeSheet(), this._route = null, this._showMarket());
+    }
     _build() {
       this.shadowRoot.innerHTML = `<style>${BASE_CSS}${CSS}</style>
       <ha-card><div class="box" id="box">
@@ -1708,6 +1750,7 @@
           <span class="title" id="title"></span>
           <form class="search" id="form"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></form>
         </div>
+        <div class="slot" id="slot" hidden></div>
         <div class="body" id="body"></div>
         <button class="backbtn" id="back2" hidden>\u2039</button>
         <button class="cartbtn" id="cart" hidden><span class="ico">\u{1F6D2}</span><b class="n">\u2013</b><small class="sum"></small></button>
@@ -1877,16 +1920,19 @@
       let all = root.querySelector("#w-all");
       all && (all.onclick = async () => {
         all.disabled = !0;
-        for (let w of wishes)
+        for (let w of wishes) {
+          if (this._config.wish_mode) break;
           try {
             await this._hub.call("wish/accept", { uid: w.uid });
           } catch (err) {
             this.toast(this.t("failed", { error: err?.message || err }), { error: !0 });
             break;
           }
+        }
       });
     }
     _showRecipes() {
+      if (this._config.wish_mode) return;
       let recent = this._state?.recipes || [];
       this.sheet(`<h3>\u{1F469}\u200D\u{1F373} ${esc(this.t("recipe_title"))}</h3>
       <form class="inline" id="r-form"><label class="field">${esc(this.t("recipe_dish"))}<input id="r-dish" autocomplete="off" enterkeyhint="search"></label>
@@ -1912,12 +1958,14 @@
             add.textContent = `\u{1F6D2} ${this.t("recipe_add", { n: picked().length })}`, add.disabled = !picked().length;
           };
           out.onchange = label, label(), add.onclick = async () => {
-            add.disabled = !0, add.textContent = this.t("loading");
-            try {
-              let r = await this.run(this._hub.call("recipe/add", { names: picked() }));
-              this.closeSheet(), this.toast(r.failed.length ? this.t("recipe_partly", { n: r.added.length, failed: r.failed.join(", ") }) : this.t("recipe_done", { n: r.added.length }), { error: !r.added.length });
-            } catch {
-              label();
+            if (!this._config.wish_mode) {
+              add.disabled = !0, add.textContent = this.t("loading");
+              try {
+                let r = await this.run(this._hub.call("recipe/add", { names: picked() }));
+                this.closeSheet(), this.toast(r.failed.length ? this.t("recipe_partly", { n: r.added.length, failed: r.failed.join(", ") }) : this.t("recipe_done", { n: r.added.length }), { error: !r.added.length });
+              } catch {
+                label();
+              }
             }
           };
         };
@@ -1992,7 +2040,7 @@
       }), Object.entries(this._needs()).forEach(([d, items]) => {
         need[d] = items.length;
       });
-      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), slotAt = null, place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box, look }, i) => {
+      let live = this._live, extras = { bakery: '<span class="steam"><i></i><i></i><i></i></span>', frozen: '<span class="snow"><i>\u2744</i><i>\u2744</i><i>\u2744</i><i>\u2744</i></span>' }, slot = this._slot(), place = ([x, y, w, h], i) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%;--i:${i}`, cells = plan.items.map(({ id, box, look }, i) => {
         if (id === "promo") {
           let nO = (st.offers || []).length, nS = (st.staples || []).length;
           return `<button class="dept promo" style="${place(box, i)}" data-dept="promo">
@@ -2002,11 +2050,11 @@
         if (id === "checkout") {
           let budget = this._budget(), total = Number(st.cart?.total) || 0, minimum = slot?.minimum || 0, bar = budget > 0 ? `<i class="bar${total >= budget ? " over" : ""}"><i style="width:${Math.min(100, Math.round(total / budget * 100))}%"></i></i>
           <span class="of">${esc(this.t("budget_of", { budget: this.money(budget) }))}</span>` : minimum > total ? `<span class="of">${esc(this.t("min_left", { amount: this.money(minimum - total) }))}</span>` : "", ware = live ? `<span class="ware">${(st.cart?.lines || []).filter((l) => l.image).slice(0, 3).map((l, k) => `<img style="--k:${k}" src="${esc(l.image)}" alt="">`).join("")}</span>` : "";
-          return slotAt = [box[0] + box[2] / 2, box[1] - 1.2], `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t("checkout"))}"><i class="till"></i><i class="till"></i><i class="till"></i>${ware}
+          return `<div class="checkout" style="${place(box, i)}" role="button" title="${esc(this.t("checkout"))}"><i class="till"></i><i class="till"></i><i class="till"></i>${ware}
           <span class="total"><span>\u{1F6D2} <b class="n">${esc(st.cart?.count ?? "\u2013")}</b> <small class="sum">${esc(this.money(st.cart?.total))}</small></span>${bar}</span></div>`;
         }
         if (id === "recipes" || id === "wishes") {
-          if (id === "recipes" && !st.can_scan) return "";
+          if (id === "recipes" && (!st.can_scan || this._config.wish_mode)) return "";
           let n = id === "wishes" ? (st.wishes || []).length : 0;
           return `<button class="dept kiosk ${id}" style="${place(box, i)}" data-kiosk="${id}">
           <span class="emo">${id === "recipes" ? "\u{1F469}\u200D\u{1F373}" : "\u{1F49D}"}</span><span class="nm">${esc(this.t(id))}</span>
@@ -2033,13 +2081,16 @@
           pts.push(q);
         }), path = `<svg class="path" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts.map((q) => q.join(",")).join(" ")}"/></svg>`;
       }
-      let slotChip = slot && slotAt ? `<span class="slot${slot.soon ? " soon" : ""}" style="left:${slotAt[0]}%;top:${slotAt[1]}%">${esc(slot.text)}</span>` : "", stops = route ? [] : this._routeStops(), evening = this._hass.states?.["sun.sun"]?.state === "below_horizon";
-      $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}${stops.length ? " has-route" : ""}"><div class="floor${evening ? " evening" : ""}">${cells}${signs}${doors}${walkers}${path}${slotChip}
+      let stops = route ? [] : this._routeStops(), evening = this._hass.states?.["sun.sun"]?.state === "below_horizon";
+      $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}${stops.length ? " has-route" : ""}"><div class="floor${evening ? " evening" : ""}">${cells}${signs}${doors}${walkers}${path}
       <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>\u{1F6D2}</span></span></div></div>
-      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._tick || (this._tick = setInterval(() => {
-        let chip = this.shadowRoot.querySelector(".slot"), now = chip && this._view === "market" ? this._slot() : null;
-        now && (chip.textContent = now.text, chip.classList.toggle("soon", now.soon));
+      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._drawSlot(slot), this._tick || (this._tick = setInterval(() => {
+        this._view === "market" && this._drawSlot(this._slot());
       }, 3e4));
+    }
+    _drawSlot(slot) {
+      let chip = this.shadowRoot.getElementById("slot");
+      chip.hidden = !slot, chip.textContent = slot?.text || "", chip.classList.toggle("soon", !!slot?.soon);
     }
     // The cart drives to the department, then its shelves open.
     _walkTo(el) {
@@ -2087,7 +2138,9 @@
     }
     _showPromo() {
       let st = this._state || {}, boards = [], favs = (st.staples || []).filter((s) => s.pinned);
-      boards.push(favs.length ? { label: this.t("favourites"), items: favs, wrap: !0, staple: !0 } : { label: this.t("favourites"), items: [], hint: this.t("favourites_empty") }), (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 }), this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, { kind: "dept", id: "promo" }, boards, "promo", `<button class="jump all" data-offers="1">\u{1F3F7}\uFE0F ${esc(this.t("all_offers"))}</button>`);
+      boards.push(favs.length ? { label: this.t("favourites"), items: favs, wrap: !0, staple: !0 } : { label: this.t("favourites"), items: [], hint: this.t("favourites_empty") }), (st.offers || []).length && boards.push({ label: this.t("offers_for_you"), items: st.offers.map((o) => ({ ...o, promo: !0 })), wrap: !0 }), (st.staples || []).length && boards.push({ label: this.t("your_staples"), items: st.staples, wrap: !0, staple: !0 });
+      let warning = st.offers_failed ? `<div class="notice" role="status">${esc(this.t("personal_offers_stale"))}</div>` : "";
+      this._showAisle(`\u{1F3F7}\uFE0F ${this.t("for_you")}`, { kind: "dept", id: "promo" }, boards, "promo", `${warning}<button class="jump all" data-offers="1">\u{1F3F7}\uFE0F ${esc(this.t("all_offers"))}</button>`);
     }
     _showSearch(q) {
       let id = departmentOf(q, this._hidden), jump = "";
@@ -2112,8 +2165,8 @@
       if (!this._noCatalog) {
         try {
           st = await this._hub.call("catalog/status", { dept: id, shelves: this._shelves(d) });
-        } catch {
-          this._noCatalog = !0;
+        } catch (err) {
+          /unknown[_ ]command/i.test(`${err?.code} ${err?.message}`) ? this._noCatalog = !0 : st = { state: "error" };
         }
         if (token !== this._token) return;
       }
@@ -2127,11 +2180,17 @@
       }
       let sections = (st && st.sections || []).map((x, i) => ({ ...x, i, label: x.label || this._label(d) })).filter((x) => x.count);
       if (sections.length) {
-        this._all = { id, sections, total: st.total, updated: st.updated, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
+        this._all = { id, sections, total: st.total, updated: st.updated, sec: -1, items: [] }, $("allbar").innerHTML = `${st.stale ? `<div class="notice" role="status">${esc(this.t("catalog_stale"))}</div>` : ""}
+        <div class="allsum">${esc(this.t("all_count", { n: st.total }))}</div>
         <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label || this._label(d))} <small>${x.count}</small></button>`).join("")}</div>`, this._allShelves();
         return;
       }
-      if (!quiet) {
+      if (st && !st.building && st.state !== "building") {
+        let empty = st.state === "ready" && !st.stale && !st.info?.errors?.length;
+        $("allbody").innerHTML = `<div class="empty" role="status">${esc(this.t(empty ? "catalog_empty" : "catalog_failed"))}</div>`;
+        return;
+      }
+      if (!quiet || !st) {
         let boards = top.concat(shelves);
         this._boards = boards, $("allbody").innerHTML = `${st ? `<div class="allwait small">${esc(this.t("all_loading"))}<i><b id="allprog"></b></i></div>` : ""}
         ${shelves.map((b, k) => `<section class="board" data-board="${top.length + k}">${this._boardHtml(b, top.length + k)}</section>`).join("")}`, shelves.forEach((b, k) => this._fill(b, top.length + k, token));
@@ -2139,7 +2198,7 @@
       if (!st) return;
       let pr = st.progress || { done: 0, total: 1 }, bar = $("allprog");
       bar && (bar.style.width = `${Math.round(100 * pr.done / Math.max(1, pr.total))}%`), setTimeout(() => {
-        token === this._token && this._deptCatalog(id, d, top, shelves, token, !0);
+        this.isConnected && token === this._token && this._deptCatalog(id, d, top, shelves, token, !0);
       }, 4e3);
     }
     // Every product Picnic has on offer, department by department (read from the catalogues).
@@ -2162,19 +2221,21 @@
         return d && !this._hidden.includes(x.dept) ? { i, key: x.dept, count: x.count, label: `${d.emoji} ${this._label(d)}` } : null;
       }).filter(Boolean);
       if (!sections.length) {
-        quiet || this._prepareCatalog(!0);
-        let bar = $("allprog");
-        if (bar && (bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`), !st.building && st.built && quiet) {
-          $("allbody").innerHTML = `<div class="empty">${esc(this.t("offers_none"))}</div>`;
+        let start = !quiet && !st.built && !st.failed && !st.building;
+        if (start && this._prepareCatalog(!0), !start && !st.building) {
+          let key = st.failed ? "offers_incomplete" : st.built ? "offers_none" : "picnic_silent";
+          $("allbody").innerHTML = `<div class="empty" role="status">${esc(this.t(key))}</div>`;
           return;
         }
-        setTimeout(() => {
-          token === this._token && this._showOffers(!0);
+        let bar = $("allprog");
+        bar && (bar.style.width = `${Math.min(90, 8 + st.built * 5)}%`), setTimeout(() => {
+          this.isConnected && token === this._token && this._showOffers(!0);
         }, 4e3);
         return;
       }
       let total = sections.reduce((n, x) => n + x.count, 0);
-      this._all = { offers: !0, sections, total, sec: -1, items: [] }, $("allbar").innerHTML = `<div class="allsum">${esc(this.t("offers_count", { n: total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
+      this._all = { offers: !0, sections, total, sec: -1, items: [] }, $("allbar").innerHTML = `${st.failed ? `<div class="notice" role="status">${esc(this.t("offers_incomplete"))}</div>` : ""}
+      <div class="allsum">${esc(this.t("offers_count", { n: total }))}${st.building ? ` \xB7 ${esc(this.t("all_refreshing"))}` : ""}</div>
       <div class="chips">${sections.map((x) => `<button class="chip" data-sec="${x.i}">${esc(x.label)} <small>${x.count}</small></button>`).join("")}</div>`, this._allShelves();
     }
     _favs() {
@@ -2231,7 +2292,7 @@
       let token = this._token = (this._token || 0) + 1, $ = (id) => this.shadowRoot.getElementById(id);
       this._box.classList.add("in-aisle"), $("back").hidden = !1, $("back2").hidden = !1;
       let from = this._nav[this._nav.length - 2];
-      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t("shelf_hint"))}</div>${extra}
+      this._backLabel(from ? from.title : this.t("back")), $("next").hidden = !0, $("cart").hidden = !1, $("title").textContent = title, this._lists = {}, this._boards = boards, $("body").innerHTML = `<div class="aisle ${kind}"><div class="hint">${esc(this.t(this._config.wish_mode ? "wish_hint" : "shelf_hint"))}</div>${extra}
       ${boards.map((b, i) => `<section class="board" data-board="${i}">${this._boardHtml(b, i)}</section>`).join("")}${after}<div class="spacer"></div></div>`, $("body").scrollTop = 0, boards.forEach((b, i) => {
         b.items || this._fill(b, i, token);
       });
@@ -2659,7 +2720,7 @@
         let c = this.shadowRoot.getElementById("cart");
         c.classList.remove("bounce"), c.offsetWidth, c.classList.add("bounce");
       }
-      (!prev || prev.offers !== state.offers || prev.staples !== state.staples) && this._draw();
+      (!prev || prev.offers !== state.offers || prev.offers_failed !== state.offers_failed || prev.staples !== state.staples) && this._draw();
     }
     _tabs() {
       return (this._config.tabs || []).filter((x) => ["search", "offers", "staples"].includes(x));
@@ -2702,7 +2763,7 @@
         let removable = this._tab !== "search", staples = new Set((st.staples || []).flatMap((s) => [s.id, s.product_id]).filter(Boolean));
         html = `<div class="grid">${list.map((p, i) => tileHtml({ p, i, list: this._tab, money: money2, removable, staple: staples.has(p.id), hideLabel: this.t("hide") })).join("")}</div>`;
       }
-      $("body").innerHTML = html;
+      this._tab === "offers" && st.offers_failed && (html = `<div class="notice" role="status">${esc(this.t("personal_offers_stale"))}</div>${html}`), $("body").innerHTML = html;
     }
   };
 
