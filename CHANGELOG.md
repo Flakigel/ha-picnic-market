@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- All 17 departments now have local vector illustrations. Shelf signs adapt to the card width,
+  with shorter labels on phones and full department names for assistive technology.
+- The checkout opens by keyboard. Cart updates refresh the budget meter even when only the
+  basket changes. On small screens the quantity controls sit below the product name.
+- The shared Forgejo test image runs 28 offline layout and keyboard scenarios in addition to
+  the browser suite, covering both languages, narrow dashboard columns and both themes.
+
 ## 0.8.0
 
 - Wish mode shows a read-only cart and hides recipe purchases. A wish can only be accepted once,

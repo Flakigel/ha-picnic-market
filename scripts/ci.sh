@@ -62,4 +62,5 @@ if [[ -z "${CHROME:-}" ]]; then
   CHROME=$(node --input-type=module -e 'import c from "@sparticuz/chromium"; console.log(await c.executablePath())')
 fi
 "$CHROME" --version
+node tests/frontend/visual.mjs
 node tests/frontend/e2e.mjs
