@@ -38,6 +38,7 @@ const mouseDrag = async (page, from, to) => {
   const cycle = await page.evaluate(() => {
     const wrap = document.getElementById('wrap');
     const cards = [...wrap.children];
+    window.__hass.states['sensor.picnic_a'].state = new Date(Date.now() + 40 * 60000).toISOString();
     for (let i = 0; i < 5; i++) {
       cards.forEach((card) => card.remove());
       cards.forEach((card) => wrap.appendChild(card));
@@ -45,6 +46,7 @@ const mouseDrag = async (page, from, to) => {
     return { active: subs.size, started: window.__calls.filter((m) => m.type === 'picnic_market/subscribe').length };
   });
   ok(cycle.active === 1 && cycle.started === 1, 'connection: five quick view changes still use one subscription');
+  ok(await page.locator('#market .slot.soon').isVisible(), 'connection: delivery countdown refreshes when reopening the dashboard');
   await page.evaluate(() => document.getElementById('wrap').replaceChildren());
   await page.waitForFunction(() => subs.size === 0, undefined, { timeout: 8000 });
   ok(await page.evaluate(() => subs.size === 0), 'connection: the last subscription closes after the grace period');

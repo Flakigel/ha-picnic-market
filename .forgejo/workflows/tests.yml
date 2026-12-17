@@ -1,5 +1,5 @@
 # For trusted pushes to this repository. No code from fork pull requests runs on the shared host.
-name: Picnic Market
+name: Projektprüfung
 on:
   push:
     branches: ['**']
@@ -27,10 +27,5 @@ jobs:
           unset CHECKOUT_HEADER CHECKOUT_TOKEN
           git checkout --quiet --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$REVISION"
-      - name: Übersetzungen prüfen
-        run: |
-          set -eu
-          python3 scripts/translations.py
-          git diff --exit-code -- custom_components/picnic_market/strings.json custom_components/picnic_market/translations
-      - name: Home Assistant, Frontend und Chromium testen
+      - name: Projekttests
         run: bash scripts/ci.sh

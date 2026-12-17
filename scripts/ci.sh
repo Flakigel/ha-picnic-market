@@ -35,6 +35,8 @@ export PATH="$VIRTUAL_ENV/bin:$PATH"
 uv pip install --python "$VIRTUAL_ENV/bin/python" pytest-homeassistant-custom-component==0.13.375 ruff==0.17.7 nodejs-wheel==24.19.0
 # Keep the versions selected by Home Assistant for shared libraries.
 uv pip install --python "$VIRTUAL_ENV/bin/python" --no-deps python-picnic-api2==2.0.4
+python scripts/translations.py
+git diff --exit-code -- custom_components/picnic_market/strings.json custom_components/picnic_market/translations
 ruff check custom_components scripts tests
 ruff format --check custom_components scripts tests
 python -m pytest -q

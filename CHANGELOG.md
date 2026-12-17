@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- Wish mode shows a read-only cart and hides recipe purchases. A wish can only be accepted once,
+  even when two people tap at the same time or the first screen disconnects during the request.
+- Switching dashboards quickly keeps one shared subscription. Leaving closes it after five seconds.
+- Failed catalogue builds retain previous prices with a warning. A failed first load can retry on
+  reopening after five minutes. Empty results stop polling. Failed personal offer checks preserve
+  matching offers and the last full update time.
+- The delivery deadline has a separate line on phones and tablets. Shelf labels adapt to narrow cards.
+- Test the integration and all three cards with simulated data on the shared Forgejo runner.
+  A push no longer starts a public release.
+
 ## 0.7.1
 
 - Fix: the check whether the browser keeps the scroll position by itself always said no, because the

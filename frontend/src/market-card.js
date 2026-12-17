@@ -394,6 +394,7 @@ export class PicnicMarketCard extends PicnicBaseCard {
 
   connectedCallback() {
     super.connectedCallback();
+    if (this._box && this._view === 'market') this._drawSlot(this._slot());
     this._pop = this._pop || (() => this._onPop());
     window.addEventListener('popstate', this._pop);
     // The cart must stay in sight: when the card is taller than the screen and the page scrolls,
@@ -694,12 +695,12 @@ export class PicnicMarketCard extends PicnicBaseCard {
       ${stops.length ? `<div class="routebar"><button class="routebtn">▶ ${esc(this.t('route_start', { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t('market_hint'))}</div>`}<div class="ver">v${VERSION}</div>`;
     // The countdown of the delivery slot stays current while the market is open.
     this._drawSlot(slot);
-    if (!this._tick) this._tick = setInterval(() => {
-      if (this._view === 'market') this._drawSlot(this._slot());
-    }, 30000);
   }
 
   _drawSlot(slot) {
+    if (this.isConnected && !this._tick) this._tick = setInterval(() => {
+      if (this._view === 'market') this._drawSlot(this._slot());
+    }, 30000);
     const chip = this.shadowRoot.getElementById('slot');
     chip.hidden = !slot;
     chip.textContent = slot?.text || '';

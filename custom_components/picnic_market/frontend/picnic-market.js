@@ -1820,7 +1820,7 @@
       this._view === "market" && listsChanged && !this._walking && !this._routing && this._showMarket(), this._view || this._render(), this._sheetKind === "wishes" && (!prev || prev.wishes !== state.wishes) && this._drawWishes();
     }
     connectedCallback() {
-      super.connectedCallback(), this._pop = this._pop || (() => this._onPop()), window.addEventListener("popstate", this._pop), this._pin = this._pin || (() => {
+      super.connectedCallback(), this._box && this._view === "market" && this._drawSlot(this._slot()), this._pop = this._pop || (() => this._onPop()), window.addEventListener("popstate", this._pop), this._pin = this._pin || (() => {
         this._pinRaf || (this._pinRaf = requestAnimationFrame(() => {
           this._pinRaf = 0, this._pinNow();
         }));
@@ -2084,11 +2084,12 @@
       let stops = route ? [] : this._routeStops(), evening = this._hass.states?.["sun.sun"]?.state === "below_horizon";
       $("body").innerHTML = `<div class="plan${intro ? " intro" : ""}${live ? " live" : ""}${stops.length ? " has-route" : ""}"><div class="floor${evening ? " evening" : ""}">${cells}${signs}${doors}${walkers}${path}
       <span class="me" style="left:${me[0]}%;top:${me[1]}%"><span>\u{1F6D2}</span></span></div></div>
-      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._drawSlot(slot), this._tick || (this._tick = setInterval(() => {
-        this._view === "market" && this._drawSlot(this._slot());
-      }, 3e4));
+      ${stops.length ? `<div class="routebar"><button class="routebtn">\u25B6 ${esc(this.t("route_start", { n: stops.length }))}</button></div>` : `<div class="hint">${esc(this.t("market_hint"))}</div>`}<div class="ver">v${VERSION}</div>`, this._drawSlot(slot);
     }
     _drawSlot(slot) {
+      this.isConnected && !this._tick && (this._tick = setInterval(() => {
+        this._view === "market" && this._drawSlot(this._slot());
+      }, 3e4));
       let chip = this.shadowRoot.getElementById("slot");
       chip.hidden = !slot, chip.textContent = slot?.text || "", chip.classList.toggle("soon", !!slot?.soon);
     }
