@@ -55,7 +55,8 @@ PANTRY_STATUSES: Final = (PANTRY_STATUS_OK, PANTRY_STATUS_LOW, PANTRY_STATUS_EMP
 # Catalogue of a whole department (see catalog.py)
 CATALOG_MAX_AGE: Final = 20 * 3600  # rebuilt every night, so prices and offers are from today
 CATALOG_NIGHTLY: Final = (3, 30)  # local time of the nightly rebuild
-CATALOG_RETRY: Final = 3 * 3600  # nightly: rebuild what is older; after a failure: wait this long
+CATALOG_NIGHTLY_AGE: Final = 3 * 3600  # spare departments rebuilt in the last few hours
+CATALOG_RETRY: Final = 5 * 60  # seconds before the next request can retry a failed build
 CATALOG_PAUSE: Final = 0.6  # seconds between two requests to Picnic
 CATALOG_PROBES_PER_SHELF: Final = 2
 CATALOG_MAX_CATEGORIES: Final = 12

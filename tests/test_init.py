@@ -98,6 +98,74 @@ async def test_staples_and_offers(hass: HomeAssistant, market_entry: MockConfigE
     assert "s100001" not in [o["id"] for o in market_entry.runtime_data.data["offers"]]
 
 
+async def test_partial_delivery_history_keeps_saved_staples(
+    market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    old = [{"id": "s100001", "name": "Milch", "count": 3}]
+    updated = "2026-11-02T09:00:00+01:00"
+    market.data.update(staples=old, staples_updated=updated)
+    picnic_client.get_delivery.side_effect = [picnic_client.get_delivery.return_value, OSError("offline")]
+    result = await market.async_refresh_staples()
+    assert result == {"deliveries": 1, "complete": False, "count": 1, "staples": old}
+    assert market.data["staples"] == old
+    assert market.data["staples_updated"] == updated
+
+
+async def test_failed_offer_search_keeps_snapshot_and_timestamp(
+    hass: HomeAssistant, market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    market.pin_staple("s100001", "Milch")
+    old = [{"id": "s100001", "name": "Milch", "matches": "Milch", "exact": True, "bought": 1}]
+    updated = "2026-11-02T09:00:00+01:00"
+    market.data.update(offers=old, offers_updated=updated)
+    picnic_client.search.side_effect = OSError("offline")
+    result = await hass.services.async_call(DOMAIN, "check_offers", {}, blocking=True, return_response=True)
+    assert result == {"checked": 0, "failed": 1, "count": 1, "offers": old}
+    assert market.snapshot()["offers"] == old
+    assert market.snapshot()["offers_updated"] == updated
+    assert market.snapshot()["offers_failed"] == 1
+
+    # A successful search with no promotions really does clear the old offer.
+    picnic_client.search.side_effect = None
+    picnic_client.search.return_value = search_page(tile("s100001", "Milch", 109))
+    result = await market.async_check_offers()
+    assert result == {"checked": 1, "failed": 0, "count": 0, "offers": []}
+    assert market.data["offers"] == []
+    assert market.data["offers_updated"] != updated
+    assert market.snapshot()["offers_failed"] == 0
+
+
+async def test_partial_offer_search_merges_only_missing_matches(
+    market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    market.pin_staple("s100001", "Milch")
+    market.pin_staple("s3000", "Bananen")
+    updated = "2026-11-02T09:00:00+01:00"
+    # Old versions only stored the name of the matching staple.
+    milk = {"id": "s100001", "matches": "Milch", "exact": True, "bought": 1}
+    previous = [
+        milk,
+        {"id": "s100002", "matches": "Milch", "staple_id": "name:Milch", "exact": False, "bought": 1},
+        {"id": "s3000", "matches": "Bananen", "exact": True, "bought": 1},
+    ]
+    market.data.update(offers=previous, offers_updated=updated)
+    picnic_client.search.side_effect = [
+        search_page(tile("s3001", "Bio Bananen", 149, promo="-20%")),
+        OSError("offline"),
+    ]
+    result = await market.async_check_offers()
+    assert (result["checked"], result["failed"], result["count"]) == (1, 1, 3)
+    by_id = {o["id"]: o for o in result["offers"]}
+    assert set(by_id) == {"s100001", "s100002", "s3001"}
+    assert by_id["s100001"] == milk
+    assert by_id["s3001"]["staple_id"] == "name:Bananen"
+    assert market.data["offers"] == result["offers"]
+    assert market.data["offers_updated"] == updated
+
+
 async def test_pantry_flow(hass: HomeAssistant, market_entry: MockConfigEntry, picnic_client: MagicMock) -> None:
     market = market_entry.runtime_data
     first = market.pantry_add({"name": "Milch", "product_id": "s100001", "compartment": "Tür"})

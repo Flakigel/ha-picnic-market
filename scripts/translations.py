@@ -334,6 +334,12 @@ TEXT = {
         "invalid_status": {"message": ("Unknown status.", "Unbekannter Zustand.")},
         "name_missing": {"message": ("Please give a name.", "Bitte einen Namen angeben.")},
         "wish_not_found": {"message": ("This wish does not exist (anymore).", "Diesen Wunsch gibt es nicht (mehr).")},
+        "wish_in_progress": {
+            "message": (
+                "This wish is already being added to the cart.",
+                "Dieser Wunsch wird gerade in den Warenkorb gelegt.",
+            )
+        },
         "recipe_empty": {
             "message": (
                 "The AI did not return any ingredients – try another name for the dish.",

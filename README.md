@@ -6,8 +6,6 @@ always buy, and keep track of your fridge, freezer and cupboard with a pantry yo
 with your finger.
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Validate](https://github.com/Flakigel/ha-picnic-market/actions/workflows/validate.yml/badge.svg)](https://github.com/Flakigel/ha-picnic-market/actions/workflows/validate.yml)
-[![Tests](https://github.com/Flakigel/ha-picnic-market/actions/workflows/tests.yml/badge.svg)](https://github.com/Flakigel/ha-picnic-market/actions/workflows/tests.yml)
 
 🇩🇪 [Deutsche Anleitung](README.de.md)
 
@@ -203,10 +201,17 @@ The cart, delivery slot and next delivery come from the official Picnic integrat
 * Searches are queued (max. 2 at a time) and cached for 6 hours in the browser, so shelves you visited fill instantly.
 * Picnic's responses differ per country and A/B test. The parser walks the whole response and recognises
   products by their id, which makes it robust against layout changes.
-* Nothing leaves your Home Assistant except the requests the official integration makes anyway. Photos
-  for the scan are stored in your media folder and deleted after 14 days.
+* The integration sends product requests to Picnic. Photo scans and recipes use your configured AI provider,
+  which may be external. Scans are stored in the local media folder. On each upload the integration removes
+  scans older than 14 days.
+
+Wish mode is a display option for the market card. Its cart is read-only and recipes are hidden.
+It does not change permissions for Home Assistant services, other cards or other applications.
 
 ## Development
+
+[Forgejo runner setup and local tests (German)](docs/runner.md). A push runs tests with demo data.
+Public releases require a separate manual action.
 
 ```bash
 npm install && npm run build                 # bundle the cards (frontend/src → custom_components/…/frontend)

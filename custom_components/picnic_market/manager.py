@@ -71,6 +71,7 @@ class PicnicMarket:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}_{entry.entry_id}")
         self.data: dict[str, Any] = {}
         self._lock = asyncio.Lock()
+        self._accepting_wishes: set[str] = set()
         self.last_search_raw: Any = None
         self._listeners: set[Callable[[], None]] = set()
         self.catalog = Catalog(hass, entry.entry_id, self._client, lambda: self.country)
@@ -84,6 +85,7 @@ class PicnicMarket:
             "staples_updated": stored.get("staples_updated"),
             "offers": stored.get("offers", []),
             "offers_updated": stored.get("offers_updated"),
+            "offers_failed": stored.get("offers_failed", 0),
             "excluded": stored.get("excluded", []),
             "pinned": stored.get("pinned", []),
             "purchases": stored.get("purchases", {}),
@@ -277,10 +279,16 @@ class PicnicMarket:
         count: int = 1,
         remember_as: str | None = None,
         image: str | None = None,
+        *,
+        wish_uid: str | None = None,
     ) -> dict[str, Any]:
         """Put a product into the Picnic cart and remember the purchase."""
         product = await self.async_resolve(product_id, name, gtin)
         new_cart = await self._run(self._client().add_product, product["id"], count)
+        if wish_uid is not None:
+            # Picnic has accepted the write. A subsequent refresh failure must not
+            # leave the wish available for a second addition.
+            self.data["wishes"] = [w for w in self.data["wishes"] if w["uid"] != wish_uid]
         # Remember what the household buys; this feeds the staples.
         purchase = self.data["purchases"].setdefault(product["id"], {"count": 0})
         purchase["count"] += count
@@ -314,6 +322,7 @@ class PicnicMarket:
         async with self._lock:
             counts: dict[str, dict[str, Any]] = {}
             read = 0
+            complete = True
             try:
                 summaries = await self._run(client.get_deliveries)
                 ids = [
@@ -339,6 +348,12 @@ class PicnicMarket:
                     await asyncio.sleep(0.3)
             except HomeAssistantError as err:
                 _LOGGER.warning("Picnic delivery history not readable: %s", err)
+                # The next action typically checks offers for this list. Never
+                # replace a saved list with just the deliveries we managed to read.
+                complete = False
+                if self.data["staples"]:
+                    staples = self.data["staples"]
+                    return {"deliveries": read, "complete": False, "count": len(staples), "staples": staples}
 
             for pid, purchase in self.data["purchases"].items():
                 entry = counts.setdefault(
@@ -370,9 +385,15 @@ class PicnicMarket:
                 staples.append(entry)
             staples.sort(key=lambda s: (not s.get("pinned"), -s["count"], s["name"].lower()))
             self.data["staples"] = staples[:MAX_STAPLES]
-            self.data["staples_updated"] = dt_util.now().isoformat()
+            if complete:
+                self.data["staples_updated"] = dt_util.now().isoformat()
             self.async_changed()
-        return {"deliveries": read, "count": len(self.data["staples"]), "staples": self.data["staples"]}
+        return {
+            "deliveries": read,
+            "complete": complete,
+            "count": len(self.data["staples"]),
+            "staples": self.data["staples"],
+        }
 
     def pin_staple(
         self,
@@ -427,12 +448,14 @@ class PicnicMarket:
         async with self._lock:
             excluded = set(self.data["excluded"])
             found: list[dict[str, Any]] = []
+            failed: dict[str, str] = {}
             checked = 0
             for staple in [s for s in self.data["staples"] if s["id"] not in excluded][:maximum]:
                 try:
                     raw = await self._run(client.search, short_name(staple["name"]))
                 except HomeAssistantError as err:
                     _LOGGER.debug("Search for %s failed: %s", staple["name"], err)
+                    failed[staple["id"]] = staple["name"]
                     continue
                 checked += 1
                 products = [p for p in parse_products(raw, self.country) if not is_medicine(p["name"])]
@@ -466,17 +489,41 @@ class PicnicMarket:
                         for k in ("id", "name", "image", "unit", "price", "promo_label", "promo_price", "regular_price")
                     }
                     offer["matches"] = staple["name"]
+                    offer["staple_id"] = staple["id"]
                     offer["bought"] = staple.get("count", 0)
                     offer["exact"] = product["id"] in (staple["id"], staple.get("product_id"))
                     if offer.get("regular_price") and offer.get("promo_price"):
                         offer["saving"] = round(offer["regular_price"] - offer["promo_price"], 2)
                     found.append(offer)
                 await asyncio.sleep(0.5)
+            self.data["offers_failed"] = len(failed)
+            if failed:
+                # Keep the last complete snapshot on an outage. On partial failure
+                # retain only missing matches, never replacing a fresh result.
+                previous = self.data["offers"]
+                if not checked:
+                    self.async_changed()
+                    return {"checked": 0, "failed": len(failed), "count": len(previous), "offers": previous}
+                seen = {o["id"] for o in found}
+                for offer in previous:
+                    if offer["id"] in seen:
+                        continue
+                    # Offers saved before staple_id was introduced only have a name.
+                    if "staple_id" in offer:
+                        keep = offer["staple_id"] in failed
+                    else:
+                        keep = offer.get("matches") in failed.values()
+                    if keep:
+                        found.append(offer)
+            # Exclusions may have changed while waiting for Picnic.
+            excluded = set(self.data["excluded"])
+            found = [o for o in found if o["id"] not in excluded and f"name:{o.get('matches')}" not in excluded]
             found.sort(key=lambda o: (not o["exact"], -(o.get("saving") or 0), -o["bought"]))
             self.data["offers"] = found
-            self.data["offers_updated"] = dt_util.now().isoformat()
+            if not failed:
+                self.data["offers_updated"] = dt_util.now().isoformat()
             self.async_changed()
-        return {"checked": checked, "count": len(found), "offers": found}
+        return {"checked": checked, "failed": len(failed), "count": len(found), "offers": found}
 
     # ----------------------------------------------------------------- pantry
     def _pantry_item(self, uid: str) -> dict[str, Any]:
@@ -726,6 +773,8 @@ class PicnicMarket:
         return wish
 
     def _wish(self, uid: str) -> dict[str, Any]:
+        if uid in self._accepting_wishes:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="wish_in_progress")
         wish = next((w for w in self.data["wishes"] if w["uid"] == uid), None)
         if wish is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="wish_not_found")
@@ -740,15 +789,23 @@ class PicnicMarket:
     async def async_wish_accept(self, uid: str) -> dict[str, Any]:
         """Put a wish into the cart; it leaves the wish list only when that worked."""
         wish = self._wish(uid)
-        result = await self.async_add_to_cart(
-            product_id=wish.get("product_id"),
-            name=None if wish.get("product_id") else wish["name"],
-            remember_as=wish["name"],
-            image=wish.get("image"),
-        )
-        self.data["wishes"] = [w for w in self.data["wishes"] if w["uid"] != uid]
-        self.async_changed()
-        return {**result, "wish": wish}
+        # Reserve before yielding. Disconnecting a card cannot cancel a write
+        # already running in the executor, so keep the reservation until it ends.
+        self._accepting_wishes.add(uid)
+        return await asyncio.shield(self.hass.async_create_task(self._async_accept_wish(wish)))
+
+    async def _async_accept_wish(self, wish: dict[str, Any]) -> dict[str, Any]:
+        try:
+            result = await self.async_add_to_cart(
+                product_id=wish.get("product_id"),
+                name=None if wish.get("product_id") else wish["name"],
+                remember_as=wish["name"],
+                image=wish.get("image"),
+                wish_uid=wish["uid"],
+            )
+            return {**result, "wish": wish}
+        finally:
+            self._accepting_wishes.discard(wish["uid"])
 
     # ----------------------------------------------------------------- recipes
     def _ingredient(self, name: str) -> dict[str, Any]:
@@ -825,6 +882,7 @@ class PicnicMarket:
             "locations": self.locations,
             "staples_updated": self.data["staples_updated"],
             "offers_updated": self.data["offers_updated"],
+            "offers_failed": self.data["offers_failed"],
             "can_scan": bool(self.options.get(CONF_AI_TASK_ENTITY)),
             "wishes": self.data["wishes"],
             "recipes": self.data["recipes"],

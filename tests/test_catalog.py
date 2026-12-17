@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
+from custom_components.picnic_market.const import CATALOG_RETRY
 from custom_components.picnic_market.parsing import parse_category
 
 from .conftest import search_page, tile
@@ -150,6 +151,9 @@ async def test_nightly_rebuild_keeps_the_old_copy_when_picnic_is_silent(
     assert catalog.async_refresh_all() == 1
     await catalog._task
     assert catalog.status("dairy")["total"] == total  # yesterday's shelves stay
+    assert catalog.status("dairy")["stale"] is True
+    assert catalog.offers()["failed"] == 1
+    assert catalog.async_refresh_all() == 0
     assert not catalog.stale("dairy", SHELVES)  # and Picnic is not asked again right away
 
     picnic_client.search.side_effect = None
@@ -157,6 +161,60 @@ async def test_nightly_rebuild_keeps_the_old_copy_when_picnic_is_silent(
     assert catalog.async_refresh_all() == 1
     await catalog._task
     assert not catalog.stale("dairy", SHELVES) and "tried" not in catalog.depts["dairy"]
+    assert "stale" not in catalog.status("dairy") and catalog.offers()["failed"] == 0
+
+
+async def test_failed_first_build_is_not_cached_and_retries_after_cooldown(
+    market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    catalog = market.catalog
+    catalog.pause = 0
+    picnic_client.search.side_effect = ValueError("offline")
+    with patch("custom_components.picnic_market.catalog.time") as clock:
+        clock.time.return_value = 1_800_000_000
+        assert market.catalog_status("dairy", SHELVES)["building"]
+        await catalog._task
+        assert catalog.status("dairy") == {"state": "error", "retry_after": CATALOG_RETRY}
+        assert catalog.bundle("dairy") is None
+        assert catalog.offers()["built"] == 0 and catalog.offers()["failed"] == 1
+        clock.time.return_value += CATALOG_RETRY - 1
+        assert market.catalog_status("dairy", SHELVES)["retry_after"] == 1
+        assert catalog._task.done() and picnic_client.search.call_count == 2
+        clock.time.return_value += 1
+        picnic_client.search.side_effect = None
+        picnic_client._get.side_effect = pages
+        assert market.catalog_status("dairy", SHELVES)["state"] == "building"
+        await catalog._task
+        status = market.catalog_status("dairy", SHELVES)
+        assert status["state"] == "ready" and status["total"] == 4
+        assert "retry_after" not in status and catalog.offers()["failed"] == 0
+
+
+async def test_successful_empty_search_is_a_finished_catalog(
+    market_entry: MockConfigEntry, picnic_client: MagicMock
+) -> None:
+    market = market_entry.runtime_data
+    catalog = market.catalog
+    catalog.pause = 0
+    picnic_client.search.return_value = search_page()
+    market.catalog_status("dairy", SHELVES)
+    await catalog._task
+    status = market.catalog_status("dairy", SHELVES)
+    assert status["state"] == "ready" and status["total"] == 0 and status["sections"] == []
+    assert "building" not in status and "retry_after" not in status
+    assert catalog.offers()["built"] == 1 and catalog.offers()["failed"] == 0
+    assert not catalog.stale("dairy", SHELVES)
+
+
+async def test_load_discards_only_legacy_failed_empty_catalogs(market_entry: MockConfigEntry) -> None:
+    catalog = market_entry.runtime_data.catalog
+    empty = {"t": 1, "source": "search", "sections": [], "shelves": SHELVES}
+    stored = {"depts": {"dairy": {**empty, "info": {"errors": ["offline"]}}, "drinks": empty}}
+    with patch.object(catalog._store, "async_load", new=AsyncMock(return_value=stored)):
+        await catalog.async_load()
+    assert catalog.status("dairy")["state"] == "missing" and catalog.stale("dairy", SHELVES)
+    assert catalog.status("drinks")["state"] == "ready"
 
 
 async def test_whole_department_in_one_call_and_card_reports(

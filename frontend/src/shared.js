@@ -105,7 +105,7 @@ class Hub {
     this.cards = new Set();
     this.searchCache = new Map();
     this._unsub = null;
-    this._connecting = null;
+    this._detachTimer = null;
     this._delta = true;
     // Last known state from the previous visit: cards show it at once (also offline), the
     // subscription then sends only what changed since.
@@ -116,6 +116,8 @@ class Hub {
   }
 
   attach(card, hass) {
+    clearTimeout(this._detachTimer);
+    this._detachTimer = null;
     this.hass = hass;
     this.cards.add(card);
     if (this.state) card.picnicState(this.state);
@@ -124,16 +126,20 @@ class Hub {
 
   detach(card) {
     this.cards.delete(card);
-    if (!this.cards.size && this._unsub) {
-      const unsub = this._unsub;
-      this._unsub = null;
-      // Keep the subscription for a moment: dashboards re-create cards when switching views.
-      setTimeout(() => { if (!this.cards.size) unsub.then((u) => u()).catch(() => {}); else this._unsub = unsub; }, 5000);
+    if (!this.cards.size && this._unsub && this._detachTimer === null) {
+      // Reuse the live subscription across quick dashboard changes. Never overwrite a newer one.
+      this._detachTimer = setTimeout(() => {
+        this._detachTimer = null;
+        if (this.cards.size || !this._unsub) return;
+        const unsub = this._unsub;
+        this._unsub = null;
+        unsub.then((stop) => stop()).catch(() => {});
+      }, 5000);
     }
   }
 
   _connect() {
-    if (this._unsub || !this.hass?.connection) return;
+    if (!this.cards.size || this._unsub || !this.hass?.connection) return;
     const msg = { type: `${DOMAIN}/subscribe` };
     if (this.entryId) msg.entry_id = this.entryId;
     if (this._delta) {
@@ -143,7 +149,8 @@ class Hub {
     const unsub = this.hass.connection.subscribeMessage((update) => this._receive(update), msg);
     this._unsub = unsub;
     unsub.catch((err) => {
-      if (this._unsub === unsub) this._unsub = null;
+      if (this._unsub !== unsub) return;
+      this._unsub = null;
       // Integration not restarted after an update: it does not know `delta` yet.
       if (this._delta && /invalid_format|extra keys/i.test(`${err?.code} ${err?.message}`)) {
         this._delta = false;
@@ -341,7 +348,7 @@ export class PicnicBaseCard extends HTMLElement {
     }
   }
 
-  /** Cart sheet with −/+ per line. */
+  /** Wish dashboards show quantities without controls that edit the shared cart. */
   showCart() {
     const draw = () => {
       const cart = this._state?.cart || { lines: [] };
@@ -349,15 +356,18 @@ export class PicnicBaseCard extends HTMLElement {
         <div class="cart-row">
           ${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy">` : '<span class="cart-ph">🛍️</span>'}
           <div class="cart-name">${esc(l.name)}<small>${esc(l.unit || '')}</small></div>
-          <div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t('less'))}">−</button><b>${l.count}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t('more'))}">+</button></div>
+          ${this._config?.wish_mode ? `<b>× ${esc(l.count)}</b>` :
+            `<div class="stepper"><button data-minus="${esc(l.id)}" aria-label="${esc(this.t('less'))}">−</button><b>${esc(l.count)}</b><button data-plus="${esc(l.id)}" aria-label="${esc(this.t('more'))}">+</button></div>`}
           <span class="cart-price">${this.money(l.price)}</span>
         </div>`).join('');
       return `<h3>${esc(this.t('cart'))} <span class="muted">${cart.count ?? '–'} · ${this.money(cart.total)}</span></h3>
         <div class="cart-list">${rows || `<p class="muted">${esc(this.t('cart_empty'))}</p>`}</div>
-        <p class="muted small">${esc(this.t('checkout_hint'))}</p>`;
+        <p class="muted small">${esc(this.t(this._config?.wish_mode ? 'wish_cart_hint' : 'checkout_hint'))}</p>`;
     };
     this.sheet(draw(), (root) => {
+      if (this._config?.wish_mode) return;
       root.addEventListener('click', async (e) => {
+        if (this._config?.wish_mode) return;
         const minus = e.target.closest('[data-minus]'); const plus = e.target.closest('[data-plus]');
         if (!minus && !plus) return;
         e.stopPropagation();

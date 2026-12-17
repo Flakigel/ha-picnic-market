@@ -100,6 +100,9 @@
     "wish_not_found": {
       "message": "Diesen Wunsch gibt es nicht (mehr)."
     },
+    "wish_in_progress": {
+      "message": "Dieser Wunsch wird gerade in den Warenkorb gelegt."
+    },
     "recipe_empty": {
       "message": "Die KI hat keine Zutaten geliefert – versuch einen anderen Namen für das Gericht."
     },

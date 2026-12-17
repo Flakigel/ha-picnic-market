@@ -30,7 +30,7 @@ Ideen, Fehlermeldungen und Pull Requests sind herzlich willkommen.
 
 - 🏪 **Markt-Karte** – der Laden von oben als echter Grundriss mit Wänden, nummerierten Gängen, Kühltheken und Kassen. Eine gelbe Marke zeigt, wo im Vorrat etwas zur Neige geht. Abteilung antippen,
   vor den Regalen stehen (echte Picnic-Produkte mit Preis und Angebot), Produkt **antippen oder festhalten und in den Wagen ziehen**.
-- 📦 **Ganzes Sortiment** – „Ganze Abteilung durchstöbern“ zeigt alles, was Picnic dort verkauft, nach Kategorien, 60 Artikel pro Schritt. Wird einmal im Hintergrund geholt und alle zwei Tage aufgefrischt.
+- 📦 **Ganzes Sortiment** – Der Markt lädt Abteilungen im Hintergrund, speichert sie auf dem Gerät und aktualisiert sie nachts. Bei einem Ausfall bleiben vorhandene Preise mit einem Hinweis sichtbar. Schlägt das erste Laden fehl, öffne die Abteilung nach fünf Minuten erneut.
 - 🔍 **Such-Karte** – Suche, **Angebote passend zu euren Stammartikeln** und Stammartikel in einer Karte. ✕ blendet aus (mit „Rückgängig“).
 - 🧊 **Vorrat-Karte** – Kühlschrank, Gefrierschrank, Vorratsschrank mit Fächern und Tür. Artikel **in ein anderes Fach ziehen**,
   auf den **🗑️ Mülleimer** zum Aussortieren (mit „Rückgängig“) oder auf den **🛒 Wagen** zum Nachbestellen. **Wischen → eins weniger, wischen ← leer und ab in den Wagen.** Knappes und Leeres ist markiert.
@@ -84,9 +84,23 @@ data:
 
 Aktionen, Sensoren, Beispiele und Technik: siehe [englisches README](README.md#actions).
 
+## Gemeinsam einkaufen
+
+Mit `wish_mode: true` zeigt die Marktkarte die Mengen im Wagen nur zum Lesen. Ein Tipp auf einen
+Artikel legt einen Wunsch an. Rezepte und die Übernahme von Wünschen bleiben auf der regulären
+Marktkarte. Die Option gilt nur für die Bedienung dieser Karte. Andere Karten, Konten und
+Home-Assistant-Aktionen behalten ihre eigenen Zugriffsrechte.
+
+Unter „Für euch“ und in der Suche weist die Karte auf eine unvollständige Angebotsprüfung hin.
+Für Automationen liefert `check_offers` die Anzahl fehlgeschlagener Suchen in `failed`. Der
+Angebotssensor enthält dieselbe Information. `updated` bezeichnet den letzten vollständigen Abruf.
+Bei einer unvollständigen Lieferhistorie liefert `refresh_staples` den Wert `complete: false`.
+
+[Tests und gemeinsamer Forgejo Runner](docs/runner.md)
+
 ## Hinweis
 
 Ein Gemeinschaftsprojekt – **keine offizielle Software von Picnic** und nicht von Picnic unterstützt.
 „Picnic“ ist eine Marke ihres Inhabers.
 
-MIT-Lizenz © Flakigel – mit ❤️ zu Hause gebaut von René und Claude.
+© Flakigel. Seit Version 0.7.0 gilt die [Projektlizenz](LICENSE). Bis einschließlich 0.6.1 gilt die [MIT-Lizenz](LICENSE-MIT-bis-0.6.1).

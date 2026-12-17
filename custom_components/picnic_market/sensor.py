@@ -39,6 +39,7 @@ SENSORS: tuple[MarketSensorDescription, ...] = (
         value=lambda m: len(m.data["offers"]),
         attributes=lambda m: {
             "updated": m.data["offers_updated"],
+            "failed": m.data["offers_failed"],
             "saving": round(sum(o.get("saving") or 0 for o in m.data["offers"]), 2),
             "offers": m.data["offers"],
         },

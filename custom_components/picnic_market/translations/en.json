@@ -100,6 +100,9 @@
     "wish_not_found": {
       "message": "This wish does not exist (anymore)."
     },
+    "wish_in_progress": {
+      "message": "This wish is already being added to the cart."
+    },
     "recipe_empty": {
       "message": "The AI did not return any ingredients – try another name for the dish."
     },
